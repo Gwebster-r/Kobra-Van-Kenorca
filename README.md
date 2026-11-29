@@ -22,7 +22,12 @@ Kobra-Van-Kenorca (OrcaSlicer tab: **`⚕ Kobra`**) integrates supported Anycubi
   - Pre-print toggles for **Skip Purge** (`SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1`, K3/K3M `G9111`; KS1/KS1M `G9111` handles smart skip natively) and **Unload after print** (`PRINT_END CUT_TIP=1` or fallback `CUT_TIP`), plus an explicit Send-Lock notice whenever `Upload & Start Print` is blocked (e.g., while printing, offline, or on mapping errors).
 - **Flush & Audit Dashboard:** Inspect the flush vector, N×N flush heatmap, and every toolchange event.
 - **Pre-Print Filament Remaining Prediction:** Estimates print + purge usage per mapped slot against Spoolman remaining weight and warns on low safety reserve or insufficient filament (informational, non-blocking).
-- **Spoolman Integration:** Resolves numeric spool IDs and manufacturer SKUs/article numbers, handles multiple spools per SKU via `last_used` ranking and manual per-slot dropdown selection, and displays spool fill levels.
+- **Spoolman Integration & Klipper `spoolman_logic.cfg` Manager:**
+  - Resolves numeric spool IDs, manufacturer SKUs/article numbers, and Klipper `save_variables.sku_map` entries (`MAP_SKU` via [`spoolman_logic.cfg`](https://github.com/Kobra-S1/ACEPRO/tree/dev/config)), handles multiple spools per SKU via `last_used` ranking and manual per-slot dropdown selection, and displays spool fill levels & `SKU:` labels.
+  - Built-in **Spoolman:** control bar (when connected) with live active spool badge (`GET /server/spoolman/spool_id`), searchable **Change Spool** (`SET_ACTIVE_SPOOL`), **Eject Spool** (`CLEAR_ACTIVE_SPOOL`), **Open Spool Manager** URL shortcut, **SKU Manager** (`MAP_SKU` / `UNMAP_SKU` / `SPOOLMAN_MANUAL_SLOT`), and an automatic live **Setup Health Check** verifying Moonraker `[spoolman]`, `[save_variables]`, and all required `spoolman_logic.cfg` macros.
+- **Endless Spool Control & Backup Chain Prediction:**
+  - Top status badge (`Endless Spool: Off / Exact / Material / Next Slot`) and live active-slot backup indicator in the main Slot Bay.
+  - Pre-print **Endless Spool** toggle & match-mode selector inside `Map · Check · Send` (applied safely to Klipper only on Upload / Print) with green `↻ Backup: T<n>` badges and multi-spool deficit coverage checks.
 - **ACE Pro Live Control & Multi-Unit Dryer:** Per-slot **Load**, **Unload**, **Full Unload** (with mandatory presence/tangle-warning confirmation), and **Assist ON / Assist OFF** (`ACE_ENABLE_FEED_ASSIST` / `ACE_DISABLE_FEED_ASSIST`) toggle, live **`SHIFTING`** / hardware-state badges, and ACE Dryer start/stop (presets up to `60 °C`, manual `20–70 °C` within your ACE `max_dryer_temperature`) with per-unit `ACE Temp` and `Humidity` telemetry across all connected ACE units (1–4 units).
 - **Safety & Customization:** Locks hardware actions during active prints (with an instant **Unlock / Lock** override in the top status bar for emergency ACE intervention), supports English & German, **Auto / Dark / Light / KobraOrca** signature theme modes, 8 accent color schemes, automatic one-time migration from `KobraOrca` / `vKobraACE` / `kobra_s1_ace_plugin` configs, and anonymized diagnostics export.
 
@@ -35,7 +40,7 @@ Kobra-Van-Kenorca (OrcaSlicer tab: **`⚕ Kobra`**) integrates supported Anycubi
 - **Required Klipper Macros & Moonraker Objects:**
   - Moonraker objects: `ace` / `ace_state` / `ace_instance_0..3` / `save_variables`, `print_stats`.
   - Klipper macros: `ACE_SET_PURGE_AMOUNT`, `ACE_CHANGE_TOOL`, `ACE_SMART_UNLOAD`, `ACE_FULL_UNLOAD`, `ACE_ENABLE_FEED_ASSIST`, `ACE_DISABLE_FEED_ASSIST`, `ACE_START_DRYING`, `ACE_STOP_DRYING`, `G9111`, `PRINT_END` (supporting `CUT_TIP`), `CUT_TIP`.
-- **Optional:** Spoolman server (`/api/v1/spool` v1 REST API).
+- **Optional:** Spoolman server (`/api/v1/spool` v1 REST API) + [`spoolman_logic.cfg`](https://github.com/Kobra-S1/ACEPRO/tree/dev/config) included in `printer.cfg` (`[include spoolman_logic.cfg]`) and `[spoolman]` configured in `moonraker.conf` (see [USER_GUIDE.md](USER_GUIDE.md#3-spoolman-setup--slot--sku-mapping-spoolman_logiccfg) for `MAP_SKU` & mapping instructions).
 
 ---
 

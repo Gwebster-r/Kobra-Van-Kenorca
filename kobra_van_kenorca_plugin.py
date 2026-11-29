@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.0.0"
+# version = "1.2.0"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -70,7 +70,6 @@ try:
 except Exception:
     pass
 
-# 1. Runtime Scope & OrcaSlicer 2.5.x Embedded CPython SDK Import
 _WORKER_THREAD_LOCAL = threading.local()
 
 
@@ -107,7 +106,6 @@ def _is_worker_thread_context() -> bool:
         return bool(explicit)
     return threading.current_thread() is not threading.main_thread()
 
-# Embedded CPython SDK Import (with standalone/test shim)
 try:
     import orca as _imported_orca  # type: ignore
 
@@ -260,7 +258,6 @@ except ImportError:
     orca = _DummyOrcaModule()  # type: ignore
 
 
-# 2. Constants & G-Code Regular Expressions
 DEFAULT_MOONRAKER_URL = ""
 EXAMPLE_MOONRAKER_URL = "http://192.0.2.10:7125"
 FALLBACK_MOONRAKER_PORT = 80
@@ -306,7 +303,6 @@ _KOBRA_S1_PRINTER_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Exact regexes from refs/orca_flush_to_purgelength.py + Slicer header comments
 MUL_RE = re.compile(r"^\s*;\s*flush_multiplier\s*[:=]\s*(.*)$")
 MAT_RE = re.compile(r"^\s*;\s*flush_volumes_matrix\s*[:=]\s*(.*)$")
 VEC_RE = re.compile(r"^\s*;\s*flush_volumes_vector\s*[:=]\s*(.*)$")
@@ -334,7 +330,6 @@ THUMBNAIL_END_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Executable G-code line matchers (never match pure comment lines starting with ';')
 TOOL_RE = re.compile(r"^(\s*)T(\d+)(\s*(?:;.*)?)$")
 G9111_RE = re.compile(r"^(\s*G9111\b.*)$", re.IGNORECASE)
 G9111_TOOL_PARAM_RE = re.compile(r"(\btool\s*=\s*)(\d+)", re.IGNORECASE)
@@ -359,13 +354,11 @@ ORIG_TOOL_INLINE_RE = re.compile(r"\s*;\s*@ORCA_ORIG_TOOL\s*:\s*(\d+)\s*$")
 PURGE_MARKER_TAG = "@ORCA_ACE_PURGE"
 
 
-# 3. Internationalization (i18n — English & German)
 SUPPORTED_LANGUAGES = ("en", "de")
 DEFAULT_LANGUAGE = "en"
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        # Header & Theme / Language Controls
         "header.language.aria": "Select interface language",
         "header.language.en": "English",
         "header.language.de": "Deutsch",
@@ -375,39 +368,29 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "header.theme.dark": "Dark",
         "header.theme.kobraorca": "KobraOrca",
 
-        # Executive Status Strip
         "exec.dryer.standby": "Standby",
         "exec.dryer.active": "ACTIVE • {temp} °C",
         "exec.dryer.remain": "Remaining time: {mins} min",
 
-        # Safety Banner
 
-        # Section 1: Moonraker Connection
         "sec1.title": "Moonraker Connection",
         "sec1.url.placeholder": "http://192.0.2.10:7125 or http://printer.local:7125",
 
-        # Section 2: ACE Pro Slots & Dryer
         "slot.no_filament": "No filament detected",
         "slot.sku": "SKU: {sku}",
 
-        # Section 3: Color Mapping Workbench
         "sec3.title": "Color Mapping Workbench",
 
-        # Section 4: Print Preparation & Hardware Macros
 
-        # Section 5: G-code Post-Processing & Moonraker Upload
 
-        # Section 6: Flush Volume Monitoring & Post-Processing Audit
         "sec6.title": "6. Flush Volume Monitoring & Post-Processing Audit",
         "flush.matrix.corner": "From \\ To",
 
-        # Activity Log Footer
         "log.title": "System & Activity Log",
         "log.clear": "Clear Log",
         "log.cleared": "[Ready] Log cleared.",
         "log.no_host": "[Simulation / Preview] OrcaSlicer host bridge not active — sent message: {msg}",
 
-        # Validation, Safety & Backend Messages
         "val.num.invalid": "Invalid numeric value '{token}' in {field}; replaced with {default}.",
         "val.num.non_finite": "Non-finite value '{token}' in {field}; replaced with {default}.",
         "val.num.below_min": "Invalid value {val} (< {min}) in {field}; clamped to {default}.",
@@ -433,7 +416,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "gate.block.flush_incomplete": "Flush calculation incomplete (FLUSH_DATA_INCOMPLETE). Please check flush_volumes_matrix / flush_volumes_vector.",
         "gate.block.printing_start": "Cannot start print: Printer is currently busy ({state}).",
 
-        # Host Log Messages
         "host.settings_saved": "Settings saved ({url})",
         "host.lang_saved": "Language changed to {lang_name}.",
         "host.sync_filaments": "{count} slicer filaments synchronized.",
@@ -848,13 +830,88 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.opt.endless_mode_next": "Next Ready",
         "ui.modal.card.backup_badge": "↻ Backup: {slots}",
         "ui.modal.card.backup_none": "↻ No Backup",
+        "ui.slot.endless_backup": "↻ Backup ({mode}): {slot}",
+        "ui.slot.endless_backup_none": "↻ Backup ({mode}): None",
+        "ui.header.endless_spool": "Endless Spool: {mode}",
+        "ui.header.endless_mode_off": "Off",
+        "ui.header.endless_mode_exact": "Exact",
+        "ui.header.endless_mode_material": "Material",
+        "ui.header.endless_mode_next": "Next Slot",
+        "ui.bar.spoolman_label": "Spoolman:",
+        "ui.bar.spoolman_skus_badge": "{count} SKUs",
+        "ui.bar.btn_sku_manager": "SKU Manager (MAP / UNMAP)",
+        "ui.bar.btn_manual_slot": "Manual Slot",
+        "ui.bar.btn_clear_spool": "Eject Spool",
+        "ui.bar.btn_select_spool": "Change Spool",
+        "ui.bar.btn_open_spoolman": "Open Spool Manager",
+        "ui.bar.spoolman_no_active": "No active spool",
+        "ui.bar.spoolman_url_copied": "Spoolman URL copied to clipboard: {url}",
+        "ui.sm_mgr.active_title": "Active Spool (SET_ACTIVE_SPOOL)",
+        "ui.sm_mgr.search_placeholder": "Search spool by name, vendor, material, #ID...",
+        "ui.sm_mgr.btn_set_active": "Select",
+        "ui.bar.btn_spoolman_setup": "Setup Guide",
+        "ui.sm_mgr.title": "Spoolman Logic — SKU & Slot Manager",
+        "ui.sm_mgr.mapped_title": "Stored SKU Mappings (save_variables.sku_map)",
+        "ui.sm_mgr.mapped_empty": "No SKUs mapped yet in Klipper save_variables.sku_map.",
+        "ui.sm_mgr.btn_unmap": "Unmap",
+        "ui.sm_mgr.add_title": "Add / Update SKU Mapping (MAP_SKU)",
+        "ui.sm_mgr.from_spoolman_label": "Pick Spoolman Filament with non-numeric SKU:",
+        "ui.sm_mgr.from_spoolman_none": "— Select Spoolman filament with non-numeric SKU —",
+        "ui.sm_mgr.from_ace_label": "Quick-fill from loaded ACE RFID SKUs:",
+        "ui.sm_mgr.sku_label": "SKU:",
+        "ui.sm_mgr.spool_label": "Spoolman Spool:",
+        "ui.sm_mgr.spool_id_placeholder": "Spool ID (e.g. 3)",
+        "ui.sm_mgr.btn_map_sku": "Map SKU",
+        "ui.sm_mgr.manual_title": "Manual Slot Lock (SPOOLMAN_MANUAL_SLOT)",
+        "ui.sm_mgr.slot_label": "ACE Slot:",
+        "ui.sm_mgr.clear_slot_opt": "0 — Clear manual lock",
+        "ui.sm_mgr.btn_set_manual": "Set Manual Slot",
+        "ui.sm_mgr.manual_active": "Active manual slot locks:",
+        "ui.sm_mgr.setup_title": "Setup Guide: Installing spoolman_logic.cfg (not included in Vanilla Klipper by default)",
+        "ui.sm_mgr.health_ok": "✓ Spoolman & spoolman_logic.cfg ready — all checks passed.",
+        "ui.sm_mgr.health_warn": "⚠ Spoolman Setup incomplete — see checks below:",
+        "ui.sm_mgr.health_offline": "Connect to Moonraker to run live Spoolman & spoolman_logic.cfg checks.",
+        "ui.sm_mgr.chk_moonraker_sm": "Moonraker [spoolman] connected",
+        "ui.sm_mgr.chk_save_vars": "Klipper [save_variables] active",
+        "ui.sm_mgr.chk_macros_ok": "spoolman_logic.cfg macros loaded (MAP_SKU, UNMAP_SKU, SPOOLMAN_MANUAL_SLOT, ...)",
+        "ui.sm_mgr.chk_macros_missing": "spoolman_logic.cfg missing macros: {missing}",
+        "ui.sm_mgr.chk_plugin_sm": "Plugin Spoolman API reachable",
+        "ui.sm_mgr.setup_body": "1) Configure [spoolman] with your Spoolman server URL in moonraker.conf and restart Moonraker. 2) Download spoolman_logic.cfg from https://github.com/Kobra-S1/ACEPRO/tree/dev/config into your Klipper config folder. 3) Add [include spoolman_logic.cfg] to printer.cfg and restart Klipper. 4) Use MAP_SKU / UNMAP_SKU here for manufacturer/custom RFID SKUs (spools whose RFID already holds the numeric Spoolman ID work automatically) or SPOOLMAN_MANUAL_SLOT for non-RFID spools.",
+        "ui.sm_mgr.not_in_spoolman": "Spool #{id} (not found or archived in Spoolman)",
+        "host.spoolman_macro_ok": "Spoolman macro sent: {cmd}",
+        "host.spoolman_macro_err": "Spoolman macro failed: {error}",
         "ui.modal.card.backup_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) will probably take over on runout (estimated by ACEPRO rules)",
+        "ui.modal.card.backup_tip_driver": "Driver-confirmed backup ({mode}): {slots} ({mat}{rem}) reported by ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) — still {still_short} g short to finish the print",
         "ui.modal.card.backup_none_tip": "Endless Spool ({mode}): No matching ready backup spool found",
         "ui.modal.pred.backup_ok": "Short by {deficit} g — likely backup {slots} ({avail} g left) is enough to finish the print.",
+        "ui.modal.pred.short_prefix": "Short by {deficit} g",
+        "ui.modal.pred.backup_ok_tail": "— likely backup {slots} ({avail} g left) is enough to finish the print.",
+        "ui.map.sum_short_mismatch": "Material mismatch",
+        "ui.map.sum_short_insufficient": "Not enough filament",
+        "ui.map.sum_short_low": "Low spool reserve",
+        "ui.map.sum_short_no_backup": "No backup spool",
+        "ui.map.sum_short_empty": "Empty slot",
+        "ui.map.sum_short_invalid": "Invalid slot",
         "ui.modal.pred.backup_short": "Short by {deficit} g — likely backup {slots} ({avail} g left) is also not enough ({still_short} g still short).",
         "ui.modal.pred.backup_unknown": "Short by {deficit} g — likely backup {slots} (remaining weight unknown).",
         "ui.modal.pred.backup_none": "Short by {deficit} g — no matching ready backup spool found ({mode}).",
+        "ui.nav.guide": "Guide",
+        "ui.nav.guide_tip": "Open Quick-Start Guide & FAQ",
+        "ui.settings.tab_guide": "Guide",
+        "ui.guide.intro": "Quick overview of Kobra-Van-Kenorca. Full guide on GitHub (copy link for your browser):",
+        "ui.guide.btn_copy_url": "Copy Link",
+        "ui.guide.copied": "GitHub guide URL copied to clipboard.",
+        "ui.guide.s1_title": "1. Quick Start (3 Steps)",
+        "ui.guide.s1_body": "1) Enter your printer's Moonraker URL under Settings → Connection and click Connect. 2) Slice your model in OrcaSlicer Preview. 3) Click Print — Map · Check · Send opens automatically so you can verify slots, materials, and purge before uploading.",
+        "ui.guide.s2_title": "2. Slot Bay, Auto-Feed, ACE Power & Safety Lock",
+        "ui.guide.s2_body": "Load/Unload/Full Unload operate ACE Pro slots (stay at the printer during Full Unload so the spool does not tangle). Auto-Feed toggles ACE feed assist (green = ON). The ⏻ button toggles Klipper's ACE_Pro pin (ACE vs. External Spool). During an active print, hardware buttons lock automatically — click Unlock in the orange status tile only if you need manual intervention.",
+        "ui.guide.s3_title": "3. Map · Check · Send & Spoolman",
+        "ui.guide.s3_body": "Map each Slicer extruder to any ACE slot (T0–T15), share one slot across extruders, or use Auto-Match. Material mismatches require explicit confirmation. For Spoolman tracking, first configure [spoolman] in moonraker.conf and download spoolman_logic.cfg from https://github.com/Kobra-S1/ACEPRO/tree/dev/config (not installed automatically with Vanilla Klipper) and add [include spoolman_logic.cfg] to printer.cfg.",
+        "ui.guide.s4_title": "4. Endless Spool & External Spool",
+        "ui.guide.s4_body": "Enable Endless Spool and pick Exact (Material + Color), Material, or Next Ready to preview likely backup spool chains (T2 → T3) and check if backups cover any deficit. Changes are sent to Klipper only when you click Upload / Print. With ACE Pro OFF, External Spool mode bypasses ACE checks and optionally tracks a chosen Spoolman spool.",
+        "ui.guide.s5_title": "5. FAQ & Troubleshooting",
+        "ui.guide.s5_body": "If Map · Check · Send does not open when clicking Print (especially after an OrcaSlicer update), reload the plugin under Plugins and verify KobraVanKenorca_PostProcess is listed once under Process → Others → Slicing Pipeline Plugin. Cancel aborts the upload safely without starting a print.",
         "ui.modal.map.ext_spool_badge": "External Spool · ACE bypassed",
         "ui.modal.map.ext_spool_klipper": "ACE Pro is disabled in Klipper (output_pin ACE_Pro = 0) — printing via external spool; ACE slot checks and purge commands are bypassed.",
         "ui.modal.map.ext_spool_manual": "External Spool mode active — ACE slot checks, tool remapping, and purge commands are bypassed (ensure ACE_Pro is OFF in Klipper if not using ACE).",
@@ -884,7 +941,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.notice.btn_dismiss": "Dismiss",
     },
     "de": {
-        # Header & Theme / Language Controls
         "header.language.aria": "Sprache der Benutzeroberfläche wählen",
         "header.language.en": "English",
         "header.language.de": "Deutsch",
@@ -894,39 +950,29 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "header.theme.dark": "Dunkel",
         "header.theme.kobraorca": "KobraOrca",
 
-        # Executive Status Strip
         "exec.dryer.standby": "Standby",
         "exec.dryer.active": "AKTIV • {temp} °C",
         "exec.dryer.remain": "Restlaufzeit: {mins} min",
 
-        # Safety Banner
 
-        # Section 1: Moonraker Connection
         "sec1.title": "Moonraker-Verbindung",
         "sec1.url.placeholder": "http://192.0.2.10:7125 oder http://printer.local:7125",
 
-        # Section 2: ACE Pro Slots & Dryer
         "slot.no_filament": "Kein Filament erkannt",
         "slot.sku": "SKU: {sku}",
 
-        # Section 3: Color Mapping Workbench
         "sec3.title": "Color Mapping Workbench",
 
-        # Section 4: Print Preparation & Hardware Macros
 
-        # Section 5: G-code Post-Processing & Moonraker Upload
 
-        # Section 6: Flush Volume Monitoring & Post-Processing Audit
         "sec6.title": "6. Flush Volume Monitoring & Post-Processing Audit",
         "flush.matrix.corner": "Von \\ Nach",
 
-        # Activity Log Footer
         "log.title": "System- & Aktivitätsprotokoll",
         "log.clear": "Protokoll leeren",
         "log.cleared": "[Bereit] Protokoll geleert.",
         "log.no_host": "[Simulation / Vorschau] OrcaSlicer Host-Bridge nicht aktiv — gesendete Nachricht: {msg}",
 
-        # Validation, Safety & Backend Messages
         "val.num.invalid": "Ungültiger Zahlenwert '{token}' in {field}; ersetzt durch {default}.",
         "val.num.non_finite": "Nicht-endlicher Wert '{token}' in {field}; ersetzt durch {default}.",
         "val.num.below_min": "Ungültiger Wert {val} (< {min}) in {field}; auf {default} begrenzt.",
@@ -952,7 +998,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "gate.block.flush_incomplete": "Flush-Berechnung unvollständig (FLUSH_DATA_INCOMPLETE). Bitte flush_volumes_matrix / flush_volumes_vector prüfen.",
         "gate.block.printing_start": "Druckstart nicht möglich: Drucker ist derzeit aktiv ({state}).",
 
-        # Host Log Messages
         "host.settings_saved": "Einstellungen gespeichert ({url})",
         "host.lang_saved": "Sprache auf {lang_name} umgestellt.",
         "host.sync_filaments": "{count} Slicer-Filamente synchronisiert.",
@@ -1367,13 +1412,88 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.opt.endless_mode_next": "Nächste bereite",
         "ui.modal.card.backup_badge": "↻ Backup: {slots}",
         "ui.modal.card.backup_none": "↻ Kein Backup",
+        "ui.slot.endless_backup": "↻ Backup ({mode}): {slot}",
+        "ui.slot.endless_backup_none": "↻ Backup ({mode}): Keine",
+        "ui.header.endless_spool": "Endless Spool: {mode}",
+        "ui.header.endless_mode_off": "Aus",
+        "ui.header.endless_mode_exact": "Exakt",
+        "ui.header.endless_mode_material": "Material",
+        "ui.header.endless_mode_next": "Nächster Slot",
+        "ui.bar.spoolman_label": "Spoolman:",
+        "ui.bar.spoolman_skus_badge": "{count} SKUs",
+        "ui.bar.btn_sku_manager": "SKU-Manager (MAP / UNMAP)",
+        "ui.bar.btn_manual_slot": "Manueller Slot",
+        "ui.bar.btn_clear_spool": "Eject Spool",
+        "ui.bar.btn_select_spool": "Spule wählen",
+        "ui.bar.btn_open_spoolman": "Open Spool Manager",
+        "ui.bar.spoolman_no_active": "Keine aktive Spule",
+        "ui.bar.spoolman_url_copied": "Spoolman-URL in Zwischenablage kopiert: {url}",
+        "ui.sm_mgr.active_title": "Aktive Spule (SET_ACTIVE_SPOOL)",
+        "ui.sm_mgr.search_placeholder": "Spule suchen (Name, Hersteller, Material, #ID)...",
+        "ui.sm_mgr.btn_set_active": "Wählen",
+        "ui.bar.btn_spoolman_setup": "Einrichtung",
+        "ui.sm_mgr.title": "Spoolman Logic — SKU- & Slot-Manager",
+        "ui.sm_mgr.mapped_title": "Hinterlegte SKU-Zuordnungen (save_variables.sku_map)",
+        "ui.sm_mgr.mapped_empty": "Noch keine SKUs in Klipper save_variables.sku_map hinterlegt.",
+        "ui.sm_mgr.btn_unmap": "Entfernen",
+        "ui.sm_mgr.add_title": "SKU hinzufügen / aktualisieren (MAP_SKU)",
+        "ui.sm_mgr.from_spoolman_label": "Aus Spoolman wählen (nur Filamente mit echter SKU, keine reinen IDs):",
+        "ui.sm_mgr.from_spoolman_none": "— Spoolman-Filament mit nicht-numerischer SKU wählen —",
+        "ui.sm_mgr.from_ace_label": "Schnellauswahl aus geladenen ACE-RFID-SKUs:",
+        "ui.sm_mgr.sku_label": "SKU:",
+        "ui.sm_mgr.spool_label": "Spoolman-Spule:",
+        "ui.sm_mgr.spool_id_placeholder": "Spool-ID (z. B. 3)",
+        "ui.sm_mgr.btn_map_sku": "SKU mappen",
+        "ui.sm_mgr.manual_title": "Manuelle Slot-Sperre (SPOOLMAN_MANUAL_SLOT)",
+        "ui.sm_mgr.slot_label": "ACE-Slot:",
+        "ui.sm_mgr.clear_slot_opt": "0 — Manuelle Sperre aufheben",
+        "ui.sm_mgr.btn_set_manual": "Slot zuweisen",
+        "ui.sm_mgr.manual_active": "Aktive manuelle Slot-Sperren:",
+        "ui.sm_mgr.setup_title": "Anleitung: spoolman_logic.cfg einrichten (wird bei Vanilla Klipper nicht automatisch installiert)",
+        "ui.sm_mgr.health_ok": "✓ Spoolman & spoolman_logic.cfg bereit — alle Prüfungen bestanden.",
+        "ui.sm_mgr.health_warn": "⚠ Spoolman-Einrichtung unvollständig — Details siehe unten:",
+        "ui.sm_mgr.health_offline": "Mit Moonraker verbinden, um Spoolman & spoolman_logic.cfg live zu prüfen.",
+        "ui.sm_mgr.chk_moonraker_sm": "Moonraker [spoolman] verbunden",
+        "ui.sm_mgr.chk_save_vars": "Klipper [save_variables] aktiv",
+        "ui.sm_mgr.chk_macros_ok": "spoolman_logic.cfg Makros geladen (MAP_SKU, UNMAP_SKU, SPOOLMAN_MANUAL_SLOT, ...)",
+        "ui.sm_mgr.chk_macros_missing": "spoolman_logic.cfg fehlende Makros: {missing}",
+        "ui.sm_mgr.chk_plugin_sm": "Plugin Spoolman-API erreichbar",
+        "ui.sm_mgr.setup_body": "1) In moonraker.conf [spoolman] mit deiner Spoolman-Server-URL eintragen und Moonraker neu starten. 2) spoolman_logic.cfg von https://github.com/Kobra-S1/ACEPRO/tree/dev/config herunterladen und in den Klipper-Config-Ordner legen. 3) [include spoolman_logic.cfg] in printer.cfg einfügen und Klipper neu starten. 4) Danach hier über MAP_SKU / UNMAP_SKU Hersteller-SKUs verknüpfen (reine numerische Spoolman-IDs auf RFID-Tags funktionieren automatisch) oder SPOOLMAN_MANUAL_SLOT für Spulen ohne RFID nutzen.",
+        "ui.sm_mgr.not_in_spoolman": "Spule #{id} (in Spoolman nicht gefunden oder archiviert)",
+        "host.spoolman_macro_ok": "Spoolman-Makro gesendet: {cmd}",
+        "host.spoolman_macro_err": "Spoolman-Makro fehlgeschlagen: {error}",
         "ui.modal.card.backup_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) übernimmt wahrscheinlich bei leerer Spule (Schätzung nach ACEPRO-Regeln)",
+        "ui.modal.card.backup_tip_driver": "Vom Treiber bestätigtes Backup ({mode}): {slots} ({mat}{rem}) laut ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) — es fehlen trotzdem noch {still_short} g für den Druck",
         "ui.modal.card.backup_none_tip": "Endless Spool ({mode}): Keine passende bereite Backup-Spule gefunden",
         "ui.modal.pred.backup_ok": "Es fehlen {deficit} g — voraussichtliches Backup {slots} ({avail} g übrig) reicht für den Druck.",
+        "ui.modal.pred.short_prefix": "Es fehlen {deficit} g",
+        "ui.modal.pred.backup_ok_tail": "— voraussichtliches Backup {slots} ({avail} g übrig) reicht für den Druck.",
+        "ui.map.sum_short_mismatch": "Materialabweichung",
+        "ui.map.sum_short_insufficient": "Zu wenig Filament",
+        "ui.map.sum_short_low": "Wenig Restfilament",
+        "ui.map.sum_short_no_backup": "Keine Backup-Spule",
+        "ui.map.sum_short_empty": "Leerer Slot",
+        "ui.map.sum_short_invalid": "Ungültiger Slot",
         "ui.modal.pred.backup_short": "Es fehlen {deficit} g — voraussichtliches Backup {slots} ({avail} g übrig) reicht ebenfalls nicht ({still_short} g fehlen weiter).",
         "ui.modal.pred.backup_unknown": "Es fehlen {deficit} g — voraussichtliches Backup {slots} (Restgewicht unbekannt).",
         "ui.modal.pred.backup_none": "Es fehlen {deficit} g — keine passende bereite Backup-Spule gefunden ({mode}).",
+        "ui.nav.guide": "Anleitung",
+        "ui.nav.guide_tip": "Kurzanleitung & FAQ öffnen",
+        "ui.settings.tab_guide": "Anleitung",
+        "ui.guide.intro": "Kurzübersicht zu Kobra-Van-Kenorca. Ausführliche Anleitung auf GitHub (Link für Browser kopieren):",
+        "ui.guide.btn_copy_url": "Link kopieren",
+        "ui.guide.copied": "GitHub-Anleitungs-URL in die Zwischenablage kopiert.",
+        "ui.guide.s1_title": "1. Schnellstart (3 Schritte)",
+        "ui.guide.s1_body": "1) Moonraker-URL unter Einstellungen → Verbindung eintragen und verbinden. 2) Modell in der OrcaSlicer-Vorschau slicen. 3) Auf Drucken klicken — Map · Check · Send öffnet sich automatisch zum Prüfen von Slots, Material und Purge.",
+        "ui.guide.s2_title": "2. Slot-Bay, Auto-Feed, ACE-Schalter & Sperre",
+        "ui.guide.s2_body": "Laden/Entladen/Full Unload steuern die ACE-Slots (bei Full Unload am Drucker bleiben, sonst verheddert sich die Spule!). Auto-Feed schaltet den Vorschub-Assistenten (grün = AN). Der ⏻-Schalter steuert Klippers ACE_Pro-Pin (ACE vs. externe Spule). Bei aktivem Druck sperrt die Hardware-Sperre alle Aktionen — Entsperren im orangenen Hinweis nur für manuelle Eingriffe nutzen.",
+        "ui.guide.s3_title": "3. Map · Check · Send & Spoolman",
+        "ui.guide.s3_body": "Ordne jeden Slicer-Extruder einem ACE-Slot (T0–T15) zu, nutze Auto-Match oder teile einen Slot für mehrere Extruder. Material-Abweichungen müssen explizit bestätigt werden. Für Spoolman-Tracking zuerst [spoolman] in moonraker.conf einrichten, spoolman_logic.cfg von https://github.com/Kobra-S1/ACEPRO/tree/dev/config herunterladen (wird bei Vanilla Klipper nicht automatisch installiert) und [include spoolman_logic.cfg] in printer.cfg eintragen.",
+        "ui.guide.s4_title": "4. Endless Spool & Externe Spule",
+        "ui.guide.s4_body": "Aktiviere Endless Spool und wähle Exakt (Material + Farbe), Material oder Nächste bereite, um die voraussichtliche Backup-Kette (T2 → T3) inkl. Restmengen-Check zu sehen. Änderungen werden erst bei Upload / Druckstart an Klipper gesendet. Bei ACE Pro AUS umgeht der Externe-Spule-Modus alle ACE-Prüfungen und trackt optional eine Spoolman-Spule.",
+        "ui.guide.s5_title": "5. FAQ & Fehlerbehebung",
+        "ui.guide.s5_body": "Öffnet sich Map · Check · Send beim Drucken nicht (besonders nach einem OrcaSlicer-Update), lade das Plugin unter Plugins neu und prüfe, ob KobraVanKenorca_PostProcess einmalig unter Prozess → Sonstiges → Slicing Pipeline Plugin steht. Abbrechen stoppt den Upload sicher ohne Druckstart.",
         "ui.modal.map.ext_spool_badge": "Externe Spule · ACE umgangen",
         "ui.modal.map.ext_spool_klipper": "ACE Pro ist in Klipper deaktiviert (output_pin ACE_Pro = 0) — Druck über externe Spule; ACE-Slotprüfungen und Purge-Befehle werden übersprungen.",
         "ui.modal.map.ext_spool_manual": "Externe-Spule-Modus aktiv — ACE-Slotprüfungen, Tool-Mapping und Purge-Befehle werden übersprungen (ggf. ACE_Pro in Klipper auf 0 setzen).",
@@ -1446,7 +1566,6 @@ def t(key: str, lang: Optional[str] = None, **params: Any) -> str:
     return template
 
 
-# 4. Color Math, Flush Calculation & Header Parsing
 def parse_number_list(s: str) -> List[float]:
     """Parse comma/semicolon/whitespace separated floats."""
     return [float(x) for x in re.split(r"[,;\s]+", s.strip()) if x.strip()]
@@ -1558,7 +1677,6 @@ def compute_flush_volume(
         base = 0.0
         if vector:
             if n_tools > 0 and len(vector) == 2 * n_tools and 0 <= new_tool < n_tools:
-                # OrcaSlicer 2.5.0 emits 2 values per tool [unload_t, load_t]; index 2*t + 1 is load volume
                 base = vector[2 * new_tool + 1]
             elif 0 <= new_tool < len(vector):
                 base = vector[new_tool]
@@ -1671,8 +1789,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
     if not lines:
         return lines
 
-    # Fast check: if there is no audit header and no ACE_SET_PURGE_AMOUNT / skipped G31 / inline tag,
-    # avoid allocating a copy unnecessarily.
     has_header = False
     for ln in lines[:12]:
         s = ln.lstrip()
@@ -1694,7 +1810,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
     meta: Dict[str, Any] = {}
     body_start_idx = 0
 
-    # Parse and strip any top Audit Header block
     if has_header:
         in_hdr = False
         for i, ln in enumerate(lines[:30]):
@@ -1712,7 +1827,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
                     except Exception:
                         pass
                 else:
-                    # Legacy header fallback: parse toolMap / cutTipPre / cutTipPost if no @ORCA_REVERSIBLE_META
                     m_tm = re.search(r"toolMap=(\{[^}]*\})", ln)
                     if m_tm:
                         try:
@@ -1790,7 +1904,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             except (TypeError, ValueError):
                 post_cut_target_idx = None
     elif cut_post_injected:
-        # Legacy header fallback when postCutBodyIdx was not recorded
         for idx in range(len(lines) - 1, body_start_idx - 1, -1):
             ln_cur = lines[idx]
             if not ln_cur.lstrip().startswith(";") and CUT_TIP_LINE_RE.match(ln_cur):
@@ -1839,7 +1952,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             pre_cut_removed = True
             continue
 
-        # Restore G9111 tool=<n> & SKIP_PURGE_FOR_ALREADY_LOADED_TOOL
         if not g9111_restored and s[:5].upper() == "G9111" and G9111_RE.match(ln):
             restored = ln
             inline_m = ORIG_TOOL_INLINE_RE.search(restored)
@@ -1887,7 +1999,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             skip_split_restored = True
             continue
 
-        # Restore PRINT_END CUT_TIP=<orig>
         if not print_end_restored and orig_print_end_cut_tip is not None and s[:9].upper() == "PRINT_END" and PRINT_END_LINE_RE.match(ln):
             if orig_print_end_cut_tip == "__NONE__":
                 restored_end = re.sub(
@@ -1905,7 +2016,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             cleaned.append(restored_end)
             continue
 
-        # Restore T<mapped> -> T<orig>
         if s.startswith("T") or s.startswith("t"):
             tm = TOOL_RE.match(ln)
             if tm:
@@ -1960,7 +2070,6 @@ def parse_slicer_filaments(lines: List[str]) -> List[Dict[str, Any]]:
             for tok in re.split(r"[,\s]+", m.group(1).strip()):
                 if tok.isdigit():
                     val = int(tok)
-                    # OrcaSlicer's `; filament: 1,2` header is 1-indexed (1 -> T0, 2 -> T1)
                     idx = val - 1 if val >= 1 else 0
                     header_tools.add(idx)
                     if idx > max_seen_tool:
@@ -2329,7 +2438,6 @@ def auto_match_filaments_to_slots(
     mapping: Dict[int, int] = {}
     used_physical_tools: set = set()
 
-    # Prioritize actively used slicer filaments first
     ordered_filaments = sorted(
         slicer_filaments,
         key=lambda f: (0 if f.get("used", True) else 1, int(f.get("slicer_tool", 0))),
@@ -2344,7 +2452,6 @@ def auto_match_filaments_to_slots(
         best_score = float("inf")
 
         for candidate_pass in (0, 1):
-            # In pass 0, if any unassigned slot has compatible material, restrict to compatible slots
             unassigned_compatible_exists = False
             if candidate_pass == 0:
                 for slot in available_slots:
@@ -2357,7 +2464,6 @@ def auto_match_filaments_to_slots(
                         unassigned_compatible_exists = True
                         break
 
-            # Pass 0: prefer unassigned slots; Pass 1: allow sharing a slot if more filaments than slots
             for slot in available_slots:
                 p_tool = int(slot.get("tool", slot.get("index", 0)))
                 if candidate_pass == 0 and p_tool in used_physical_tools:
@@ -2370,7 +2476,6 @@ def auto_match_filaments_to_slots(
                 if candidate_pass == 0 and unassigned_compatible_exists and not compat:
                     continue
 
-                # Penalize unconfigured non-RFID default [0,0,0] slots with empty material
                 unconfigured_penalty = 0.0
                 if not bool(slot.get("rfid")) and not p_mat and p_hex == "#000000":
                     unconfigured_penalty = 700_000.0
@@ -2967,7 +3072,6 @@ def compute_preprint_filament_prediction(
         )
         s_tools = tools_for_slot[phys]
 
-        # Print usage summed across all used Slicer extruders mapped to this ACE slot
         print_total: Optional[float] = 0.0
         for s_t in s_tools:
             fil_obj = fil_by_tool.get(s_t, {})
@@ -2988,7 +3092,6 @@ def compute_preprint_filament_prediction(
             else None
         )
 
-        # Available spool weight & ambiguity check
         avail_g: Optional[float] = None
         avail_reason = ""
         if slot_obj is None:
@@ -3035,7 +3138,6 @@ def compute_preprint_filament_prediction(
 
         counts[status] += 1
 
-        # Percentages relative to spool capacity (or available weight if capacity absent) for visual bar
         cap_raw = sp_obj.get("capacity_weight") if isinstance(sp_obj, dict) else None
         try:
             cap_val = float(cap_raw) if (cap_raw is not None and not isinstance(cap_raw, bool)) else 0.0
@@ -3108,7 +3210,6 @@ def compute_preprint_filament_prediction(
     }
 
 
-# 5. Core G-Code Post-Processor
 def build_vector_summary(
     n_tools: int,
     vector: List[float],
@@ -3293,7 +3394,6 @@ def compute_effective_toolchanges(
     if cur_idx != start_phys:
         return raw_tc
 
-    # Verify the first event (if present) is indeed the initial start-tool load (not a switch to a different tool)
     if events and isinstance(events[0], dict):
         first_ev = events[0]
         try:
@@ -3457,7 +3557,6 @@ def process_gcode(
         warning_items.append({"key": key, "params": params})
         warnings.append(t(key, lang=lang, **params))
 
-    # Normalize tool_map keys/values to int (identity / empty when External Spool bypasses ACE)
     normalized_tool_map: Dict[int, int] = {}
     if tool_map and not ace_bypass:
         for k, v in tool_map.items():
@@ -3471,7 +3570,6 @@ def process_gcode(
             return slicer_tool
         return normalized_tool_map.get(slicer_tool, slicer_tool)
 
-    # Pass 1: Parse and validate flush metadata and filament diameter from comments
     for ln in lines:
         m = MUL_RE.match(ln)
         if m:
@@ -3565,7 +3663,6 @@ def process_gcode(
             double_tools=2 * n_tools,
         )
 
-    # Pass 2: Walk G-code lines, handle G9111, SKIP_PURGE_FOR_ALREADY_LOADED_TOOL, G31, PRINT_END, T<n>
     current_slicer_tool: Optional[int] = None
     g9111_slicer_tool: Optional[int] = None
     g9111_mapped_tool: Optional[int] = None
@@ -3597,7 +3694,6 @@ def process_gcode(
         stripped = ln.lstrip()
         is_comment = stripped.startswith(";")
 
-        # Detect start of end-gcode or config block (fallback CUT_TIP only if file has no PRINT_END)
         if is_comment:
             if EXEC_BLOCK_END_RE.match(ln) or CONFIG_BLOCK_START_RE.match(ln):
                 if cut_tip_after_print and not post_cut_injected and not print_end_seen:
@@ -3609,7 +3705,6 @@ def process_gcode(
             body_lines.append(ln)
             continue
 
-        # 1) G9111 Start Macro handling & SKIP_PURGE_FOR_ALREADY_LOADED_TOOL
         m_g9111 = G9111_RE.match(ln)
         if m_g9111:
             m_tool_param = G9111_TOOL_PARAM_RE.search(ln)
@@ -3663,7 +3758,6 @@ def process_gcode(
                 body_lines.append(f"SET_ACTIVE_SPOOL ID={int(external_spool_id)} ; @ORCA_ACE_PLUGIN_EXT_SPOOL\n")
             continue
 
-        # 2) Standalone SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=0|1 line (as in OrcaSlicer/refs/test_sample.gcode)
         m_skip = SKIP_PURGE_LINE_RE.match(ln)
         if m_skip and not ace_bypass:
             if orig_skip_purge_val is None:
@@ -3682,7 +3776,6 @@ def process_gcode(
             body_lines.append(f"SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val}{nl}")
             continue
 
-        # 3) Bed Leveling G31 toggle
         m_g31 = G31_LINE_RE.match(ln)
         if m_g31 and not in_end_gcode:
             if not bed_leveling:
@@ -3692,7 +3785,6 @@ def process_gcode(
             body_lines.append(ln)
             continue
 
-        # 4) PRINT_END handling (sets PRINT_END CUT_TIP=1 or 0 reversibly)
         m_print_end = PRINT_END_LINE_RE.match(ln)
         if m_print_end:
             in_end_gcode = True
@@ -3718,7 +3810,6 @@ def process_gcode(
             body_lines.append(rewritten_end)
             continue
 
-        # 6) Toolchange T<n> rewrite + ACE_SET_PURGE_AMOUNT injection
         m_tool = TOOL_RE.match(ln)
         if m_tool:
             leading_ws = m_tool.group(1)
@@ -3726,13 +3817,11 @@ def process_gcode(
             trailing_rest = (m_tool.group(3) or "").rstrip("\r\n")
             used_slicer_tools_in_exec.add(new_slicer_tool)
 
-            # Determine effective old_slicer_tool for flush calculation
             if not first_toolchange_seen and force_initial_purge:
                 old_slicer_tool: Optional[int] = None
             else:
                 old_slicer_tool = current_slicer_tool
 
-            # Validate flush data completeness & tool range (skipped in External Spool / ACE-bypass mode)
             if not ace_bypass:
                 max_known_tools = n_tools if n_tools > 0 else len(vector)
                 if max_known_tools > 0 and new_slicer_tool >= max_known_tools:
@@ -3754,14 +3843,12 @@ def process_gcode(
                             )
                             warned_missing_matrix = True
 
-            # Determine diameter for this slicer tool (fallback to effective_diameter)
             tool_diam = (
                 parsed_diameters[new_slicer_tool]
                 if (0 <= new_slicer_tool < len(parsed_diameters) and parsed_diameters[new_slicer_tool] > 0)
                 else effective_diameter
             )
 
-            # Calculate flush volume & purge length using ORIGINAL slicer indices
             vol_mm3 = compute_flush_volume(
                 old_slicer_tool,
                 new_slicer_tool,
@@ -3774,7 +3861,6 @@ def process_gcode(
             length_rounded = round(length_mm, round_digits)
             length_str = f"{length_rounded:.{round_digits}f}"
 
-            # Map slicer tool to physical ACE slot AFTER purge calculation
             mapped_tool = map_tool(new_slicer_tool)
             event_orig_tools.append(new_slicer_tool)
 
@@ -3785,8 +3871,6 @@ def process_gcode(
                         body_lines[-1] += "\n"
                     body_lines.append(f"SET_ACTIVE_SPOOL ID={int(external_spool_id)} ; @ORCA_ACE_PLUGIN_EXT_SPOOL\n")
             else:
-                # If an existing ACE_SET_PURGE_AMOUNT immediately precedes this toolchange, replace it
-                # reversibly so neither duplicate purge lines nor permanent user line loss can occur.
                 prev_exec_idx = len(body_lines) - 1
                 while prev_exec_idx >= 0 and (
                     not body_lines[prev_exec_idx].strip()
@@ -3827,7 +3911,6 @@ def process_gcode(
 
         body_lines.append(ln)
 
-    # If cut_tip_after_print was requested and neither PRINT_END nor EXECUTABLE_BLOCK_END/CONFIG_BLOCK_START was seen
     if cut_tip_after_print and not post_cut_injected and not print_end_seen:
         if body_lines and not body_lines[-1].endswith("\n"):
             body_lines[-1] += "\n"
@@ -3961,7 +4044,6 @@ def process_gcode(
     return out_lines, info
 
 
-# 6. Moonraker REST Client (Pure Python Standard Library)
 class MoonrakerClient:
     """
     Moonraker HTTP client using exclusively `urllib.request`, `urllib.error`, and `json`.
@@ -4111,8 +4193,6 @@ class MoonrakerClient:
             else {}
         )
 
-        # If neither ace_instance_* nor slots are populated in /printer/objects/query,
-        # also attempt /server/ace/status (from refs/ACEPRO/ace_status_integration)
         ace_ext_data: Dict[str, Any] = {}
         instance_keys = tuple(f"ace_instance_{idx}" for idx in range(MAX_ACE_UNITS)) + ("ace",)
         has_instance_slots = any(
@@ -4144,7 +4224,6 @@ class MoonrakerClient:
         ace_pin = status_block.get("output_pin ACE_Pro") or {}
         temp_sensor = status_block.get("temperature_sensor ace_temp") or {}
 
-        # Current & target global tool index
         current_index = ace_mgr.get(
             "current_index",
             ace_ext_data.get("current_index", save_vars.get("ace_current_index", -1)),
@@ -4175,7 +4254,6 @@ class MoonrakerClient:
         mgr_enabled = ace_mgr.get("ace_pro_enabled")
         ace_pro_enabled = (bool(mgr_enabled) and pin_enabled) if mgr_enabled is not None else pin_enabled
 
-        # Determine explicitly declared ACE unit count if Klipper/ACEPRO exposes it
         declared_raw = ace_mgr.get("ace_instances", ace_mgr.get("ace_count", ace_ext_data.get("ace_instances")))
         declared_count: Optional[int] = None
         if declared_raw is not None:
@@ -4186,20 +4264,17 @@ class MoonrakerClient:
             except (ValueError, TypeError):
                 declared_count = None
 
-        # Collect live instances (0 -> T0..T3, 1 -> T4..T7, 2 -> T8..T11, 3 -> T12..T15)
         raw_instances: Dict[int, Dict[str, Any]] = {}
         for idx in range(MAX_ACE_UNITS):
             inst_obj = status_block.get(f"ace_instance_{idx}")
             if isinstance(inst_obj, dict) and inst_obj:
                 raw_instances[idx] = inst_obj
 
-        # Check if `ace` object itself is an instance status dict (with `slots` / `dryer`)
         ace_obj = status_block.get("ace")
         if isinstance(ace_obj, dict) and ("slots" in ace_obj or "dryer" in ace_obj or "dryer_status" in ace_obj):
             inst_idx = max(0, min(MAX_ACE_UNITS - 1, int(ace_obj.get("instance", 0))))
             raw_instances.setdefault(inst_idx, ace_obj)
 
-        # Check `ace_ext_data` (`/server/ace/status`)
         if isinstance(ace_ext_data.get("instances"), list):
             for item in ace_ext_data["instances"]:
                 if isinstance(item, dict):
@@ -4223,8 +4298,6 @@ class MoonrakerClient:
                 idx = max(0, min(MAX_ACE_UNITS - 1, int(ace_ext_data.get("instance_index", ace_ext_data.get("instance", 0)))))
                 raw_instances.setdefault(idx, ace_ext_data)
 
-        # Fallback to persistent inventory in save_variables (`ace_inventory_0..N`) ONLY up to
-        # `declared_count` (never resurrect stale ace_inventory_N from an earlier lowered ace_count)
         inv_limit = declared_count if declared_count is not None else (max(raw_instances.keys()) + 1 if raw_instances else MAX_ACE_UNITS)
         if (not raw_instances) or (declared_count is not None and len(raw_instances) < declared_count):
             for idx in range(min(MAX_ACE_UNITS, inv_limit)):
@@ -4252,7 +4325,6 @@ class MoonrakerClient:
                             ],
                         }
 
-        # Fallback to `lanes` array from `ace_state` (`MoonrakerLaneSyncAdapter`)
         lanes = ace_mgr.get("lanes")
         if not raw_instances and isinstance(lanes, list) and lanes:
             inst_count = max(1, (len(lanes) + SLOTS_PER_ACE_UNIT - 1) // SLOTS_PER_ACE_UNIT)
@@ -4279,14 +4351,12 @@ class MoonrakerClient:
                     ],
                 }
 
-        # Respect explicit `declared_count` when lower/higher; otherwise infer strictly from live instances
         if declared_count is not None:
             resolved_instances = max(len(raw_instances), declared_count)
         else:
             resolved_instances = len(raw_instances) if raw_instances else 1
         resolved_instances = max(1, min(MAX_ACE_UNITS, resolved_instances))
 
-        # Pad any missing instance indices in `0 .. resolved_instances - 1`
         for idx in range(resolved_instances):
             if idx not in raw_instances:
                 raw_instances[idx] = {
@@ -4391,7 +4461,6 @@ class MoonrakerClient:
                     }
                 )
 
-        # Normalize Dryer status & optional ACE 2 humidity telemetry across instances
         def _parse_inst_humidity(inst: Dict[str, Any], dryer_raw: Dict[str, Any]) -> Optional[float]:
             proto = str(inst.get("protocol") or "").strip().lower()
             if proto == "ace1_proto":
@@ -4497,14 +4566,51 @@ class MoonrakerClient:
         if primary_humidity is None and unit_humidities:
             primary_humidity = unit_humidities[next(iter(unit_humidities))]
 
-        endless_en_raw = save_vars.get("ace_endless_spool_enabled", False)
+        endless_en_raw = ace_mgr.get("endless_spool_enabled", save_vars.get("ace_endless_spool_enabled", False))
         endless_spool_enabled = (
             endless_en_raw.strip().lower() in ("1", "true", "yes", "on")
             if isinstance(endless_en_raw, str)
             else bool(endless_en_raw)
         )
-        endless_mode_raw = str(save_vars.get("ace_endless_spool_match_mode") or "exact").strip().lower()
+        endless_mode_raw = str(
+            ace_mgr.get("endless_spool_match_mode")
+            or save_vars.get("ace_endless_spool_match_mode")
+            or "exact"
+        ).strip().lower()
         endless_spool_mode = endless_mode_raw if endless_mode_raw in ("exact", "material", "next") else "exact"
+        raw_es_next = ace_mgr.get("endless_spool_next_tool", -1)
+        try:
+            endless_spool_next_tool = (
+                int(raw_es_next) if raw_es_next is not None and not isinstance(raw_es_next, bool) else -1
+            )
+        except (ValueError, TypeError):
+            endless_spool_next_tool = -1
+        sku_map: Dict[str, int] = {}
+        raw_sku_map = save_vars.get("sku_map")
+        if isinstance(raw_sku_map, dict):
+            for sm_k, sm_v in raw_sku_map.items():
+                sk = str(sm_k or "").strip()
+                if sk and sm_v is not None and not isinstance(sm_v, bool):
+                    try:
+                        sv = int(str(sm_v).strip())
+                        if sv > 0:
+                            sku_map[sk] = sv
+                    except (ValueError, TypeError):
+                        pass
+
+        manual_slot_spools: Dict[str, Dict[str, Any]] = {}
+        for ms_idx in range(8):
+            raw_mid = save_vars.get(f"manual_spool_id_{ms_idx}", 0)
+            try:
+                mid_val = int(raw_mid) if raw_mid is not None and not isinstance(raw_mid, bool) else 0
+            except (ValueError, TypeError):
+                mid_val = 0
+            if mid_val > 0:
+                manual_slot_spools[str(ms_idx)] = {
+                    "slot": ms_idx,
+                    "spool_id": mid_val,
+                    "lock_sku": str(save_vars.get(f"manual_spool_lock_sku_{ms_idx}") or "").strip().strip('"').strip("'"),
+                }
 
         raw_hw_state = str(primary_inst.get("connection_state") or "connected").strip().lower()
         return {
@@ -4517,6 +4623,9 @@ class MoonrakerClient:
             "ace_pro_enabled": ace_pro_enabled,
             "endless_spool_enabled": endless_spool_enabled,
             "endless_spool_mode": endless_spool_mode,
+            "endless_spool_next_tool": endless_spool_next_tool,
+            "sku_map": sku_map,
+            "manual_slot_spools": manual_slot_spools,
             "ace_instances": resolved_instances,
             "ace_count": resolved_instances,
             "current_index": current_index,
@@ -4558,7 +4667,6 @@ class MoonrakerClient:
         self._assert_print_safe_status(ace_status, action_name)
         return ace_status
 
-    # --- Moonraker G-Code Execution (`/printer/gcode/script`) ---
     def send_gcode(self, script: str, allow_while_printing: bool = False) -> Dict[str, Any]:
         """Execute a Klipper G-code script or macro via `/printer/gcode/script`."""
         clean_script = script.strip()
@@ -4657,6 +4765,77 @@ class MoonrakerClient:
         """Disable feed assist on ACE slot (`ACE_DISABLE_FEED_ASSIST T=<tool>`)."""
         return self.send_gcode(f"ACE_DISABLE_FEED_ASSIST T={int(tool)}", allow_while_printing=allow_while_printing)
 
+    def query_spoolman_logic_health(self) -> Dict[str, Any]:
+        """
+        Live-verify printer-side Spoolman setup via Moonraker:
+        1. `GET /server/spoolman/status` (`spoolman_connected` + active `spool_id`)
+        2. `GET /printer/objects/list` (`save_variables` + required `spoolman_logic.cfg` macros)
+        """
+        required_macros = (
+            "MAP_SKU",
+            "UNMAP_SKU",
+            "SPOOLMAN_MANUAL_SLOT",
+            "SET_ACTIVE_SPOOL",
+            "CLEAR_ACTIVE_SPOOL",
+            "_SET_SPOOL_BY_TOOL",
+        )
+        moonraker_sm_connected = False
+        active_spool_id: Optional[int] = None
+        try:
+            sm_resp = self._request_json("GET", "/server/spoolman/status")
+            sm_res = sm_resp.get("result") if isinstance(sm_resp, dict) else None
+            if isinstance(sm_res, dict):
+                moonraker_sm_connected = bool(sm_res.get("spoolman_connected", False))
+                raw_sid = sm_res.get("spool_id")
+                if raw_sid is not None and not isinstance(raw_sid, bool):
+                    try:
+                        iv = int(raw_sid)
+                        active_spool_id = iv if iv > 0 else None
+                    except (ValueError, TypeError):
+                        pass
+        except Exception:
+            pass
+
+        objects_checked = False
+        has_save_variables = False
+        present_macros: List[str] = []
+        missing_macros: List[str] = list(required_macros)
+        try:
+            obj_resp = self._request_json("GET", "/printer/objects/list")
+            objs = (obj_resp.get("result") or {}).get("objects") if isinstance(obj_resp, dict) else None
+            if isinstance(objs, list):
+                objects_checked = True
+                obj_set = {str(o) for o in objs}
+                has_save_variables = "save_variables" in obj_set
+                present_macros = [m for m in required_macros if f"gcode_macro {m}" in obj_set]
+                missing_macros = [m for m in required_macros if f"gcode_macro {m}" not in obj_set]
+        except Exception:
+            pass
+
+        return {
+            "checked": True,
+            "moonraker_spoolman_connected": moonraker_sm_connected,
+            "active_spool_id": active_spool_id,
+            "objects_checked": objects_checked,
+            "has_save_variables": has_save_variables,
+            "present_macros": present_macros,
+            "missing_macros": missing_macros,
+            "spoolman_logic_installed": objects_checked and has_save_variables and len(missing_macros) == 0,
+        }
+
+    def get_active_spool_id(self) -> Optional[int]:
+        """Query Moonraker's currently active Spoolman spool (`GET /server/spoolman/spool_id`)."""
+        try:
+            resp = self._request_json("GET", "/server/spoolman/spool_id")
+            res = resp.get("result") if isinstance(resp, dict) else None
+            raw = res.get("spool_id") if isinstance(res, dict) else None
+            if raw is not None and not isinstance(raw, bool):
+                val = int(raw)
+                return val if val > 0 else None
+        except Exception:
+            pass
+        return None
+
     def set_active_spool(self, spool_id: Optional[int]) -> Dict[str, Any]:
         """Set Moonraker's active Spoolman spool (`POST /server/spoolman/spool_id`)."""
         val = int(spool_id) if (spool_id is not None and not isinstance(spool_id, bool) and int(spool_id) > 0) else None
@@ -4730,7 +4909,6 @@ class MoonrakerClient:
         chain = MoonrakerClient.find_endless_spool_backup_chain(slots, current_tool, mode)
         return chain[0] if chain else None
 
-    # --- Multipart G-Code Upload (`/server/files/upload`) ---
     @staticmethod
     def build_multipart_upload(
         filename: str,
@@ -4967,7 +5145,6 @@ def classify_german_color_name(hex_color: Any, spool_color_text: Any = "") -> st
     h_norm, sat, lum = rgb_to_hsl(r_i, g_i, b_i)
     hue = (h_norm * 360.0) % 360.0
 
-    # Achromatic neutrals and blue-gray slate shades
     if sat < 0.14 or diff < 0.08 or (sat < 0.22 and 185.0 <= hue <= 245.0 and 0.16 < lum < 0.68):
         if lum <= 0.18:
             return "Schwarz"
@@ -5278,7 +5455,6 @@ def _select_spool_from_candidates(
                     sp_id = -2
                 if sp_id == saved_id:
                     return sp_obj, "manual", "manual", False
-        # Saved manual selection was deleted, archived, or SKU changed
         manual_invalidated = True
 
     top_sp = sorted_spools[0][0]
@@ -5298,6 +5474,7 @@ def match_spoolman_to_slots(
     manual_selections: Optional[Dict[str, Dict[str, Any]]] = None,
     *,
     invalidated_slots_out: Optional[List[str]] = None,
+    sku_map: Optional[Dict[str, int]] = None,
 ) -> Tuple[List[Dict[str, Any]], int]:
     """
     Match Spoolman spools to ACE Pro slots.
@@ -5353,6 +5530,17 @@ def match_spoolman_to_slots(
     enriched: List[Dict[str, Any]] = []
     matched_count = 0
     manual_map = manual_selections if isinstance(manual_selections, dict) else {}
+    norm_sku_map: Dict[str, int] = {}
+    if isinstance(sku_map, dict):
+        for sk_raw, sid_raw in sku_map.items():
+            nk_map = _norm_sku_key(sk_raw)
+            if nk_map and sid_raw is not None and not isinstance(sid_raw, bool):
+                try:
+                    sid_int = int(str(sid_raw).strip())
+                    if sid_int > 0:
+                        norm_sku_map[nk_map] = sid_int
+                except (ValueError, TypeError):
+                    pass
 
     for slot in ace_slots or []:
         if not isinstance(slot, dict):
@@ -5394,6 +5582,11 @@ def match_spoolman_to_slots(
                     resolved = prim_hits
                 else:
                     resolved = _dedupe_and_rank(fallback_index.get(nk, []))
+            if not resolved and nk in norm_sku_map:
+                mapped_hits = _dedupe_and_rank(spools_by_id.get(norm_sku_map[nk], []))
+                if mapped_hits:
+                    resolved = mapped_hits
+                    via_direct_id = True
             if not resolved:
                 continue
 
@@ -5459,15 +5652,19 @@ def _build_external_spoolman_choices(spools: List[Dict[str, Any]]) -> List[Dict[
         w = _compute_spool_weights(sp)
         raw_col = _clean_spoolman_str(fil.get("color_hex"))
         col_hex = rgb_to_hex(raw_col) if raw_col else "#475569"
+        prim_skus, fb_skus = _extract_spool_sku_candidates(sp)
+        primary_sku = prim_skus[0] if prim_skus else (fb_skus[0] if fb_skus else "")
         out.append({
             "spool_id": sid_int,
             "display_name": disp,
+            "vendor": vendor,
             "material": mat,
             "color_hex": col_hex,
             "remaining_weight": w["remaining_weight"],
             "capacity_weight": w["capacity_weight"],
             "density": fil.get("density"),
             "location": _clean_spoolman_str(sp.get("location")),
+            "sku": primary_sku,
         })
     return out
 
@@ -5603,6 +5800,7 @@ def enrich_ace_status_with_spoolman(
         spools,
         manual_selections=manual_snapshot,
         invalidated_slots_out=invalidated_slots,
+        sku_map=out.get("sku_map") if isinstance(out.get("sku_map"), dict) else None,
     )
     if invalidated_slots and (connected or not should_fetch):
         pruned_any = False
@@ -5745,7 +5943,6 @@ def build_anonymized_diagnostics(state: Optional["PluginState"] = None) -> str:
     return anonymize_diagnostic_text("\n".join(lines), secrets)
 
 
-# 7. Path, Atomic I/O, Staged Sidecar & Model-Name Utilities
 _SYSTEM_TEMP_DIRS = ("/tmp", "/var/tmp", "/usr/tmp", "/private/tmp", "/private/var/tmp")
 _MODEL_IGNORE_EXTENSIONS = (
     ".gcode.3mf",
@@ -6037,8 +6234,6 @@ def _strip_model_extension(raw_name: str) -> str:
     return base.strip()
 
 
-# 8. Diagnostic Load Logging & Persistent Plugin State
-# --- TEMP DIAGNOSTIC LOAD LOGGING (START) ---
 DIAG_LOAD_LOGGING_ENABLED: bool = False
 _DIAG_LOAD_LOCK = threading.Lock()
 _DIAG_MAX_EVENTS = 120
@@ -6219,7 +6414,6 @@ def get_diagnostic_load_events(state: Optional["PluginState"] = None, limit: int
     if limit > 0:
         return events[-int(limit):]
     return events
-# --- TEMP DIAGNOSTIC LOAD LOGGING (END) ---
 
 
 _MODEL_MATCH_GENERIC_WORDS = frozenset({
@@ -6251,7 +6445,6 @@ def _extract_model_stem_from_filename(filename: str) -> str:
     stem = _strip_model_extension(filename)
     if not stem:
         return ""
-    # Trim trailing OrcaSlicer export suffixes such as _PLA_0.2_2h13m, _plate_1, _run2
     trimmed = re.sub(
         r"(?:[_-]+(?:plate|p)[_-]?\d+|[_-]+run[_-]?\d+|[_-]+(?:pla|petg|abs|asa|tpu|pc|pa|pa6|pva|hips)(?:[_-].*)?|[_-]+\d+(?:\.\d+)?(?:mm)?(?:[_-]+\d+[hm].*)?|[_-]+\d+h\d+m.*|[_-]+\d+m)$",
         "",
@@ -6320,7 +6513,7 @@ def _check_candidate_model_mismatch(
         cand_sources.append(str(sc["project_model"]))
     if sc.get("output_name"):
         cand_sources.append(str(sc["output_name"]))
-    if sc.get("original_source_name"):
+    if sc.get("original_source_name") and not _is_ephemeral_upload_temp_source(str(sc["original_source_name"])):
         cand_sources.append(str(sc["original_source_name"]))
     if cand_path:
         cand_sources.append(os.path.basename(cand_path))
@@ -8044,7 +8237,6 @@ class PluginState:
 GLOBAL_STATE = PluginState()
 
 
-# 9. Print Safety Gate & Embedded Thumbnail Color Recoloring
 def check_print_safety(
     client: MoonrakerClient,
     action_name: str,
@@ -8179,7 +8371,6 @@ def match_thumbnail_pixel_extruder(
         if p_s >= 0.20:
             return -1
 
-    # Neutral pixel or cool/warm low-saturation shadow fallback (only if palette defines neutral filament)
     for entry in palette:
         if entry.get("is_chromatic"):
             continue
@@ -8253,7 +8444,6 @@ def recolor_thumbnail_pixel(
     return hsl_to_rgb(t_h, new_s, new_l)
 
 
-# 10. 3MF Container Extraction, G-Code Staging & Slicer Acquisition
 _GCODE_EXTENSIONS = (".gcode", ".gco", ".gc")
 _CONTAINER_3MF_SUFFIXES = (".gcode.3mf", ".3mf")
 _ZIP_MAGIC_PREFIXES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x01\x02")
@@ -10033,7 +10223,6 @@ def _try_trigger_host_slice(state: PluginState) -> Dict[str, Any]:
         if low in ("started", "slicing", "running", "queued", "reslicing"):
             return {"status": "started", "method": slice_label}
 
-    # Void/None return: only treat as started if host is visibly dirty/unsliced; else keep slice.
     snap = state.get_host_ui_snapshot()
     am = snap.get("active_model") or {}
     pf_cur = str(((snap.get("preset_fingerprint") or {}).get("digest")) or "")
@@ -10354,7 +10543,6 @@ def _safe_preset_config_value(obj: Any, method_name: str, key: str) -> Any:
         return None
 
 
-# 11. OrcaSlicer Slicing-Pipeline Registration & Stale-Model Guard
 def parse_slicer_pipeline_entries(value: Any) -> List[str]:
     """
     Parse OrcaSlicer's `;`-separated `slicing_pipeline_plugin` string list (with backslash
@@ -10574,7 +10762,6 @@ def ensure_slicing_pipeline_registered(
             except TypeError:
                 tx = begin_update_fn()
 
-            # Re-verify active preset didn't switch before committing
             try:
                 cur_bundle = preset_bundle_fn()
                 cur_printer = cur_bundle.current_printer_preset() if cur_bundle is not None else None
@@ -11228,11 +11415,9 @@ def check_stale_gcode_model(
     uncertain = False
 
     if loaded_file:
-        # Signal 3a: explicit sidecar stale/superseded mark
         if sidecar and (sidecar.get("is_stale") or sidecar.get("is_superseded")):
             reasons.append("provenance_stale")
 
-        # Signal 3b: a newer SlicingJobComplete finished after this staged file was created
         sidecar_run_id = str(sidecar.get("slicing_run_id") or "") if sidecar else ""
         loaded_ns = int(sidecar.get("created_ns", 0) or 0) if sidecar else 0
         satisfied_by_slice = (
@@ -11252,7 +11437,6 @@ def check_stale_gcode_model(
             if 0 < loaded_ns < last_slice_ns:
                 reasons.append("slice_newer_than_export")
 
-        # Signal 1: active project/model and plate index match
         if candidates:
             sidecar_model = str(sidecar.get("project_model") or "").strip() if sidecar else ""
             gcode_stem = _normalize_model_name_for_stale_check(loaded_file)
@@ -11287,7 +11471,6 @@ def check_stale_gcode_model(
             ):
                 reasons.append("plate_mismatch")
 
-        # Signal 2: host preset filament signature vs G-code used filaments
         if ui_snap.get("filaments_captured"):
             host_fils = [f for f in (ui_snap.get("filaments") or []) if isinstance(f, dict)]
             gcode_fils = list(slicer_filaments or (sidecar.get("used_filaments") if sidecar else []) or [])
@@ -11330,7 +11513,6 @@ def check_stale_gcode_model(
     }
 
 
-# 12. Embedded HTML / CSS / JS UI (OrcaSlicer 2.5.x Page Capability)
 ACE_PLUGIN_HTML_UI = """<!DOCTYPE html>
 <html lang="en" data-theme="auto" data-resolved="dark">
 <head>
@@ -13406,6 +13588,8 @@ padding-top: 2px;
 .prediction-note.is-low { color: var(--warn); }
 .prediction-note.is-short { color: var(--danger); }
 .prediction-note.is-ok { color: var(--ok); }
+.prediction-note .is-short-part { color: var(--danger); font-weight: 700; }
+.btn-warn-circle { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 99px; background: var(--warn); color: #111827; font-size: 11px; font-weight: 800; line-height: 1; flex-shrink: 0; }
 .job-meta-file-box {
 justify-content: center;
 }
@@ -13494,8 +13678,8 @@ font-weight: 600;
 .modal-external-banner.visible { display: flex; }
 .slots-grid.is-ace-inactive, .bottom-control-strip.is-ace-inactive { opacity: 0.45; filter: grayscale(0.75); }
 .bottom-control-strip.is-ace-inactive button, .bottom-control-strip.is-ace-inactive input { pointer-events: none; }
-.ace-pin-toggle-btn {display: inline-flex;align-items: center;justify-content: center;width: 22px;height: 22px;padding: 0;gap: 0;line-height: 1;flex-shrink: 0;border-radius: 99px;border: 1px solid var(--ok);background: var(--surface-sub);color: var(--muted);cursor: pointer;}
-.ace-pin-toggle-btn svg {display: block;margin: 0;}
+.ace-pin-toggle-btn {display: inline-flex;align-items: center;justify-content: center;width: 24px;height: 24px;padding: 0;gap: 0;line-height: 0;box-sizing: border-box;flex-shrink: 0;border-radius: 99px;border: 1px solid var(--ok);background: var(--surface-sub);color: var(--muted);cursor: pointer;}
+.ace-pin-toggle-btn .ui-icon, .ace-pin-toggle-btn svg {width: 12px;height: 12px;display: block;margin: 0;vertical-align: 0;transform: translateY(-0.5px);}
 .ace-pin-toggle-btn.is-on { background: var(--ok-bg); color: var(--ok); }
 .endless-spool-pill { gap: 6px; }
 .endless-mode-group { display: inline-flex; align-items: center; gap: 2px; }
@@ -13504,6 +13688,30 @@ font-weight: 600;
 .endless-mode-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .backup-spool-badge { position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: help; }
 .backup-swatch-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.6); display: inline-block; flex-shrink: 0; }
+.guide-acc { display: flex; flex-direction: column; gap: 6px; }
+.guide-acc details { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-sub); padding: 7px 10px; }
+.guide-acc summary { font-weight: 700; font-size: 12px; cursor: pointer; color: var(--fg); }
+.guide-acc p { margin: 6px 0 2px; font-size: 11.5px; line-height: 1.48; color: var(--muted); }
+.guide-link { color: var(--accent); font-weight: 600; text-decoration: underline; }
+.spoolman-logic-bar { margin-top: 8px; }
+.sm-sku-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+.sm-sku-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-sub); font-size: 11.5px; }
+.sm-sku-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.sm-sku-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.55); flex-shrink: 0; }
+.sm-sku-meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sm-sku-primary { font-weight: 700; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sm-sku-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sm-chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.sm-section-box { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); padding: 9px 11px; margin-bottom: 9px; }
+.sm-section-title { font-size: 12px; font-weight: 700; color: var(--fg); margin: 0 0 7px 0; }
+.sm-form-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sm-form-row input { font-size: 11.5px; padding: 4px 7px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--input-bg, var(--surface-sub)); color: var(--fg); }
+.sm-health-box { padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-sub); font-size: 11.5px; margin-bottom: 8px; }
+.sm-health-box.is-ok { border-color: var(--badge-ok-border, var(--ok)); background: var(--ok-bg); color: var(--ok); }
+.sm-health-box.is-warn { border-color: var(--warn); background: var(--warn-bg); color: var(--fg); }
+.sm-health-list { margin: 5px 0 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+.sm-health-item-ok { color: var(--ok); }
+.sm-health-item-bad { color: var(--danger); font-weight: 600; }
 .mismatch-gate-box {
     display: none;
 flex-direction: column;
@@ -13664,7 +13872,9 @@ border-color: var(--accent);
 .toggle-pill[data-tooltip]:hover::after,
 .toggle-pill[data-tooltip]:focus-within::after,
 .match-icon-badge[data-tooltip]:hover::after,
-.backup-spool-badge[data-tooltip]:hover::after {
+.backup-spool-badge[data-tooltip]:hover::after,
+.sum-warn-badge[data-tooltip]:hover::after,
+.btn-cta-send[data-tooltip]:hover::after {
 content: attr(data-tooltip);
 position: absolute;
 bottom: calc(100% + 6px);
@@ -13683,6 +13893,16 @@ opacity: 1;
 z-index: 250;
 box-shadow: var(--tooltip-shadow, 0 8px 22px rgba(0, 0, 0, 0.58));
 }
+.sum-warn-badge { position: relative; cursor: help; }
+.sum-warn-badge[data-tooltip]:hover::after,
+.btn-cta-send[data-tooltip]:hover::after {
+white-space: pre-line;
+text-align: left;
+line-height: 1.4;
+max-width: 280px;
+}
+.btn-cta-send { position: relative; }
+.btn-cta-send[data-tooltip]:hover::after { left: auto; right: 0; transform: none; }
 .backup-spool-badge[data-tooltip]:hover::after {
 left: 0;
 transform: none;
@@ -13872,7 +14092,6 @@ box-shadow: none;
 </head>
 <body>
 <div class="app-shell">
-<!-- Unified Compact Top Bar (Single Screen, Zero Duplicate Telemetry) -->
 <header class="topbar">
 <div class="brand-block">
 <div class="brand-mark"><img class="brand-logo-img" src="__KOBRA_ORCA_LOGO_URI__" alt="Kobra-Van-Kenorca Logo" /></div>
@@ -13881,11 +14100,11 @@ box-shadow: none;
 <div class="brand-sub" data-i18n="ui.brand.sub">Kobra-Van-Kenorca — Vanilla Klipper &amp; ACE Pro Bridge for OrcaSlicer</div>
 </div>
 </div>
-
 <div class="top-telemetry">
 <div class="exec-tile" id="execConnTile">
 <span id="connBadge" class="badge empty" data-i18n="ui.conn.unconfigured">Not configured</span>
 <button type="button" id="btnToggleAceProPin" class="ace-pin-toggle-btn" style="display:none;" onclick="toggleKlipperAceProPin()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></button>
+<span id="headerEndlessSpoolBadge" class="badge empty" style="display:none;">Endless Spool: Off</span>
 <span class="exec-value" id="execConnVal" data-i18n="ui.exec.conn.unconfigured">Setup required</span>
 <span class="exec-sub" id="execConnSub" style="display:none;" data-i18n="ui.exec.conn.unconfigured_sub">Open Settings → Connection</span>
 </div>
@@ -13910,7 +14129,6 @@ box-shadow: none;
 <span class="exec-sub" id="execGcodeSub" data-i18n="ui.exec.gcode.select_sub">Select G-code for Preview / Patch</span>
 </div>
 </div>
-
 <div class="topbar-right">
 <div id="headerPrinterSelect" class="custom-select" data-value="default" style="min-width:130px;max-width:210px;">
 <button type="button" id="headerPrinterTrigger" class="custom-select-trigger" onclick="toggleHeaderPrinterDropdown(event)" aria-haspopup="listbox" aria-expanded="false" data-i18n-aria-label="ui.header.printer_aria">
@@ -13919,12 +14137,12 @@ box-shadow: none;
 </button>
 <div id="headerPrinterMenu" class="custom-select-menu" role="listbox"></div>
 </div>
+<button id="btnNavGuide" onclick="openSettingsModal('guide')" data-i18n-title="ui.nav.guide_tip" title="Open Quick-Start Guide &amp; FAQ"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span data-i18n="ui.nav.guide">Guide</span></button>
 <button id="btnNavSettings" onclick="openSettingsModal('connection')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span data-i18n="ui.nav.settings">Settings</span></button>
 <button id="btnNavDiagnostics" onclick="openDrawer('diagnosticsModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span data-i18n="ui.nav.diagnostics">Flush &amp; Audit</span></button>
 <button id="btnNavRefresh" onclick="requestStatus()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="ui.header.refresh">Refresh</span></button>
 </div>
 </header>
-
 <div id="connectionNoticeBanner" class="connection-banner" role="status" aria-live="polite">
 <div class="connection-banner-inner">
 <span class="banner-msg-row">
@@ -13937,18 +14155,13 @@ box-shadow: none;
 </div>
 </div>
 </div>
-
-<!-- Primary View: ACE Pro Live Slot Bay (T0-T7, 4x2 Grid) -->
 <section class="card slots-main-card">
 <div class="card-head">
 <h2 id="slotBayTitle" class="card-title" data-i18n="ui.sec3.title">3. ACE Pro Live Slot Bay (T0–T7)</h2>
 </div>
 <div id="slotsContainer" class="slots-grid"></div>
 </section>
-
-<!-- Single-Row Compact Dryer & Print Trigger Bar -->
 <section class="bottom-control-strip">
-<!-- Cluster 1: ACE Pro Dryer -->
 <div class="strip-cluster">
 <span class="cluster-tag" data-i18n="ui.bar.dryer_label">ACE Dryer:</span>
 <span id="dryerBadge" class="badge empty" data-i18n="ui.sec2.dryer_stop_badge">Dryer: Stop</span>
@@ -13987,18 +14200,25 @@ box-shadow: none;
 <button id="btnDryerStop" class="danger" onclick="stopDryer()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg><span data-i18n="ui.sec2.btn_dryer_stop">Dryer Stop</span></button>
 </div>
 </section>
-
-<!-- Centered Pre-Print Send Modal Trigger Bar (below ACE Dryer) -->
+<section id="spoolmanLogicBar" class="bottom-control-strip spoolman-logic-bar" style="display:none;">
+<div class="strip-cluster">
+<span class="cluster-tag" data-i18n="ui.bar.spoolman_label">Spoolman:</span>
+<span id="spoolmanActiveSpoolBadge" class="badge empty" style="display:inline-flex;align-items:center;gap:5px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+<span id="spoolmanBarCountBadge" class="badge info">0 SKUs</span>
+<button type="button" id="btnSelectActiveSpool" onclick="openSpoolmanSkuModal('active')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n="ui.bar.btn_select_spool">Change Spool</span></button>
+<button type="button" id="btnClearActiveSpool" onclick="runSpoolmanMacro('clear_active_spool')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 15 12 6 19 15"/><line x1="5" y1="19" x2="19" y2="19"/></svg><span data-i18n="ui.bar.btn_clear_spool">Eject Spool</span></button>
+<button type="button" id="btnOpenSkuManager" onclick="openSpoolmanSkuModal('sku')" data-i18n="ui.bar.btn_sku_manager">SKU Manager (MAP / UNMAP)</button>
+<button type="button" id="btnOpenManualSlot" onclick="openSpoolmanSkuModal('manual')" data-i18n="ui.bar.btn_manual_slot">Manual Slot</button>
+<button type="button" id="btnOpenSpoolManager" onclick="openSpoolManagerUrl(this)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span data-i18n="ui.bar.btn_open_spoolman">Open Spool Manager</span></button>
+<button type="button" id="btnSpoolmanLogicHelp" onclick="openSpoolmanSkuModal('setup')" data-i18n="ui.bar.btn_spoolman_setup">Setup Guide</button>
+</div>
+</section>
 <section class="prepare-action-bar">
 <div class="print-trigger-cluster">
 <button id="btnOpenPrePrintModal" class="primary btn-cta-send" aria-busy="false" onclick="openPrePrintModal()"><span class="btn-spinner" aria-hidden="true"></span><svg class="ui-icon" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg><span id="btnOpenPrePrintLabel" data-i18n="ui.bar.btn_prepare">Prepare &amp; Send Print</span></button>
 </div>
 </section>
 </div>
-
-<!-- ===================================================================== -->
-<!-- INTERACTIVE PRE-PRINT SEND MODAL (SnapSend-Inspired Single-Card View) -->
-<!-- ===================================================================== -->
 <div id="prePrintModal" class="modal-backdrop" role="dialog" aria-modal="true">
 <div class="modal-dialog modal-preprint">
 <div class="modal-header">
@@ -14015,9 +14235,7 @@ box-shadow: none;
 <button type="button" onclick="closePrePrintModal()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.close">Close</span></button>
 </div>
 </div>
-
 <div class="modal-body">
-<!-- Top-Left Enlarged G-code Thumbnail & 2x2 Job Metadata Strip -->
 <div class="modal-job-hero">
 <div id="modalThumbBox" class="modal-thumb-box" onclick="onModalThumbBoxClick(event)" title="No embedded G-code thumbnail found" data-i18n-title="ui.modal.thumb.fallback_title">
 <img id="modalThumbImg" class="modal-thumb-img" src="" alt="" style="display:none;" />
@@ -14048,7 +14266,6 @@ box-shadow: none;
 </div>
 </div>
 </div>
-
 <div id="modalStaleModelBanner" class="modal-stale-banner" role="alert">
 <div class="banner-msg-row">
 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -14059,8 +14276,6 @@ box-shadow: none;
 <button type="button" class="subtle" onclick="clearModalGcode()"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.stale.clear_btn">Unload Stale G-code</span></button>
 </div>
 </div>
-
-<!-- Unified Bordered Mapping & Filament Prediction Container -->
 <div id="modalMappingPanel" class="mapping-panel">
 <div class="mapping-toolbar">
 <div class="mapping-toolbar-left">
@@ -14083,7 +14298,6 @@ box-shadow: none;
 <button class="subtle" onclick="resetColorMapping()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span data-i18n="ui.sec4.btn_reset">1:1 Default</span></button>
 </div>
 </div>
-
 <div id="modalExternalSpoolBanner" class="modal-external-banner" role="status">
 <div class="banner-msg-row">
 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
@@ -14091,12 +14305,8 @@ box-shadow: none;
 </div>
 <button type="button" id="btnSwitchBackToAce" class="subtle" style="display:none;" onclick="setExternalSpoolMode(false)" data-i18n="ui.modal.map.switch_to_ace">Switch to ACE Pro</button>
 </div>
-
-<!-- Visual Filament-to-Slot Mapping + Integrated Remaining Prediction Cards -->
 <div id="modalMappingCards" class="mapping-cards-grid"></div>
 </div>
-
-<!-- Material Mismatch Explicit Confirmation Gate -->
 <div id="modalMismatchGate" class="mismatch-gate-box">
 <div>
 <span class="banner-msg-row"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><strong data-i18n="ui.modal.mismatch_gate.title">Material Mismatch Detected</strong></span>
@@ -14109,8 +14319,6 @@ box-shadow: none;
 </label>
 </div>
 </div>
-
-<!-- Compact Pre-Print Options & Primary Action Footer -->
 <div class="modal-footer">
 <div class="preprint-toggles-row">
 <label class="toggle-pill" data-i18n-title="ui.modal.opt.skip_purge_tip" title="SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1 (K3/K3M only — KS1/KS1M G9111 always uses Smart Skip)" data-tooltip="SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1 (K3/K3M only — KS1/KS1M G9111 always uses Smart Skip)">
@@ -14137,12 +14345,10 @@ box-shadow: none;
 <span data-i18n="ui.modal.opt.external_spool">External Spool (Bypass ACE)</span>
 </label>
 </div>
-
 <div id="modalSendLockNotice" class="modal-send-lock-notice" role="status" aria-live="polite">
 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
 <span id="modalSendLockText"></span>
 </div>
-
 <div class="modal-actions-bar">
 <button id="btnInspectFlushPreview" onclick="inspectFlushFromModal()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span data-i18n="ui.modal.btn.inspect_flush">Inspect Flush Volume &amp; Post-Processing Preview</span></button>
 <div class="row modal-actions-right">
@@ -14150,16 +14356,12 @@ box-shadow: none;
 <button id="btnModalApplyLocal" class="primary" onclick="runPostProcessAndUpload(false, false)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span data-i18n="ui.modal.btn.apply_local">Apply &amp; Patch Locally</span></button>
 <button id="btnModalExportGcode" onclick="exportPatchedGcode()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span data-i18n="ui.modal.btn.export_gcode">Export .gcode...</span></button>
 <button id="btnModalUploadOnly" class="primary" onclick="runPostProcessAndUpload(true, false)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span data-i18n="ui.modal.btn.upload_only">Upload Only</span></button>
-<button id="btnModalSendPrint" class="primary btn-cta-send" onclick="runPostProcessAndUpload(true, true)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span data-i18n="ui.modal.btn.send_print">Upload &amp; Start Print</span></button>
+<button id="btnModalSendPrint" class="primary btn-cta-send" onclick="runPostProcessAndUpload(true, true)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span data-i18n="ui.modal.btn.send_print">Upload &amp; Start Print</span><span class="btn-warn-circle" style="display:none;" aria-hidden="true">!</span></button>
 </div>
 </div>
 </div>
 </div>
 </div>
-
-<!-- ===================================================================== -->
-<!-- SECONDARY MODAL 1: UNIFIED SETTINGS MENU                              -->
-<!-- ===================================================================== -->
 <div id="fullUnloadConfirmModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="closeFullUnloadModal()">
 <div class="modal-dialog" style="max-width:460px;" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
 <div class="modal-header">
@@ -14175,7 +14377,6 @@ box-shadow: none;
 </div>
 </div>
 </div>
-
 <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true">
 <div class="modal-dialog modal-settings" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
 <div class="modal-header">
@@ -14193,9 +14394,8 @@ box-shadow: none;
 <button type="button" role="tab" id="settingsTabBtn_language" class="settings-tab-btn" onclick="switchSettingsTab('language')" data-i18n="ui.settings.tab_language">Language</button>
 <button type="button" role="tab" id="settingsTabBtn_paths" class="settings-tab-btn" onclick="switchSettingsTab('paths')" data-i18n="ui.settings.tab_paths">Paths</button>
 <button type="button" role="tab" id="settingsTabBtn_diagnostics" class="settings-tab-btn" onclick="switchSettingsTab('diagnostics')" data-i18n="ui.settings.tab_diagnostics">Diagnostics</button>
+<button type="button" role="tab" id="settingsTabBtn_guide" class="settings-tab-btn" onclick="switchSettingsTab('guide')" data-i18n="ui.settings.tab_guide">Guide</button>
 </div>
-
-<!-- TAB 1: Connection (Moonraker & Spoolman) -->
 <div id="settingsPanel_connection" class="settings-panel active" role="tabpanel">
 <div class="settings-section-card">
 <div><span class="badge info" data-i18n="ui.sec1.offline_badge">Offline analysis works independently</span></div>
@@ -14254,8 +14454,6 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </div>
-
-<!-- TAB 2: Purge & Reserve -->
 <div id="settingsPanel_purge" class="settings-panel" role="tabpanel">
 <div class="settings-section-card">
 <div class="row">
@@ -14281,8 +14479,6 @@ ACE Status: — | Active Tool: — | Temp: —
 </details>
 </div>
 </div>
-
-<!-- TAB 3: Appearance (Theme + 8 Color Schemes) -->
 <div id="settingsPanel_appearance" class="settings-panel" role="tabpanel">
 <div class="settings-section-card">
 <div class="row" style="justify-content:space-between;">
@@ -14308,8 +14504,6 @@ ACE Status: — | Active Tool: — | Temp: —
 <div style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.appearance.note">Accent colors adapt buttons, highlights, and status controls across Light, Dark, Auto, and KobraOrca without altering ACE filament colors.</div>
 </div>
 </div>
-
-<!-- TAB 3: Language -->
 <div id="settingsPanel_language" class="settings-panel" role="tabpanel">
 <div class="settings-section-card">
 <div class="row" style="justify-content:space-between;">
@@ -14322,8 +14516,6 @@ ACE Status: — | Active Tool: — | Temp: —
 <div style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.language.hint">Language changes apply immediately without losing unsaved connection fields.</div>
 </div>
 </div>
-
-<!-- TAB 4: Paths -->
 <div id="settingsPanel_paths" class="settings-panel" role="tabpanel">
 <div class="settings-section-card">
 <div class="settings-section-title" data-i18n="ui.settings.paths.gcode_active">Active G-Code File</div>
@@ -14345,8 +14537,6 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </div>
-
-<!-- TAB 5: Diagnostics -->
 <div id="settingsPanel_diagnostics" class="settings-panel" role="tabpanel">
 <div class="settings-section-card">
 <div class="row" style="justify-content:space-between;">
@@ -14367,13 +14557,126 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </div>
+<div id="settingsPanel_guide" class="settings-panel" role="tabpanel">
+<div class="settings-section-card">
+<div style="font-size:12px;color:var(--muted);margin-bottom:6px;" data-i18n="ui.guide.intro">Quick overview of Kobra-Van-Kenorca. Full guide on GitHub (copy link for your browser):</div>
+<div class="row" style="gap:6px;margin-bottom:10px;align-items:center;">
+<code id="guideGithubUrl" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface-sub);user-select:all;">https://github.com/Gwebster-r/Kobra-Van-Kenorca/blob/main/USER_GUIDE.md</code>
+<button type="button" id="btnCopyGuideUrl" onclick="copyGuideUrl()" data-i18n="ui.guide.btn_copy_url">Copy Link</button>
+</div>
+<div class="guide-acc">
+<div id="guideSpoolmanHealthBox" class="sm-health-box" style="display:none;"></div>
+<details open><summary data-i18n="ui.guide.s1_title">1. Quick Start (3 Steps)</summary><p data-i18n="ui.guide.s1_body"></p></details>
+<details><summary data-i18n="ui.guide.s2_title">2. Slot Bay, Auto-Feed, ACE Power &amp; Safety Lock</summary><p data-i18n="ui.guide.s2_body"></p></details>
+<details><summary data-i18n="ui.guide.s3_title">3. Map · Check · Send &amp; Spoolman</summary><p data-i18n="ui.guide.s3_body"></p></details>
+<details><summary data-i18n="ui.guide.s4_title">4. Endless Spool &amp; External Spool</summary><p data-i18n="ui.guide.s4_body"></p></details>
+<details><summary data-i18n="ui.guide.s5_title">5. FAQ &amp; Troubleshooting</summary><p data-i18n="ui.guide.s5_body"></p></details>
 </div>
 </div>
 </div>
-
-<!-- ===================================================================== -->
-<!-- SECONDARY MODAL 2: FLUSH VOLUME MONITORING & POST-PROCESSING AUDIT    -->
-<!-- ===================================================================== -->
+</div>
+</div>
+</div>
+<div id="spoolmanSkuModal" class="modal-backdrop" role="dialog" aria-modal="true">
+<div class="modal-dialog modal-lg" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
+<div class="modal-header">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+<h2 class="modal-title" data-i18n="ui.sm_mgr.title">Spoolman Logic — SKU &amp; Slot Manager</h2>
+<span id="smMgrCountBadge" class="badge info">0 SKUs</span>
+</div>
+<div class="row" style="margin:0;">
+<button type="button" onclick="closeDrawer('spoolmanSkuModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.close">Close</span></button>
+</div>
+</div>
+<div class="modal-body">
+<div class="sm-section-box" id="smActiveSpoolSection">
+<h3 class="sm-section-title" data-i18n="ui.sm_mgr.active_title">Active Spool (SET_ACTIVE_SPOOL)</h3>
+<div class="sm-form-row" style="margin-bottom:6px;">
+<input type="text" id="smActiveSearchInput" style="flex:1;min-width:200px;" data-i18n-placeholder="ui.sm_mgr.search_placeholder" placeholder="Search spool by name, vendor, material, #ID..." oninput="renderSpoolmanActiveList()" />
+<button type="button" onclick="runSpoolmanMacro('clear_active_spool')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 15 12 6 19 15"/><line x1="5" y1="19" x2="19" y2="19"/></svg><span data-i18n="ui.bar.btn_clear_spool">Eject Spool</span></button>
+</div>
+<div id="smActiveSpoolList" class="sm-sku-list" style="max-height:190px;"></div>
+</div>
+<div class="sm-section-box">
+<h3 class="sm-section-title" data-i18n="ui.sm_mgr.mapped_title">Stored SKU Mappings (save_variables.sku_map)</h3>
+<div id="smMappedSkuList" class="sm-sku-list"></div>
+</div>
+<div class="sm-section-box" id="smAddSkuSection">
+<h3 class="sm-section-title" data-i18n="ui.sm_mgr.add_title">Add / Update SKU Mapping (MAP_SKU)</h3>
+<div class="sm-form-row" style="margin-bottom:6px;">
+<label for="smQuickSpoolTrigger" style="font-size:11px;color:var(--muted);" data-i18n="ui.sm_mgr.from_spoolman_label">Pick Spoolman Filament with non-numeric SKU:</label>
+<div id="smQuickSpoolDropdown" class="custom-select" data-value="" style="flex:1;min-width:220px;">
+<button type="button" id="smQuickSpoolTrigger" class="custom-select-trigger" onclick="toggleSmDropdown('smQuickSpoolDropdown', event)" aria-haspopup="listbox" aria-expanded="false">
+<span id="smQuickSpoolLabel" class="custom-select-label" data-i18n="ui.sm_mgr.from_spoolman_none">— Select Spoolman filament with non-numeric SKU —</span>
+<span class="custom-select-caret" aria-hidden="true">▾</span>
+</button>
+<div id="smQuickSpoolMenu" class="custom-select-menu" role="listbox"></div>
+</div>
+</div>
+<div id="smAceRfidQuickRow" style="display:none;margin-bottom:6px;">
+<div style="font-size:11px;color:var(--muted);" data-i18n="ui.sm_mgr.from_ace_label">Quick-fill from loaded ACE RFID SKUs:</div>
+<div id="smAceRfidChips" class="sm-chip-row"></div>
+</div>
+<div class="sm-form-row">
+<label for="smMapSkuInput" data-i18n="ui.sm_mgr.sku_label">SKU:</label>
+<input type="text" id="smMapSkuInput" placeholder="HPL16-107" style="width:140px;" />
+<label for="smMapSpoolTrigger" data-i18n="ui.sm_mgr.spool_label">Spoolman Spool:</label>
+<div id="smMapSpoolDropdown" class="custom-select" data-value="" style="flex:1;min-width:190px;">
+<button type="button" id="smMapSpoolTrigger" class="custom-select-trigger" onclick="toggleSmDropdown('smMapSpoolDropdown', event)" aria-haspopup="listbox" aria-expanded="false">
+<span id="smMapSpoolLabel" class="custom-select-label">—</span>
+<span class="custom-select-caret" aria-hidden="true">▾</span>
+</button>
+<div id="smMapSpoolMenu" class="custom-select-menu" role="listbox"></div>
+</div>
+<input type="number" id="smMapSpoolIdInput" min="1" style="width:92px;" data-i18n-placeholder="ui.sm_mgr.spool_id_placeholder" placeholder="Spool ID" />
+<button type="button" class="primary" id="btnSubmitMapSku" onclick="submitMapSku()" data-i18n="ui.sm_mgr.btn_map_sku">Map SKU</button>
+</div>
+</div>
+<div class="sm-section-box" id="smManualSlotSection">
+<h3 class="sm-section-title" data-i18n="ui.sm_mgr.manual_title">Manual Slot Lock (SPOOLMAN_MANUAL_SLOT)</h3>
+<div class="sm-form-row">
+<label for="smManualSlotTrigger" data-i18n="ui.sm_mgr.slot_label">ACE Slot:</label>
+<div id="smManualSlotDropdown" class="custom-select" data-value="0" style="width:86px;">
+<button type="button" id="smManualSlotTrigger" class="custom-select-trigger" onclick="toggleSmDropdown('smManualSlotDropdown', event)" aria-haspopup="listbox" aria-expanded="false">
+<span id="smManualSlotLabel" class="custom-select-label">T0</span>
+<span class="custom-select-caret" aria-hidden="true">▾</span>
+</button>
+<div id="smManualSlotMenu" class="custom-select-menu" role="listbox">
+<button type="button" role="option" class="custom-select-option is-selected" data-value="0" onclick="pickSmManualSlot(0, event)">T0</button>
+<button type="button" role="option" class="custom-select-option" data-value="1" onclick="pickSmManualSlot(1, event)">T1</button>
+<button type="button" role="option" class="custom-select-option" data-value="2" onclick="pickSmManualSlot(2, event)">T2</button>
+<button type="button" role="option" class="custom-select-option" data-value="3" onclick="pickSmManualSlot(3, event)">T3</button>
+<button type="button" role="option" class="custom-select-option" data-value="4" onclick="pickSmManualSlot(4, event)">T4</button>
+<button type="button" role="option" class="custom-select-option" data-value="5" onclick="pickSmManualSlot(5, event)">T5</button>
+<button type="button" role="option" class="custom-select-option" data-value="6" onclick="pickSmManualSlot(6, event)">T6</button>
+<button type="button" role="option" class="custom-select-option" data-value="7" onclick="pickSmManualSlot(7, event)">T7</button>
+</div>
+</div>
+<label for="smManualSpoolTrigger" data-i18n="ui.sm_mgr.spool_label">Spoolman Spool:</label>
+<div id="smManualSpoolDropdown" class="custom-select" data-value="0" style="flex:1;min-width:210px;">
+<button type="button" id="smManualSpoolTrigger" class="custom-select-trigger" onclick="toggleSmDropdown('smManualSpoolDropdown', event)" aria-haspopup="listbox" aria-expanded="false">
+<span id="smManualSpoolLabel" class="custom-select-label" data-i18n="ui.sm_mgr.clear_slot_opt">0 — Clear manual lock</span>
+<span class="custom-select-caret" aria-hidden="true">▾</span>
+</button>
+<div id="smManualSpoolMenu" class="custom-select-menu" role="listbox"></div>
+</div>
+<button type="button" class="primary" id="btnSubmitManualSlot" onclick="submitManualSlot()" data-i18n="ui.sm_mgr.btn_set_manual">Set Manual Slot</button>
+</div>
+<div id="smManualActiveLocks" style="margin-top:6px;font-size:11px;color:var(--muted);"></div>
+</div>
+<div class="guide-acc">
+<details id="smSetupDetails"><summary data-i18n="ui.sm_mgr.setup_title">Setup Guide: Installing spoolman_logic.cfg (not included in Vanilla Klipper by default)</summary>
+<div id="smSetupHealthBox" class="sm-health-box" style="margin-top:6px;"></div>
+<p data-i18n="ui.sm_mgr.setup_body"></p>
+<div class="row" style="gap:6px;margin-top:6px;align-items:center;">
+<code id="smConfigGithubUrl" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);user-select:all;">https://github.com/Kobra-S1/ACEPRO/tree/dev/config</code>
+<button type="button" onclick="copyTextValue('https://github.com/Kobra-S1/ACEPRO/tree/dev/config', this)" data-i18n="ui.guide.btn_copy_url">Copy Link</button>
+</div>
+</details>
+</div>
+</div>
+</div>
+</div>
 <div id="diagnosticsModal" class="modal-backdrop" role="dialog" aria-modal="true">
 <div class="modal-dialog modal-lg" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
 <div class="modal-header">
@@ -14390,7 +14693,6 @@ ACE Status: — | Active Tool: — | Temp: —
 <div class="modal-body">
 <div id="flushKpiGrid" class="kpi-grid"></div>
 <div id="flushAuditWarnings"></div>
-
 <div class="grid-2" style="margin-top:2px;">
 <div class="inspector-panel">
 <div class="inspector-panel-head">
@@ -14420,7 +14722,6 @@ ACE Status: — | Active Tool: — | Temp: —
 <div id="flushMatrixContainer" class="matrix-scroll"></div>
 </div>
 </div>
-
 <details id="flushEventsDetails" class="events-details" open>
 <summary>
 <span data-i18n="ui.sec6.events_summary">Toolchange Sequence &amp; Injected ACE_SET_PURGE_AMOUNT Commands</span>
@@ -14445,10 +14746,6 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </div>
-
-<!-- ===================================================================== -->
-<!-- SECONDARY MODAL 3: STATUS & AUDIT LOG                                 -->
-<!-- ===================================================================== -->
 <div id="logModal" class="modal-backdrop" role="dialog" aria-modal="true">
 <div class="modal-dialog modal-sm" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
 <div class="modal-header">
@@ -14463,10 +14760,6 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </div>
-
-<!-- ===================================================================== -->
-<!-- SECONDARY MODAL 4: THUMBNAIL DETAIL ZOOM LIGHTBOX                     -->
-<!-- ===================================================================== -->
 <div id="thumbZoomModal" class="modal-backdrop modal-backdrop-zoom" role="dialog" aria-modal="true" onclick="onThumbZoomBackdropClick(event)">
 <div class="thumb-zoom-dialog" onclick="event.stopPropagation()">
 <div class="modal-header">
@@ -14487,10 +14780,6 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </div>
-
-<!-- ===================================================================== -->
-<!-- SECONDARY MODAL 5: EXPORT G-CODE DESTINATION PICKER                   -->
-<!-- ===================================================================== -->
 <div id="exportPathModal" class="modal-backdrop modal-backdrop-zoom" role="dialog" aria-modal="true" onclick="closeExportPathModal()">
 <div class="modal-dialog modal-sm" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
 <div class="modal-header">
@@ -14519,9 +14808,7 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </div>
-</div>
-
-<script>
+</div><script>
 const translations = __I18N_JSON__;
 let currentLanguage = "en";
 
@@ -14923,7 +15210,7 @@ return !!(el && el.classList.contains("open"));
 }
 
 function switchSettingsTab(tabName) {
-const valid = ["connection", "purge", "appearance", "language", "paths", "diagnostics"];
+const valid = ["connection", "purge", "appearance", "language", "paths", "diagnostics", "guide"];
 const target = valid.includes(String(tabName || "")) ? String(tabName) : "connection";
 activeSettingsTab = target;
 valid.forEach(name => {
@@ -14985,6 +15272,22 @@ if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText ===
 navigator.clipboard.writeText(txt).catch(() => {});
 }
 logMsg(t("ui.settings.purge.llm_copied"));
+}
+
+function copyGuideUrl() {
+const urlEl = document.getElementById("guideGithubUrl");
+const url = (urlEl && urlEl.textContent) ? urlEl.textContent.trim() : "";
+if (!url) return;
+if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+navigator.clipboard.writeText(url).catch(() => {});
+}
+logMsg(t("ui.guide.copied"));
+const btn = document.getElementById("btnCopyGuideUrl");
+if (btn) {
+const orig = t("ui.guide.btn_copy_url");
+btn.textContent = "✓";
+setTimeout(() => { btn.textContent = orig; }, 1400);
+}
 }
 
 function getPrinterProfilesList() {
@@ -15806,12 +16109,33 @@ if (acePinBtn.setAttribute) acePinBtn.setAttribute("aria-label", tipTxt);
 if (acePinBtn.classList) acePinBtn.classList.toggle("is-on", !klipperOff);
 acePinBtn.disabled = !onlineNow || (isPrinting && !hardwareUnlocked);
 }
+const headerEsBadge = document.getElementById("headerEndlessSpoolBadge");
+if (headerEsBadge) {
+const onlineEs = (cState === "connected_standby" || cState === "connected_active") && !klipperOff;
+if (onlineEs) {
+const esOn = !!st.endless_spool_enabled;
+const esModeKey = normalizeEndlessMode(st.endless_spool_mode);
+const esModeTxt = esOn
+? (esModeKey === "material" ? t("ui.header.endless_mode_material") : (esModeKey === "next" ? t("ui.header.endless_mode_next") : t("ui.header.endless_mode_exact")))
+: t("ui.header.endless_mode_off");
+headerEsBadge.textContent = t("ui.header.endless_spool", { mode: esModeTxt });
+headerEsBadge.className = "badge " + (esOn ? "ready" : "empty");
+headerEsBadge.style.display = "inline-flex";
+} else {
+headerEsBadge.style.display = "none";
+}
+}
 const dryerStripEl = document.querySelector ? document.querySelector(".bottom-control-strip") : null;
 if (dryerStripEl && dryerStripEl.classList) {
 dryerStripEl.classList.toggle("is-ace-inactive", aceInactive);
 dryerStripEl.querySelectorAll("button, input").forEach(el => { el.disabled = aceInactive; });
 }
 syncExternalSpoolUi();
+renderSpoolmanLogicBar();
+const smModalOpen = document.getElementById("spoolmanSkuModal");
+if (smModalOpen && smModalOpen.classList && smModalOpen.classList.contains("open")) {
+renderSpoolmanSkuModal();
+}
 
 const banner = document.getElementById("printSafetyBanner");
 const bannerState = document.getElementById("printSafetyState");
@@ -17088,7 +17412,8 @@ const vis = computeSlotVisualFill(slot, spInfo, isEmpty);
 const hexCol = vis.hex;
 const matText = matRaw || (isEmpty ? t("ui.slot.no_filament") : t("ui.slot.unconfigured"));
 const tempText = slot.temp ? `${Number(slot.temp)}°C` : "—";
-const brandSku = [slot.brand, slot.sku].filter(Boolean).join(" · ");
+const skuText = slot.sku ? `SKU: ${slot.sku}` : "";
+const brandSku = [slot.brand, skuText].filter(Boolean).join(" · ");
 const spMeta = formatSlotSpoolmanMeta(spInfo, slot.sku);
 const colorName = !isEmpty
 ? getReadableColorName(hexCol, (spInfo && !spInfo.conflict) ? (spInfo.color_name || spInfo.color_text || "") : "")
@@ -17140,6 +17465,22 @@ const assistBtnTitle = isFeedAssist
 
 const card = document.createElement("div");
 card.className = `slot-card ${cardClass}`.trim();
+let activeBackupHtml = "";
+const stEsMain = (currentState && currentState.ace_status) ? currentState.ace_status : null;
+if (isLoaded && !isEmpty && stEsMain && stEsMain.endless_spool_enabled) {
+const drvMode = normalizeEndlessMode(stEsMain.endless_spool_mode);
+const drvModeLbl = drvMode === "material" ? t("ui.modal.opt.endless_mode_material") : (drvMode === "next" ? t("ui.modal.opt.endless_mode_next") : t("ui.modal.opt.endless_mode_exact"));
+const drvNextRaw = (stEsMain.endless_spool_next_tool !== undefined && stEsMain.endless_spool_next_tool !== null) ? Number(stEsMain.endless_spool_next_tool) : -1;
+const bkSlot = (drvNextRaw >= 0 && slots.find(s => Number(s.tool) === drvNextRaw)) || (findEndlessSpoolBackupChain(slots, slotNum, drvMode)[0] || null);
+if (bkSlot) {
+const bkMat = String(bkSlot.material || "").trim();
+const bkSp = (bkSlot.spoolman && bkSlot.spoolman.remaining_weight !== null && bkSlot.spoolman.remaining_weight !== undefined) ? ` · ${Number(bkSlot.spoolman.remaining_weight).toFixed(0)} g` : "";
+const bkLbl = `T${bkSlot.tool}` + (bkMat ? ` ${bkMat}` : "") + bkSp;
+activeBackupHtml = `<div class="slot-meta" style="color:var(--ok);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t("ui.slot.endless_backup", { mode: drvModeLbl, slot: bkLbl }))}</div>`;
+} else {
+activeBackupHtml = `<div class="slot-meta" style="color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t("ui.slot.endless_backup_none", { mode: drvModeLbl }))}</div>`;
+}
+}
 card.innerHTML = `
 <div class="slot-header">
 <span class="slot-id">${escapeHtml(slot.label || ('T' + slotNum))} ${rfidBadge}</span>
@@ -17154,6 +17495,7 @@ ${spoolSvgHtml}
 ${brandSku ? `<div class="slot-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(brandSku)}">${escapeHtml(brandSku)}</div>` : ""}
 ${spMeta.sourceLine ? `<div class="slot-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(spMeta.title)}">${escapeHtml(spMeta.sourceLine)}</div>` : ""}
 ${spMeta.text ? `<div class="${spMeta.cssClass}" title="${escapeHtml(spMeta.title)}">${escapeHtml(spMeta.text)}</div>` : ""}
+${activeBackupHtml}
 </div>
 </div>
 ${spoolDropdownHtml}
@@ -17601,6 +17943,7 @@ if (btnSwitchAce) btnSwitchAce.style.display = "none";
 
 let errCount = 0;
 let warnCount = 0;
+const summaryIssues = [];
 const mismatchDescriptions = [];
 const activeFils = filaments.filter(f => isFilamentUsed(f, hasAnyUsageData));
 
@@ -17630,6 +17973,7 @@ compactStatusBadgeHtml = `<span class="badge empty">${escapeHtml(t("ui.map.unuse
 compactStatusBadgeHtml = `<span class="badge info">${escapeHtml(t("ui.modal.map.ext_spool_badge"))}</span>`;
 } else if (mapped < 0 || (slots.length > 0 && mapped >= maxSlot)) {
 errCount++;
+summaryIssues.push(`T${sTool}: ${t("ui.map.sum_short_invalid")}`);
 cardStateClass = "card-error";
 const invTip = t("ui.map.badge_invalid");
 compactStatusBadgeHtml = `<span class="badge warn match-icon-badge" data-tooltip="${escapeHtml(invTip)}" aria-label="${escapeHtml(invTip)}">!</span>`;
@@ -17672,7 +18016,16 @@ extraLeftBadgesHtml += `<span class="badge warn">${escapeHtml(t("ui.modal.card.c
 }
 let noBackupWarnText = "";
 if (filUsed && !extBypass && isMoonrakerOnline() && endlessSpoolDraft.enabled && assignedSlot) {
-const bkChain = findEndlessSpoolBackupChain(slots, mapped, endlessSpoolDraft.mode);
+let bkChain = findEndlessSpoolBackupChain(slots, mapped, endlessSpoolDraft.mode);
+let driverConfirmed = false;
+const stLiveEs = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const drvNext = (stLiveEs.endless_spool_next_tool !== undefined && stLiveEs.endless_spool_next_tool !== null)
+? Number(stLiveEs.endless_spool_next_tool)
+: -1;
+if (!endlessSpoolDraft.dirty && !!stLiveEs.endless_spool_enabled && Number(stLiveEs.current_index) === mapped && drvNext >= 0 && slotByTool[drvNext]) {
+driverConfirmed = true;
+bkChain = [slotByTool[drvNext]].concat(bkChain.filter(c => Number(c.tool) !== drvNext));
+}
 const modeLbl = endlessSpoolDraft.mode === "material"
 ? t("ui.modal.opt.endless_mode_material")
 : (endlessSpoolDraft.mode === "next" ? t("ui.modal.opt.endless_mode_next") : t("ui.modal.opt.endless_mode_exact"));
@@ -17713,9 +18066,10 @@ const bkRem = bkAvailTotal !== null ? ` · ${bkAvailTotal.toFixed(0)} g` : "";
 const stillShortG = (deficitG > 0 && bkAvailTotal !== null) ? Math.max(0, deficitG - bkAvailTotal) : 0;
 const coversDeficit = deficitG > 0 && bkAvailTotal !== null && bkAvailTotal >= deficitG - 1e-6;
 backupEval = { slotsLabel, availG: bkAvailTotal, coversDeficit, stillShortG, modeLbl };
-const bkTip = stillShortG > 1e-6
-? t("ui.modal.card.backup_short_tip", { mode: modeLbl, slots: slotsLabel, mat: matLabel, rem: bkRem, still_short: stillShortG.toFixed(1) })
-: t("ui.modal.card.backup_tip", { mode: modeLbl, slots: slotsLabel, mat: matLabel, rem: bkRem });
+const tipKey = stillShortG > 1e-6
+? "ui.modal.card.backup_short_tip"
+: ((driverConfirmed && usedChain.length === 1) ? "ui.modal.card.backup_tip_driver" : "ui.modal.card.backup_tip");
+const bkTip = t(tipKey, { mode: modeLbl, slots: slotsLabel, mat: matLabel, rem: bkRem, still_short: stillShortG.toFixed(1) });
 const bkCls = stillShortG > 1e-6 ? "warn" : "ok";
 extraLeftBadgesHtml += `<span class="badge ${bkCls} backup-spool-badge" data-tooltip="${escapeHtml(bkTip)}" aria-label="${escapeHtml(bkTip)}"><span class="backup-swatch-dot" style="background:${escapeHtml(firstHex)};"></span>${escapeHtml(t("ui.modal.card.backup_badge", { slots: slotsLabel }))}</span>`;
 } else if (isShortSpool || isLowSpool) {
@@ -17728,6 +18082,7 @@ extraLeftBadgesHtml += `<span class="badge warn backup-spool-badge" data-tooltip
 
 if (isEmpty) {
 errCount++;
+summaryIssues.push(`T${sTool}: ${t("ui.map.sum_short_empty")}`);
 cardStateClass = "card-error";
 const emptyTip = t("ui.modal.card.empty_badge", { slot: mapped });
 compactStatusBadgeHtml = `<span class="badge warn match-icon-badge" data-tooltip="${escapeHtml(emptyTip)}" aria-label="${escapeHtml(emptyTip)}">!</span>`;
@@ -17736,6 +18091,7 @@ cardFallbackNoteHtml = `<div class="prediction-note is-short">${escapeHtml(empty
 const reasonParts = [];
 if (!isMatCompatible) {
 warnCount++;
+summaryIssues.push(`T${sTool}: ${t("ui.map.sum_short_mismatch")}`);
 cardStateClass = "card-mismatch";
 const misTxt = t("ui.modal.card.mismatch_badge", { slicer_mat: sMat, ace_mat: pMat });
 reasonParts.push(misTxt);
@@ -17743,13 +18099,16 @@ mismatchDescriptions.push(`T${sTool} (${sMat}) → T${mapped} (${pMat})`);
 }
 if (isShortSpool) {
 warnCount++;
+summaryIssues.push(`T${sTool}: ${t("ui.map.sum_short_insufficient")}`);
 if (cardStateClass === "" && !(backupEval && backupEval.coversDeficit)) cardStateClass = "card-error";
 if (shortTip) reasonParts.push(shortTip);
 } else if (isLowSpool) {
 warnCount++;
+summaryIssues.push(`T${sTool}: ${t("ui.map.sum_short_low")}`);
 if (lowTip) reasonParts.push(lowTip);
 }
 if (noBackupWarnText) {
+summaryIssues.push(`T${sTool}: ${t("ui.map.sum_short_no_backup")}`);
 reasonParts.push(noBackupWarnText);
 }
 if (reasonParts.length > 0) {
@@ -17961,7 +18320,7 @@ if (pStatus === "insufficient") {
 const defStr = Number(predItem.deficit_g || 0).toFixed(1);
 if (backupEval && backupEval.slotsLabel) {
 if (backupEval.coversDeficit) {
-noteHtml = `<div class="prediction-note is-ok">${escapeHtml(t("ui.modal.pred.backup_ok", { deficit: defStr, slots: backupEval.slotsLabel, avail: backupEval.availG.toFixed(1) }))}</div>`;
+noteHtml = `<div class="prediction-note is-ok"><span class="is-short-part">${escapeHtml(t("ui.modal.pred.short_prefix", { deficit: defStr }))}</span> ${escapeHtml(t("ui.modal.pred.backup_ok_tail", { slots: backupEval.slotsLabel, avail: backupEval.availG.toFixed(1) }))}</div>`;
 } else if (backupEval.availG !== null) {
 noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.backup_short", { deficit: defStr, slots: backupEval.slotsLabel, avail: backupEval.availG.toFixed(1), still_short: backupEval.stillShortG.toFixed(1) }))}</div>`;
 } else {
@@ -18047,13 +18406,24 @@ cardsContainer.appendChild(card);
 }
 });
 
+const issueTip = summaryIssues.join("\\n");
+const sendBtnEl = document.getElementById("btnModalSendPrint");
+const sendWarnEl = (sendBtnEl && sendBtnEl.querySelector) ? sendBtnEl.querySelector(".btn-warn-circle") : null;
+const hasSummaryAlerts = !extBypass && (errCount > 0 || warnCount > 0);
+if (sendWarnEl) sendWarnEl.style.display = hasSummaryAlerts ? "inline-flex" : "none";
+if (sendBtnEl) {
+if (hasSummaryAlerts && issueTip) sendBtnEl.setAttribute("data-tooltip", issueTip);
+else if (sendBtnEl.removeAttribute) sendBtnEl.removeAttribute("data-tooltip");
+}
 if (summaryBar) {
 if (extBypass && activeFils.length > 0) {
 summaryBar.innerHTML = `<span class="badge info">${escapeHtml(t("ui.modal.map.ext_spool_badge"))}</span>`;
 } else if (errCount > 0) {
-summaryBar.innerHTML = `<span class="badge danger">${escapeHtml(t("ui.map.sum_err_badge", { count: errCount }))}</span>`;
+const errAttr = issueTip ? ` data-tooltip="${escapeHtml(issueTip)}"` : "";
+summaryBar.innerHTML = `<span class="badge danger sum-warn-badge"${errAttr}>${escapeHtml(t("ui.map.sum_err_badge", { count: errCount }))}</span>`;
 } else if (warnCount > 0) {
-summaryBar.innerHTML = `<span class="badge warn">${escapeHtml(t("ui.map.sum_warn_badge", { count: warnCount }))}</span>`;
+const warnAttr = issueTip ? ` data-tooltip="${escapeHtml(issueTip)}"` : "";
+summaryBar.innerHTML = `<span class="badge warn sum-warn-badge"${warnAttr}>${escapeHtml(t("ui.map.sum_warn_badge", { count: warnCount }))}</span>`;
 } else if (activeFils.length === 0) {
 summaryBar.innerHTML = `<span class="badge warn">0</span>`;
 } else {
@@ -19286,6 +19656,11 @@ syncSettingsInputsFromState(prevActivePrinter !== nextActivePrinter, true);
 document.getElementById("chkSkipPurgeLoaded").checked = currentState.skip_purge_for_already_loaded_tool !== false;
 document.getElementById("chkCutTipPost").checked = !!currentState.cut_tip_after_print;
 syncExternalSpoolUi();
+renderSpoolmanLogicBar();
+const smModalOpen = document.getElementById("spoolmanSkuModal");
+if (smModalOpen && smModalOpen.classList && smModalOpen.classList.contains("open")) {
+renderSpoolmanSkuModal();
+}
 const unitEl = document.getElementById("dryerUnit");
 if (unitEl && !unitEl.classList.contains("open") && msg.state.dryer_unit !== undefined && unitEl.dataset) {
 unitEl.dataset.value = String(currentState.dryer_unit || "all");
@@ -19345,7 +19720,7 @@ document.body.classList.add("standalone-modal");
 hideNoGcodeNotice();
 closeAllSlotDropdowns();
 closeThumbZoomModal();
-for (const secId of ["settingsModal", "diagnosticsModal", "logModal"]) {
+for (const secId of ["spoolmanSkuModal", "settingsModal", "diagnosticsModal", "logModal"]) {
 closeDrawer(secId);
 }
 clearModalFeedback();
@@ -19431,7 +19806,7 @@ if (openDropdowns.length > 0) {
 closeAllSlotDropdowns();
 return;
 }
-for (const secId of ["settingsModal", "diagnosticsModal", "logModal"]) {
+for (const secId of ["spoolmanSkuModal", "settingsModal", "diagnosticsModal", "logModal"]) {
 const secEl = document.getElementById(secId);
 if (secEl && secEl.classList.contains("open")) {
 closeDrawer(secId);
@@ -19444,6 +19819,330 @@ closePrePrintModal();
 }
 });
 
+function copyTextValue(val, btnEl) {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(val).catch(() => {});
+}
+if (btnEl) {
+const orig = btnEl.textContent;
+btnEl.textContent = "✓";
+setTimeout(() => { btnEl.textContent = orig; }, 1100);
+}
+}
+function openSpoolManagerUrl(btnEl) {
+const base = String((currentState && currentState.spoolman_url) || (currentState && currentState.spoolman_status && currentState.spoolman_status.url) || "").trim().replace(/\\/+$/, "");
+if (!base) return;
+const url = `${base}/?group=material`;
+copyTextValue(url, btnEl);
+logMsg(t("ui.bar.spoolman_url_copied", { url: url }));
+}
+function renderSpoolmanHealthBoxes() {
+const targets = [
+document.getElementById("smSetupHealthBox"),
+document.getElementById("guideSpoolmanHealthBox"),
+].filter(Boolean);
+if (targets.length === 0) return;
+const cState = getEffectiveConnectionState();
+const online = (cState === "connected_standby" || cState === "connected_active");
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const h = (st.spoolman_logic_health && typeof st.spoolman_logic_health === "object") ? st.spoolman_logic_health : null;
+const smConnected = !!(currentState && currentState.spoolman_status && currentState.spoolman_status.connected);
+targets.forEach(box => {
+if (!online || !h || !h.checked) {
+box.className = "sm-health-box";
+box.style.display = (box.id === "guideSpoolmanHealthBox") ? "none" : "";
+box.textContent = t("ui.sm_mgr.health_offline");
+return;
+}
+box.style.display = "";
+const mrOk = !!h.moonraker_spoolman_connected;
+const svOk = !!h.has_save_variables;
+const missing = Array.isArray(h.missing_macros) ? h.missing_macros : [];
+const macOk = !!h.objects_checked && missing.length === 0;
+const allOk = mrOk && svOk && macOk && smConnected;
+box.className = "sm-health-box " + (allOk ? "is-ok" : "is-warn");
+const head = `<div style="font-weight:700;">${escapeHtml(allOk ? t("ui.sm_mgr.health_ok") : t("ui.sm_mgr.health_warn"))}</div>`;
+const rows = [
+{ ok: mrOk, text: t("ui.sm_mgr.chk_moonraker_sm") },
+{ ok: svOk, text: t("ui.sm_mgr.chk_save_vars") },
+{ ok: macOk, text: macOk ? t("ui.sm_mgr.chk_macros_ok") : t("ui.sm_mgr.chk_macros_missing", { missing: missing.join(", ") || "?" }) },
+{ ok: smConnected, text: t("ui.sm_mgr.chk_plugin_sm") },
+];
+const listHtml = `<ul class="sm-health-list">` + rows.map(r =>
+`<li class="${r.ok ? "sm-health-item-ok" : "sm-health-item-bad"}">${r.ok ? "✓" : "✗"} ${escapeHtml(r.text)}</li>`
+).join("") + `</ul>`;
+box.innerHTML = head + listHtml;
+});
+}
+function renderSpoolmanLogicBar() {
+renderSpoolmanHealthBoxes();
+const bar = document.getElementById("spoolmanLogicBar");
+if (!bar) return;
+const cState = getEffectiveConnectionState();
+const online = (cState === "connected_standby" || cState === "connected_active");
+const smConnected = !!(currentState && currentState.spoolman_status && currentState.spoolman_status.connected);
+bar.style.display = (online && smConnected) ? "" : "none";
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const skuMap = (st.sku_map && typeof st.sku_map === "object") ? st.sku_map : {};
+const cnt = Object.keys(skuMap).length;
+const badge = document.getElementById("spoolmanBarCountBadge");
+if (badge) badge.textContent = t("ui.bar.spoolman_skus_badge", { count: cnt });
+const actBadge = document.getElementById("spoolmanActiveSpoolBadge");
+if (actBadge) {
+const actId = (st.active_spool_id !== undefined && st.active_spool_id !== null) ? Number(st.active_spool_id) : 0;
+const choices = Array.isArray(currentState && currentState.spoolman_spools) ? currentState.spoolman_spools : [];
+const sp = actId > 0 ? choices.find(c => Number(c.spool_id) === actId) : null;
+if (actId > 0 && sp) {
+const dotCol = sp.color_hex || "#475569";
+const rem = (sp.remaining_weight !== null && sp.remaining_weight !== undefined && Number.isFinite(Number(sp.remaining_weight))) ? ` · ${Number(sp.remaining_weight).toFixed(0)} g` : "";
+const lbl = `#${actId} ${sp.display_name}${sp.material ? ` · ${sp.material}` : ""}${rem}`;
+actBadge.className = "badge ready";
+actBadge.innerHTML = `<span class="sm-sku-dot" style="background:${escapeHtml(dotCol)};width:9px;height:9px;"></span><span>${escapeHtml(lbl)}</span>`;
+actBadge.title = lbl;
+} else if (actId > 0) {
+actBadge.className = "badge ready";
+actBadge.textContent = `#${actId}`;
+actBadge.title = `#${actId}`;
+} else {
+actBadge.className = "badge empty";
+actBadge.textContent = t("ui.bar.spoolman_no_active");
+actBadge.title = "";
+}
+}
+}
+function openSpoolmanSkuModal(focusSection) {
+renderSpoolmanSkuModal();
+openDrawer("spoolmanSkuModal");
+const det = document.getElementById("smSetupDetails");
+if (det) det.open = (focusSection === "setup");
+if (focusSection === "manual") {
+const el = document.getElementById("smManualSlotSection");
+if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+} else if (focusSection === "active") {
+const inp = document.getElementById("smActiveSearchInput");
+if (inp) inp.focus();
+}
+}
+function renderSpoolmanActiveList() {
+const listEl = document.getElementById("smActiveSpoolList");
+if (!listEl) return;
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const actId = (st.active_spool_id !== undefined && st.active_spool_id !== null) ? Number(st.active_spool_id) : 0;
+const choices = Array.isArray(currentState && currentState.spoolman_spools) ? currentState.spoolman_spools : [];
+const q = String((document.getElementById("smActiveSearchInput") || {}).value || "").trim().toLowerCase();
+const filtered = choices.filter(c => {
+if (!q) return true;
+const hay = `#${c.spool_id} ${c.display_name || ""} ${c.vendor || ""} ${c.material || ""} ${c.sku || ""} ${c.location || ""}`.toLowerCase();
+return hay.includes(q);
+});
+if (filtered.length === 0) {
+listEl.innerHTML = `<div style="font-size:11.5px;color:var(--muted);padding:4px 2px;">—</div>`;
+return;
+}
+listEl.innerHTML = filtered.slice(0, 60).map(sp => {
+const sid = Number(sp.spool_id);
+const isAct = sid === actId;
+const dotCol = sp.color_hex || "#475569";
+const rem = (sp.remaining_weight !== null && sp.remaining_weight !== undefined && Number.isFinite(Number(sp.remaining_weight))) ? `${Number(sp.remaining_weight).toFixed(0)} g` : "";
+const cap = (sp.capacity_weight !== null && sp.capacity_weight !== undefined && Number(sp.capacity_weight) > 0) ? ` / ${Number(sp.capacity_weight).toFixed(0)} g` : "";
+const sub = [sp.material, rem ? (rem + cap) : "", sp.sku ? `SKU: ${sp.sku}` : "", sp.location].filter(Boolean).join(" · ");
+const btnHtml = isAct
+? `<span class="badge ready">${escapeHtml(t("ui.slot.badge_active"))}</span>`
+: `<button type="button" class="primary" onclick="selectActiveSpool(${sid})">${escapeHtml(t("ui.sm_mgr.btn_set_active"))}</button>`;
+return `<div class="sm-sku-row"><div class="sm-sku-info"><span class="sm-sku-dot" style="background:${escapeHtml(dotCol)};"></span><div class="sm-sku-meta"><div class="sm-sku-primary">#${sid} · ${escapeHtml(sp.display_name || "")}</div><div class="sm-sku-sub" title="${escapeHtml(sub)}">${escapeHtml(sub)}</div></div></div>${btnHtml}</div>`;
+}).join("");
+}
+function selectActiveSpool(spoolId) {
+const sid = Number(spoolId || 0);
+if (!Number.isFinite(sid) || sid <= 0) return;
+sendToHost({ type: "spoolman_macro", macro: "set_active_spool", spool_id: Math.trunc(sid) });
+}
+function renderSpoolmanSkuModal() {
+renderSpoolmanActiveList();
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const skuMap = (st.sku_map && typeof st.sku_map === "object") ? st.sku_map : {};
+const choices = Array.isArray(currentState && currentState.spoolman_spools) ? currentState.spoolman_spools : [];
+const byId = {};
+choices.forEach(c => { byId[Number(c.spool_id)] = c; });
+const entries = Object.entries(skuMap).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+const cntBadge = document.getElementById("smMgrCountBadge");
+if (cntBadge) cntBadge.textContent = t("ui.bar.spoolman_skus_badge", { count: entries.length });
+const listEl = document.getElementById("smMappedSkuList");
+if (listEl) {
+if (entries.length === 0) {
+listEl.innerHTML = `<div style="font-size:11.5px;color:var(--muted);padding:4px 2px;">${escapeHtml(t("ui.sm_mgr.mapped_empty"))}</div>`;
+} else {
+listEl.innerHTML = entries.map(([sku, rawId]) => {
+const sid = Number(rawId);
+const sp = byId[sid] || null;
+const dotCol = sp ? (sp.color_hex || "#475569") : "#64748b";
+let subTxt = t("ui.sm_mgr.not_in_spoolman", { id: sid });
+if (sp) {
+const rem = (sp.remaining_weight !== null && sp.remaining_weight !== undefined && Number.isFinite(Number(sp.remaining_weight))) ? `${Number(sp.remaining_weight).toFixed(1)} g` : "";
+const cap = (sp.capacity_weight !== null && sp.capacity_weight !== undefined && Number(sp.capacity_weight) > 0) ? ` / ${Number(sp.capacity_weight).toFixed(0)} g` : "";
+const pct = (rem && cap && Number(sp.capacity_weight) > 0) ? ` (${Math.round((Number(sp.remaining_weight) / Number(sp.capacity_weight)) * 100)}%)` : "";
+const parts = [sp.display_name, sp.material, rem ? (rem + cap + pct) : "", sp.location].filter(Boolean);
+subTxt = parts.join(" · ");
+}
+const skuArg = escapeHtml(JSON.stringify(String(sku)));
+return `<div class="sm-sku-row"><div class="sm-sku-info"><span class="sm-sku-dot" style="background:${escapeHtml(dotCol)};"></span><div class="sm-sku-meta"><div class="sm-sku-primary">SKU: ${escapeHtml(sku)} → #${sid}</div><div class="sm-sku-sub" title="${escapeHtml(subTxt)}">${escapeHtml(subTxt)}</div></div></div><button type="button" class="danger" onclick="submitUnmapSku(${skuArg})">${escapeHtml(t("ui.sm_mgr.btn_unmap"))}</button></div>`;
+}).join("");
+}
+}
+const quickMenu = document.getElementById("smQuickSpoolMenu");
+if (quickMenu) {
+const nonNumChoices = choices.filter(c => {
+const s = String(c.sku || "").trim();
+return s && !/^\\d+$/.test(s);
+});
+quickMenu.innerHTML = nonNumChoices.length > 0
+? nonNumChoices.map(c => {
+const rem = (c.remaining_weight !== null && c.remaining_weight !== undefined) ? ` · ${Number(c.remaining_weight).toFixed(0)}g` : "";
+const lbl = `SKU: ${c.sku} → #${c.spool_id} ${c.display_name} (${c.material || "—"}${rem})`;
+const skuArg = escapeHtml(JSON.stringify(String(c.sku)));
+const lblArg = escapeHtml(JSON.stringify(lbl));
+return `<button type="button" role="option" class="custom-select-option" onclick="pickSmQuickSpool(${skuArg}, ${Number(c.spool_id)}, ${lblArg}, event)">${escapeHtml(lbl)}</button>`;
+}).join("")
+: `<div style="padding:6px 9px;font-size:11px;color:var(--muted);">${escapeHtml(t("ui.sm_mgr.from_spoolman_none"))}</div>`;
+}
+const aceRow = document.getElementById("smAceRfidQuickRow");
+const aceChips = document.getElementById("smAceRfidChips");
+if (aceRow && aceChips) {
+const aceSlots = Array.isArray(currentState && currentState.ace_slots) ? currentState.ace_slots : [];
+const nonNumAce = aceSlots.filter(sl => {
+const s = String(sl.sku || "").trim();
+return s && !/^\\d+$/.test(s);
+});
+if (nonNumAce.length > 0) {
+aceRow.style.display = "";
+aceChips.innerHTML = nonNumAce.map(sl => {
+const s = String(sl.sku).trim();
+const mappedId = skuMap[s] ? ` (#${skuMap[s]})` : "";
+const skuArg = escapeHtml(JSON.stringify(s));
+return `<button type="button" onclick="pickAceSkuForMap(${skuArg})">T${Number(sl.tool)} · SKU: ${escapeHtml(s)}${escapeHtml(mappedId)}</button>`;
+}).join("");
+} else {
+aceRow.style.display = "none";
+aceChips.innerHTML = "";
+}
+}
+const mapMenu = document.getElementById("smMapSpoolMenu");
+if (mapMenu) {
+mapMenu.innerHTML = choices.map(c => {
+const rem = (c.remaining_weight !== null && c.remaining_weight !== undefined) ? ` · ${Number(c.remaining_weight).toFixed(0)}g` : "";
+const lbl = `#${Number(c.spool_id)} ${c.display_name} (${c.material || "—"}${rem})`;
+const lblArg = escapeHtml(JSON.stringify(lbl));
+return `<button type="button" role="option" class="custom-select-option" onclick="pickSmMapSpool(${Number(c.spool_id)}, ${lblArg}, event)">${escapeHtml(lbl)}</button>`;
+}).join("");
+}
+const manMenu = document.getElementById("smManualSpoolMenu");
+if (manMenu) {
+const clearLbl = t("ui.sm_mgr.clear_slot_opt");
+const clearArg = escapeHtml(JSON.stringify(clearLbl));
+manMenu.innerHTML = `<button type="button" role="option" class="custom-select-option" onclick="pickSmManualSpool(0, ${clearArg}, event)">${escapeHtml(clearLbl)}</button>` + choices.map(c => {
+const rem = (c.remaining_weight !== null && c.remaining_weight !== undefined) ? ` · ${Number(c.remaining_weight).toFixed(0)}g` : "";
+const lbl = `#${Number(c.spool_id)} ${c.display_name} (${c.material || "—"}${rem})`;
+const lblArg = escapeHtml(JSON.stringify(lbl));
+return `<button type="button" role="option" class="custom-select-option" onclick="pickSmManualSpool(${Number(c.spool_id)}, ${lblArg}, event)">${escapeHtml(lbl)}</button>`;
+}).join("");
+}
+const locksEl = document.getElementById("smManualActiveLocks");
+if (locksEl) {
+const locks = (st.manual_slot_spools && typeof st.manual_slot_spools === "object") ? Object.values(st.manual_slot_spools) : [];
+if (locks.length > 0) {
+const items = locks.map(lk => {
+const sp = byId[Number(lk.spool_id)];
+const nm = sp ? ` ${sp.display_name}` : "";
+return `T${Number(lk.slot)} → #${Number(lk.spool_id)}${nm}`;
+});
+locksEl.textContent = `${t("ui.sm_mgr.manual_active")} ${items.join(" · ")}`;
+} else {
+locksEl.textContent = "";
+}
+}
+}
+function toggleSmDropdown(ddId, evt) {
+if (evt) evt.stopPropagation();
+const dd = document.getElementById(ddId);
+if (!dd) return;
+const wasOpen = dd.classList.contains("open");
+closeAllSlotDropdowns();
+if (!wasOpen) dd.classList.add("open");
+}
+function pickSmQuickSpool(sku, sid, lbl, evt) {
+if (evt) evt.stopPropagation();
+const skuIn = document.getElementById("smMapSkuInput");
+const idIn = document.getElementById("smMapSpoolIdInput");
+const qLbl = document.getElementById("smQuickSpoolLabel");
+const mLbl = document.getElementById("smMapSpoolLabel");
+const mDd = document.getElementById("smMapSpoolDropdown");
+if (skuIn) skuIn.value = String(sku || "");
+if (idIn) idIn.value = String(sid || "");
+if (qLbl) qLbl.textContent = lbl;
+if (mLbl) mLbl.textContent = `#${sid}`;
+if (mDd) mDd.dataset.value = String(sid || "");
+closeAllSlotDropdowns();
+}
+function pickSmMapSpool(sid, lbl, evt) {
+if (evt) evt.stopPropagation();
+const idIn = document.getElementById("smMapSpoolIdInput");
+const mLbl = document.getElementById("smMapSpoolLabel");
+const mDd = document.getElementById("smMapSpoolDropdown");
+if (idIn) idIn.value = String(sid || "");
+if (mLbl) mLbl.textContent = lbl;
+if (mDd) mDd.dataset.value = String(sid || "");
+closeAllSlotDropdowns();
+}
+function pickSmManualSlot(slotIdx, evt) {
+if (evt) evt.stopPropagation();
+const dd = document.getElementById("smManualSlotDropdown");
+const lbl = document.getElementById("smManualSlotLabel");
+if (dd) dd.dataset.value = String(slotIdx);
+if (lbl) lbl.textContent = `T${slotIdx}`;
+closeAllSlotDropdowns();
+}
+function pickSmManualSpool(sid, lbl, evt) {
+if (evt) evt.stopPropagation();
+const dd = document.getElementById("smManualSpoolDropdown");
+const lEl = document.getElementById("smManualSpoolLabel");
+if (dd) dd.dataset.value = String(sid);
+if (lEl) lEl.textContent = lbl;
+closeAllSlotDropdowns();
+}
+function pickAceSkuForMap(sku) {
+const skuIn = document.getElementById("smMapSkuInput");
+if (skuIn) {
+skuIn.value = String(sku || "");
+skuIn.focus();
+}
+}
+function submitMapSku() {
+const skuIn = document.getElementById("smMapSkuInput");
+const idIn = document.getElementById("smMapSpoolIdInput");
+const mDd = document.getElementById("smMapSpoolDropdown");
+const sku = String((skuIn && skuIn.value) || "").trim();
+const sid = Number((idIn && idIn.value) || (mDd && mDd.dataset && mDd.dataset.value) || 0);
+if (!sku || !Number.isFinite(sid) || sid <= 0) return;
+sendToHost({ type: "spoolman_macro", macro: "map_sku", sku: sku, spool_id: Math.trunc(sid) });
+}
+function submitUnmapSku(sku) {
+const s = String(sku || "").trim();
+if (!s) return;
+sendToHost({ type: "spoolman_macro", macro: "unmap_sku", sku: s });
+}
+function submitManualSlot() {
+const slotDd = document.getElementById("smManualSlotDropdown");
+const spoolDd = document.getElementById("smManualSpoolDropdown");
+const slotIdx = Number((slotDd && slotDd.dataset && slotDd.dataset.value) || 0);
+const sid = Number((spoolDd && spoolDd.dataset && spoolDd.dataset.value) || 0);
+if (!Number.isFinite(slotIdx) || slotIdx < 0 || slotIdx > 7 || !Number.isFinite(sid) || sid < 0) return;
+sendToHost({ type: "spoolman_macro", macro: "manual_slot", slot: Math.trunc(slotIdx), spool_id: Math.trunc(sid) });
+}
+function runSpoolmanMacro(macroName) {
+sendToHost({ type: "spoolman_macro", macro: String(macroName || "") });
+}
+
+bindSafeBackdropClose("spoolmanSkuModal", () => closeDrawer("spoolmanSkuModal"));
 bindSafeBackdropClose("settingsModal", () => closeDrawer("settingsModal"));
 bindSafeBackdropClose("diagnosticsModal", () => closeDrawer("diagnosticsModal"));
 bindSafeBackdropClose("logModal", () => closeDrawer("logModal"));
@@ -19459,7 +20158,6 @@ sendToHost({ type: "ready" });
 ).replace("__KOBRA_ORCA_LOGO_URI__", KOBRA_ORCA_LOGO_DATA_URI)
 
 
-# 13. OrcaSlicer 2.5.x Capability Classes & Plugin Registration
 def _activate_plugin_page_if_available() -> None:
     """
     When running inside OrcaSlicer's embedded CPython runtime, safely try to focus
@@ -19818,8 +20516,6 @@ def _capture_lifecycle_explicit_unlocked(
             explicit = raw_candidate
         except PermissionError:
             if deferred_on_perm_error:
-                # Worker threads cannot show an inline permission prompt in OrcaSlicer; defer
-                # reading so `SlicingJobComplete` (wx main thread) can retry synchronously.
                 _record_diagnostic_load_event(
                     state,
                     trigger="on_lifecycle_event",
@@ -20091,8 +20787,6 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                     _trigger_auto_preprint_popup(self, "presets_only", "", None, use_thread=False)
                     return
 
-                # Non-file lifecycle notification (e.g. standalone SlicingJobComplete "Plate 1"):
-                # NEVER fall back to discover_sliced_gcode_candidates() or open an old staged file.
                 if is_slicing_complete_evt:
                     with GLOBAL_STATE._lock:
                         pp_recent = bool(getattr(GLOBAL_STATE, "_pipeline_active_since_slice", False))
@@ -20179,8 +20873,6 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             if reslice_prev_path and os.path.isfile(reslice_prev_path):
                 reslice_prev_mtime = _get_file_mtime_ns(reslice_prev_path)
         if is_started or (invalidating_evts and event in invalidating_evts):
-            # OrcaSlicer discarded/restarted the slice: the old temp .gcode may still exist under
-            # the same name, so invalidate by event rather than by file presence.
             if check_and_invalidate_missing_preview_slice(
                 GLOBAL_STATE,
                 force_reason="slice_started" if is_started else "host_slice_invalidated_event",
@@ -20598,8 +21290,6 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 except OSError:
                     if explicit == saved_path:
                         explicit = ""
-            # Any UI-echoed path (without explicit=True) that was cleared, superseded, stale,
-            # pre-clear, or mismatched must NEVER bypass acquire_gcode_from_slicer() guards.
             if explicit and not explicit_flag and os.path.isfile(explicit):
                 ok_exp, rsn_exp, sc_exp = _evaluate_staged_candidate(explicit, GLOBAL_STATE)
                 if not ok_exp:
@@ -21472,6 +22162,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             "test_spoolman": self._msg_test_spoolman,
             "refresh_spoolman": self._msg_test_spoolman,
             "select_slot_spool": self._msg_select_slot_spool,
+            "spoolman_macro": self._msg_spoolman_macro,
             "get_diagnostics_bundle": self._msg_get_diagnostics_bundle,
             "dryer_start": lambda c, d: self._msg_dryer(c, d, active=True),
             "dryer_stop": lambda c, d: self._msg_dryer(c, d, active=False),
@@ -21508,6 +22199,54 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             ):
                 err_payload["modal_feedback"] = {"level": "error", "text": err_msg}
             self.post_message(err_payload)
+
+    def _msg_spoolman_macro(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        """Execute exact `spoolman_logic.cfg` Klipper macros (MAP_SKU, UNMAP_SKU, SPOOLMAN_MANUAL_SLOT, CLEAR_ACTIVE_SPOOL, SET_ACTIVE_SPOOL)."""
+        macro = str(data.get("macro") or "").strip().lower()
+        clean_sku = lambda raw: re.sub(r"[\r\n\"']", "", str(raw or "")).strip()
+        cmd = ""
+        if macro == "map_sku":
+            sku = clean_sku(data.get("sku"))
+            try:
+                sid = int(data.get("spool_id", 0))
+            except (ValueError, TypeError):
+                sid = 0
+            if not sku or sid <= 0:
+                raise ValueError("Both non-empty SKU and positive Spoolman ID are required.")
+            cmd = f'MAP_SKU SKU="{sku}" ID={sid}'
+        elif macro == "unmap_sku":
+            sku = clean_sku(data.get("sku"))
+            if not sku:
+                raise ValueError("SKU is required for UNMAP_SKU.")
+            cmd = f'UNMAP_SKU SKU="{sku}"'
+        elif macro == "manual_slot":
+            try:
+                slot_idx = int(data.get("slot", -1))
+                sid = int(data.get("spool_id", 0))
+            except (ValueError, TypeError):
+                raise ValueError("Valid slot (0-7) and spool ID (>= 0) are required.")
+            if slot_idx < 0 or slot_idx > 7 or sid < 0:
+                raise ValueError("Slot must be 0..7 and Spoolman ID >= 0.")
+            cmd = f"SPOOLMAN_MANUAL_SLOT SLOT={slot_idx} ID={sid}"
+        elif macro == "clear_active_spool":
+            cmd = "CLEAR_ACTIVE_SPOOL"
+        elif macro == "set_active_spool":
+            try:
+                sid = int(data.get("spool_id", 0))
+            except (ValueError, TypeError):
+                sid = 0
+            if sid <= 0:
+                raise ValueError("Positive Spoolman ID is required.")
+            cmd = f"SET_ACTIVE_SPOOL ID={sid}"
+        else:
+            raise ValueError(f"Unsupported Spoolman macro: {macro}")
+
+        client.send_gcode(cmd, allow_while_printing=True)
+        time.sleep(0.25)
+        self._send_state_and_live_status(
+            client,
+            t("host.spoolman_macro_ok", lang=GLOBAL_STATE.language, cmd=cmd),
+        )
 
     def _msg_test_spoolman(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         if "spoolman_url" in data:
@@ -21703,6 +22442,20 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             ace_status = enrich_ace_status_with_spoolman(
                 ace_status, GLOBAL_STATE, force_fetch=False, expected_epoch=expected_epoch
             )
+            sm_health_fn = getattr(client, "query_spoolman_logic_health", None)
+            if callable(sm_health_fn):
+                try:
+                    sm_health = sm_health_fn()
+                except Exception:
+                    sm_health = None
+                if isinstance(sm_health, dict):
+                    ace_status["spoolman_logic_health"] = sm_health
+                    if (ace_status.get("spoolman_status") or {}).get("connected"):
+                        ace_status["active_spool_id"] = (
+                            sm_health.get("active_spool_id")
+                            if sm_health.get("active_spool_id") is not None
+                            else client.get_active_spool_id()
+                        )
             det_cnt = int(
                 ace_status.get("ace_instances")
                 or ((len(ace_status.get("slots") or []) + SLOTS_PER_ACE_UNIT - 1) // SLOTS_PER_ACE_UNIT)
@@ -21758,10 +22511,17 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
         if live_res is None:
             return
         payload: Dict[str, Any] = dict(live_res)
-        slice_invalidated = check_and_invalidate_missing_preview_slice(GLOBAL_STATE)
+        in_modal_bridge = bool(getattr(self, "_is_modal_bridge", False))
+        with _ACTIVE_MODAL_SESSIONS_LOCK:
+            has_active_modal = bool(_ACTIVE_MODAL_SESSIONS)
+        slice_invalidated = (
+            False
+            if (in_modal_bridge or has_active_modal)
+            else check_and_invalidate_missing_preview_slice(GLOBAL_STATE)
+        )
         payload["state"] = GLOBAL_STATE.to_dict()
         payload["anonymized_diagnostics"] = build_anonymized_diagnostics(GLOBAL_STATE)
-        if slice_invalidated and not (extra and "action" in extra):
+        if slice_invalidated and not in_modal_bridge and not (extra and "action" in extra):
             payload["action"] = "close_preprint_modal"
             payload["action_reason"] = "slice_invalidated"
             with GLOBAL_STATE._lock:
@@ -22370,7 +23130,6 @@ class _SlicingModalSetupSession:
             self.finish("cancelled")
             return
 
-        # Delegate live interactive UI messages (mapping edits, auto-match, upload, local apply, export, etc.)
         if self.state is GLOBAL_STATE and mtype:
             def _handle_modal_action() -> None:
                 with _WorkerThreadScope():
@@ -22407,8 +23166,6 @@ class _SlicingModalSetupSession:
                                 if p.get("action") == "close_preprint_modal" or (
                                     mtype in ("postprocess_only", "postprocess_and_upload") and fb_lvl_post == "ok"
                                 ):
-                                    # Terminal success: never post a close_preprint_modal event to the
-                                    # WebView right before/during native C++ window.close().
                                     return
                             orig_pm(p)
 
@@ -22623,8 +23380,6 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
         if callable(cancelled_fn) and cancelled_fn():
             return _abort_pipeline_result(ctx, "Cancelled before post-processing")
 
-        # Cache storage inside permitted capability callback ONLY if still empty, then prevent
-        # any subsequent plater()/model()/preset_bundle() UI calls during slicing execution.
         GLOBAL_STATE.cache_orca_storage_dir(allow_in_worker=True)
 
         gcode_path = getattr(ctx, "gcode_path", None)
@@ -22639,8 +23394,6 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
         plate_idx = _normalize_plate_index(getattr(ctx, "plate_index", getattr(ctx, "plate", None)))
         project_name_ctx = str(getattr(ctx, "project_name", getattr(ctx, "model_name", "")) or "").strip()
 
-        # Guard against duplicate `slicing_pipeline_plugin` entries in a user preset / .3mf project
-        # invoking execute() twice on the exact same already-patched export file.
         try:
             src_real_chk = os.path.realpath(str(gcode_path))
             st_chk = os.stat(str(gcode_path))
@@ -22832,7 +23585,6 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
                     compute_sha=True,
                 )
 
-                # File export only (`ctx.host == "File"`): patch & stage cleanly without print modal.
                 if host_name.lower() == "file":
                     return orca.ExecutionResult.success(
                         f"{PLUGIN_SHORT_NAME} exported {info['toolchanges']} toolchanges."
@@ -22974,16 +23726,9 @@ class KobraS1AcePlugin(orca.base):
     """Main OrcaSlicer 2.5.x Plugin Package Entry Point."""
 
     def register_capabilities(self) -> None:
-        # Cache storage folder and UI snapshot inside registration callback BEFORE
-        # spawning capabilities/threads so workers never call plugin.storage() directly.
         GLOBAL_STATE.cache_orca_storage_dir()
         GLOBAL_STATE.refresh_host_ui_snapshot()
-        # Load persisted config first so any custom Moonraker host/port is included
-        # when requesting upfront network permissions.
         GLOBAL_STATE.load_config()
-        # Request upfront host-based permissions for Moonraker/Spoolman HTTP requests,
-        # narrow read-only tree access for OrcaSlicer's preview G-code folder (`orcaslicer_model/*`),
-        # and background threading.
         allowed_urls: List[str] = []
         allowed_urls.extend(_build_host_permission_urls(GLOBAL_STATE.moonraker_url, include_port80=True))
         allowed_urls.extend(_build_host_permission_urls(getattr(GLOBAL_STATE, "spoolman_url", ""), include_port80=False))
@@ -23016,7 +23761,6 @@ class KobraS1AcePlugin(orca.base):
         orca.register_capability(KobraS1AcePostProcessCapability)
 
 
-# Public Kobra-Van-Kenorca & KobraOrca class aliases (backwards-compatible with KobraS1Ace* capability symbols)
 KobraOrcaPageCapability = KobraS1AcePageCapability
 KobraOrcaPostProcessCapability = KobraS1AcePostProcessCapability
 KobraOrcaPlugin = KobraS1AcePlugin
@@ -23025,7 +23769,6 @@ KobraVanKenorcaPostProcessCapability = KobraS1AcePostProcessCapability
 KobraVanKenorcaPlugin = KobraS1AcePlugin
 
 
-# 14. Standalone CLI Support
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or "-h" in args or "--help" in args:
