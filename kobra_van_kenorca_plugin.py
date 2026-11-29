@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.0.0"
+# version = "1.2.0-beta.1"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -70,7 +70,6 @@ try:
 except Exception:
     pass
 
-# 1. Runtime Scope & OrcaSlicer 2.5.x Embedded CPython SDK Import
 _WORKER_THREAD_LOCAL = threading.local()
 
 
@@ -107,7 +106,6 @@ def _is_worker_thread_context() -> bool:
         return bool(explicit)
     return threading.current_thread() is not threading.main_thread()
 
-# Embedded CPython SDK Import (with standalone/test shim)
 try:
     import orca as _imported_orca  # type: ignore
 
@@ -260,7 +258,6 @@ except ImportError:
     orca = _DummyOrcaModule()  # type: ignore
 
 
-# 2. Constants & G-Code Regular Expressions
 DEFAULT_MOONRAKER_URL = ""
 EXAMPLE_MOONRAKER_URL = "http://192.0.2.10:7125"
 FALLBACK_MOONRAKER_PORT = 80
@@ -306,7 +303,6 @@ _KOBRA_S1_PRINTER_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Exact regexes from refs/orca_flush_to_purgelength.py + Slicer header comments
 MUL_RE = re.compile(r"^\s*;\s*flush_multiplier\s*[:=]\s*(.*)$")
 MAT_RE = re.compile(r"^\s*;\s*flush_volumes_matrix\s*[:=]\s*(.*)$")
 VEC_RE = re.compile(r"^\s*;\s*flush_volumes_vector\s*[:=]\s*(.*)$")
@@ -334,7 +330,6 @@ THUMBNAIL_END_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Executable G-code line matchers (never match pure comment lines starting with ';')
 TOOL_RE = re.compile(r"^(\s*)T(\d+)(\s*(?:;.*)?)$")
 G9111_RE = re.compile(r"^(\s*G9111\b.*)$", re.IGNORECASE)
 G9111_TOOL_PARAM_RE = re.compile(r"(\btool\s*=\s*)(\d+)", re.IGNORECASE)
@@ -359,13 +354,11 @@ ORIG_TOOL_INLINE_RE = re.compile(r"\s*;\s*@ORCA_ORIG_TOOL\s*:\s*(\d+)\s*$")
 PURGE_MARKER_TAG = "@ORCA_ACE_PURGE"
 
 
-# 3. Internationalization (i18n — English & German)
 SUPPORTED_LANGUAGES = ("en", "de")
 DEFAULT_LANGUAGE = "en"
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        # Header & Theme / Language Controls
         "header.language.aria": "Select interface language",
         "header.language.en": "English",
         "header.language.de": "Deutsch",
@@ -375,39 +368,29 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "header.theme.dark": "Dark",
         "header.theme.kobraorca": "KobraOrca",
 
-        # Executive Status Strip
         "exec.dryer.standby": "Standby",
         "exec.dryer.active": "ACTIVE • {temp} °C",
         "exec.dryer.remain": "Remaining time: {mins} min",
 
-        # Safety Banner
 
-        # Section 1: Moonraker Connection
         "sec1.title": "Moonraker Connection",
         "sec1.url.placeholder": "http://192.0.2.10:7125 or http://printer.local:7125",
 
-        # Section 2: ACE Pro Slots & Dryer
         "slot.no_filament": "No filament detected",
         "slot.sku": "SKU: {sku}",
 
-        # Section 3: Color Mapping Workbench
         "sec3.title": "Color Mapping Workbench",
 
-        # Section 4: Print Preparation & Hardware Macros
 
-        # Section 5: G-code Post-Processing & Moonraker Upload
 
-        # Section 6: Flush Volume Monitoring & Post-Processing Audit
         "sec6.title": "6. Flush Volume Monitoring & Post-Processing Audit",
         "flush.matrix.corner": "From \\ To",
 
-        # Activity Log Footer
         "log.title": "System & Activity Log",
         "log.clear": "Clear Log",
         "log.cleared": "[Ready] Log cleared.",
         "log.no_host": "[Simulation / Preview] OrcaSlicer host bridge not active — sent message: {msg}",
 
-        # Validation, Safety & Backend Messages
         "val.num.invalid": "Invalid numeric value '{token}' in {field}; replaced with {default}.",
         "val.num.non_finite": "Non-finite value '{token}' in {field}; replaced with {default}.",
         "val.num.below_min": "Invalid value {val} (< {min}) in {field}; clamped to {default}.",
@@ -433,7 +416,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "gate.block.flush_incomplete": "Flush calculation incomplete (FLUSH_DATA_INCOMPLETE). Please check flush_volumes_matrix / flush_volumes_vector.",
         "gate.block.printing_start": "Cannot start print: Printer is currently busy ({state}).",
 
-        # Host Log Messages
         "host.settings_saved": "Settings saved ({url})",
         "host.lang_saved": "Language changed to {lang_name}.",
         "host.sync_filaments": "{count} slicer filaments synchronized.",
@@ -848,6 +830,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.opt.endless_mode_next": "Next Ready",
         "ui.modal.card.backup_badge": "↻ Backup: {slots}",
         "ui.modal.card.backup_none": "↻ No Backup",
+        "ui.slot.endless_backup": "↻ Backup ({mode}): {slot}",
+        "ui.slot.endless_backup_none": "↻ Backup ({mode}): None",
         "ui.modal.card.backup_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) will probably take over on runout (estimated by ACEPRO rules)",
         "ui.modal.card.backup_tip_driver": "Driver-confirmed backup ({mode}): {slots} ({mat}{rem}) reported by ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) — still {still_short} g short to finish the print",
@@ -909,7 +893,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.notice.btn_dismiss": "Dismiss",
     },
     "de": {
-        # Header & Theme / Language Controls
         "header.language.aria": "Sprache der Benutzeroberfläche wählen",
         "header.language.en": "English",
         "header.language.de": "Deutsch",
@@ -919,39 +902,29 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "header.theme.dark": "Dunkel",
         "header.theme.kobraorca": "KobraOrca",
 
-        # Executive Status Strip
         "exec.dryer.standby": "Standby",
         "exec.dryer.active": "AKTIV • {temp} °C",
         "exec.dryer.remain": "Restlaufzeit: {mins} min",
 
-        # Safety Banner
 
-        # Section 1: Moonraker Connection
         "sec1.title": "Moonraker-Verbindung",
         "sec1.url.placeholder": "http://192.0.2.10:7125 oder http://printer.local:7125",
 
-        # Section 2: ACE Pro Slots & Dryer
         "slot.no_filament": "Kein Filament erkannt",
         "slot.sku": "SKU: {sku}",
 
-        # Section 3: Color Mapping Workbench
         "sec3.title": "Color Mapping Workbench",
 
-        # Section 4: Print Preparation & Hardware Macros
 
-        # Section 5: G-code Post-Processing & Moonraker Upload
 
-        # Section 6: Flush Volume Monitoring & Post-Processing Audit
         "sec6.title": "6. Flush Volume Monitoring & Post-Processing Audit",
         "flush.matrix.corner": "Von \\ Nach",
 
-        # Activity Log Footer
         "log.title": "System- & Aktivitätsprotokoll",
         "log.clear": "Protokoll leeren",
         "log.cleared": "[Bereit] Protokoll geleert.",
         "log.no_host": "[Simulation / Vorschau] OrcaSlicer Host-Bridge nicht aktiv — gesendete Nachricht: {msg}",
 
-        # Validation, Safety & Backend Messages
         "val.num.invalid": "Ungültiger Zahlenwert '{token}' in {field}; ersetzt durch {default}.",
         "val.num.non_finite": "Nicht-endlicher Wert '{token}' in {field}; ersetzt durch {default}.",
         "val.num.below_min": "Ungültiger Wert {val} (< {min}) in {field}; auf {default} begrenzt.",
@@ -977,7 +950,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "gate.block.flush_incomplete": "Flush-Berechnung unvollständig (FLUSH_DATA_INCOMPLETE). Bitte flush_volumes_matrix / flush_volumes_vector prüfen.",
         "gate.block.printing_start": "Druckstart nicht möglich: Drucker ist derzeit aktiv ({state}).",
 
-        # Host Log Messages
         "host.settings_saved": "Einstellungen gespeichert ({url})",
         "host.lang_saved": "Sprache auf {lang_name} umgestellt.",
         "host.sync_filaments": "{count} Slicer-Filamente synchronisiert.",
@@ -1392,6 +1364,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.opt.endless_mode_next": "Nächste bereite",
         "ui.modal.card.backup_badge": "↻ Backup: {slots}",
         "ui.modal.card.backup_none": "↻ Kein Backup",
+        "ui.slot.endless_backup": "↻ Backup ({mode}): {slot}",
+        "ui.slot.endless_backup_none": "↻ Backup ({mode}): Keine",
         "ui.modal.card.backup_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) übernimmt wahrscheinlich bei leerer Spule (Schätzung nach ACEPRO-Regeln)",
         "ui.modal.card.backup_tip_driver": "Vom Treiber bestätigtes Backup ({mode}): {slots} ({mat}{rem}) laut ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) — es fehlen trotzdem noch {still_short} g für den Druck",
@@ -1496,7 +1470,6 @@ def t(key: str, lang: Optional[str] = None, **params: Any) -> str:
     return template
 
 
-# 4. Color Math, Flush Calculation & Header Parsing
 def parse_number_list(s: str) -> List[float]:
     """Parse comma/semicolon/whitespace separated floats."""
     return [float(x) for x in re.split(r"[,;\s]+", s.strip()) if x.strip()]
@@ -1608,7 +1581,6 @@ def compute_flush_volume(
         base = 0.0
         if vector:
             if n_tools > 0 and len(vector) == 2 * n_tools and 0 <= new_tool < n_tools:
-                # OrcaSlicer 2.5.0 emits 2 values per tool [unload_t, load_t]; index 2*t + 1 is load volume
                 base = vector[2 * new_tool + 1]
             elif 0 <= new_tool < len(vector):
                 base = vector[new_tool]
@@ -1721,8 +1693,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
     if not lines:
         return lines
 
-    # Fast check: if there is no audit header and no ACE_SET_PURGE_AMOUNT / skipped G31 / inline tag,
-    # avoid allocating a copy unnecessarily.
     has_header = False
     for ln in lines[:12]:
         s = ln.lstrip()
@@ -1744,7 +1714,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
     meta: Dict[str, Any] = {}
     body_start_idx = 0
 
-    # Parse and strip any top Audit Header block
     if has_header:
         in_hdr = False
         for i, ln in enumerate(lines[:30]):
@@ -1762,7 +1731,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
                     except Exception:
                         pass
                 else:
-                    # Legacy header fallback: parse toolMap / cutTipPre / cutTipPost if no @ORCA_REVERSIBLE_META
                     m_tm = re.search(r"toolMap=(\{[^}]*\})", ln)
                     if m_tm:
                         try:
@@ -1840,7 +1808,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             except (TypeError, ValueError):
                 post_cut_target_idx = None
     elif cut_post_injected:
-        # Legacy header fallback when postCutBodyIdx was not recorded
         for idx in range(len(lines) - 1, body_start_idx - 1, -1):
             ln_cur = lines[idx]
             if not ln_cur.lstrip().startswith(";") and CUT_TIP_LINE_RE.match(ln_cur):
@@ -1889,7 +1856,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             pre_cut_removed = True
             continue
 
-        # Restore G9111 tool=<n> & SKIP_PURGE_FOR_ALREADY_LOADED_TOOL
         if not g9111_restored and s[:5].upper() == "G9111" and G9111_RE.match(ln):
             restored = ln
             inline_m = ORIG_TOOL_INLINE_RE.search(restored)
@@ -1937,7 +1903,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             skip_split_restored = True
             continue
 
-        # Restore PRINT_END CUT_TIP=<orig>
         if not print_end_restored and orig_print_end_cut_tip is not None and s[:9].upper() == "PRINT_END" and PRINT_END_LINE_RE.match(ln):
             if orig_print_end_cut_tip == "__NONE__":
                 restored_end = re.sub(
@@ -1955,7 +1920,6 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             cleaned.append(restored_end)
             continue
 
-        # Restore T<mapped> -> T<orig>
         if s.startswith("T") or s.startswith("t"):
             tm = TOOL_RE.match(ln)
             if tm:
@@ -2010,7 +1974,6 @@ def parse_slicer_filaments(lines: List[str]) -> List[Dict[str, Any]]:
             for tok in re.split(r"[,\s]+", m.group(1).strip()):
                 if tok.isdigit():
                     val = int(tok)
-                    # OrcaSlicer's `; filament: 1,2` header is 1-indexed (1 -> T0, 2 -> T1)
                     idx = val - 1 if val >= 1 else 0
                     header_tools.add(idx)
                     if idx > max_seen_tool:
@@ -2379,7 +2342,6 @@ def auto_match_filaments_to_slots(
     mapping: Dict[int, int] = {}
     used_physical_tools: set = set()
 
-    # Prioritize actively used slicer filaments first
     ordered_filaments = sorted(
         slicer_filaments,
         key=lambda f: (0 if f.get("used", True) else 1, int(f.get("slicer_tool", 0))),
@@ -2394,7 +2356,6 @@ def auto_match_filaments_to_slots(
         best_score = float("inf")
 
         for candidate_pass in (0, 1):
-            # In pass 0, if any unassigned slot has compatible material, restrict to compatible slots
             unassigned_compatible_exists = False
             if candidate_pass == 0:
                 for slot in available_slots:
@@ -2407,7 +2368,6 @@ def auto_match_filaments_to_slots(
                         unassigned_compatible_exists = True
                         break
 
-            # Pass 0: prefer unassigned slots; Pass 1: allow sharing a slot if more filaments than slots
             for slot in available_slots:
                 p_tool = int(slot.get("tool", slot.get("index", 0)))
                 if candidate_pass == 0 and p_tool in used_physical_tools:
@@ -2420,7 +2380,6 @@ def auto_match_filaments_to_slots(
                 if candidate_pass == 0 and unassigned_compatible_exists and not compat:
                     continue
 
-                # Penalize unconfigured non-RFID default [0,0,0] slots with empty material
                 unconfigured_penalty = 0.0
                 if not bool(slot.get("rfid")) and not p_mat and p_hex == "#000000":
                     unconfigured_penalty = 700_000.0
@@ -3017,7 +2976,6 @@ def compute_preprint_filament_prediction(
         )
         s_tools = tools_for_slot[phys]
 
-        # Print usage summed across all used Slicer extruders mapped to this ACE slot
         print_total: Optional[float] = 0.0
         for s_t in s_tools:
             fil_obj = fil_by_tool.get(s_t, {})
@@ -3038,7 +2996,6 @@ def compute_preprint_filament_prediction(
             else None
         )
 
-        # Available spool weight & ambiguity check
         avail_g: Optional[float] = None
         avail_reason = ""
         if slot_obj is None:
@@ -3085,7 +3042,6 @@ def compute_preprint_filament_prediction(
 
         counts[status] += 1
 
-        # Percentages relative to spool capacity (or available weight if capacity absent) for visual bar
         cap_raw = sp_obj.get("capacity_weight") if isinstance(sp_obj, dict) else None
         try:
             cap_val = float(cap_raw) if (cap_raw is not None and not isinstance(cap_raw, bool)) else 0.0
@@ -3158,7 +3114,6 @@ def compute_preprint_filament_prediction(
     }
 
 
-# 5. Core G-Code Post-Processor
 def build_vector_summary(
     n_tools: int,
     vector: List[float],
@@ -3343,7 +3298,6 @@ def compute_effective_toolchanges(
     if cur_idx != start_phys:
         return raw_tc
 
-    # Verify the first event (if present) is indeed the initial start-tool load (not a switch to a different tool)
     if events and isinstance(events[0], dict):
         first_ev = events[0]
         try:
@@ -3507,7 +3461,6 @@ def process_gcode(
         warning_items.append({"key": key, "params": params})
         warnings.append(t(key, lang=lang, **params))
 
-    # Normalize tool_map keys/values to int (identity / empty when External Spool bypasses ACE)
     normalized_tool_map: Dict[int, int] = {}
     if tool_map and not ace_bypass:
         for k, v in tool_map.items():
@@ -3521,7 +3474,6 @@ def process_gcode(
             return slicer_tool
         return normalized_tool_map.get(slicer_tool, slicer_tool)
 
-    # Pass 1: Parse and validate flush metadata and filament diameter from comments
     for ln in lines:
         m = MUL_RE.match(ln)
         if m:
@@ -3615,7 +3567,6 @@ def process_gcode(
             double_tools=2 * n_tools,
         )
 
-    # Pass 2: Walk G-code lines, handle G9111, SKIP_PURGE_FOR_ALREADY_LOADED_TOOL, G31, PRINT_END, T<n>
     current_slicer_tool: Optional[int] = None
     g9111_slicer_tool: Optional[int] = None
     g9111_mapped_tool: Optional[int] = None
@@ -3647,7 +3598,6 @@ def process_gcode(
         stripped = ln.lstrip()
         is_comment = stripped.startswith(";")
 
-        # Detect start of end-gcode or config block (fallback CUT_TIP only if file has no PRINT_END)
         if is_comment:
             if EXEC_BLOCK_END_RE.match(ln) or CONFIG_BLOCK_START_RE.match(ln):
                 if cut_tip_after_print and not post_cut_injected and not print_end_seen:
@@ -3659,7 +3609,6 @@ def process_gcode(
             body_lines.append(ln)
             continue
 
-        # 1) G9111 Start Macro handling & SKIP_PURGE_FOR_ALREADY_LOADED_TOOL
         m_g9111 = G9111_RE.match(ln)
         if m_g9111:
             m_tool_param = G9111_TOOL_PARAM_RE.search(ln)
@@ -3713,7 +3662,6 @@ def process_gcode(
                 body_lines.append(f"SET_ACTIVE_SPOOL ID={int(external_spool_id)} ; @ORCA_ACE_PLUGIN_EXT_SPOOL\n")
             continue
 
-        # 2) Standalone SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=0|1 line (as in OrcaSlicer/refs/test_sample.gcode)
         m_skip = SKIP_PURGE_LINE_RE.match(ln)
         if m_skip and not ace_bypass:
             if orig_skip_purge_val is None:
@@ -3732,7 +3680,6 @@ def process_gcode(
             body_lines.append(f"SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val}{nl}")
             continue
 
-        # 3) Bed Leveling G31 toggle
         m_g31 = G31_LINE_RE.match(ln)
         if m_g31 and not in_end_gcode:
             if not bed_leveling:
@@ -3742,7 +3689,6 @@ def process_gcode(
             body_lines.append(ln)
             continue
 
-        # 4) PRINT_END handling (sets PRINT_END CUT_TIP=1 or 0 reversibly)
         m_print_end = PRINT_END_LINE_RE.match(ln)
         if m_print_end:
             in_end_gcode = True
@@ -3768,7 +3714,6 @@ def process_gcode(
             body_lines.append(rewritten_end)
             continue
 
-        # 6) Toolchange T<n> rewrite + ACE_SET_PURGE_AMOUNT injection
         m_tool = TOOL_RE.match(ln)
         if m_tool:
             leading_ws = m_tool.group(1)
@@ -3776,13 +3721,11 @@ def process_gcode(
             trailing_rest = (m_tool.group(3) or "").rstrip("\r\n")
             used_slicer_tools_in_exec.add(new_slicer_tool)
 
-            # Determine effective old_slicer_tool for flush calculation
             if not first_toolchange_seen and force_initial_purge:
                 old_slicer_tool: Optional[int] = None
             else:
                 old_slicer_tool = current_slicer_tool
 
-            # Validate flush data completeness & tool range (skipped in External Spool / ACE-bypass mode)
             if not ace_bypass:
                 max_known_tools = n_tools if n_tools > 0 else len(vector)
                 if max_known_tools > 0 and new_slicer_tool >= max_known_tools:
@@ -3804,14 +3747,12 @@ def process_gcode(
                             )
                             warned_missing_matrix = True
 
-            # Determine diameter for this slicer tool (fallback to effective_diameter)
             tool_diam = (
                 parsed_diameters[new_slicer_tool]
                 if (0 <= new_slicer_tool < len(parsed_diameters) and parsed_diameters[new_slicer_tool] > 0)
                 else effective_diameter
             )
 
-            # Calculate flush volume & purge length using ORIGINAL slicer indices
             vol_mm3 = compute_flush_volume(
                 old_slicer_tool,
                 new_slicer_tool,
@@ -3824,7 +3765,6 @@ def process_gcode(
             length_rounded = round(length_mm, round_digits)
             length_str = f"{length_rounded:.{round_digits}f}"
 
-            # Map slicer tool to physical ACE slot AFTER purge calculation
             mapped_tool = map_tool(new_slicer_tool)
             event_orig_tools.append(new_slicer_tool)
 
@@ -3835,8 +3775,6 @@ def process_gcode(
                         body_lines[-1] += "\n"
                     body_lines.append(f"SET_ACTIVE_SPOOL ID={int(external_spool_id)} ; @ORCA_ACE_PLUGIN_EXT_SPOOL\n")
             else:
-                # If an existing ACE_SET_PURGE_AMOUNT immediately precedes this toolchange, replace it
-                # reversibly so neither duplicate purge lines nor permanent user line loss can occur.
                 prev_exec_idx = len(body_lines) - 1
                 while prev_exec_idx >= 0 and (
                     not body_lines[prev_exec_idx].strip()
@@ -3877,7 +3815,6 @@ def process_gcode(
 
         body_lines.append(ln)
 
-    # If cut_tip_after_print was requested and neither PRINT_END nor EXECUTABLE_BLOCK_END/CONFIG_BLOCK_START was seen
     if cut_tip_after_print and not post_cut_injected and not print_end_seen:
         if body_lines and not body_lines[-1].endswith("\n"):
             body_lines[-1] += "\n"
@@ -4011,7 +3948,6 @@ def process_gcode(
     return out_lines, info
 
 
-# 6. Moonraker REST Client (Pure Python Standard Library)
 class MoonrakerClient:
     """
     Moonraker HTTP client using exclusively `urllib.request`, `urllib.error`, and `json`.
@@ -4161,8 +4097,6 @@ class MoonrakerClient:
             else {}
         )
 
-        # If neither ace_instance_* nor slots are populated in /printer/objects/query,
-        # also attempt /server/ace/status (from refs/ACEPRO/ace_status_integration)
         ace_ext_data: Dict[str, Any] = {}
         instance_keys = tuple(f"ace_instance_{idx}" for idx in range(MAX_ACE_UNITS)) + ("ace",)
         has_instance_slots = any(
@@ -4194,7 +4128,6 @@ class MoonrakerClient:
         ace_pin = status_block.get("output_pin ACE_Pro") or {}
         temp_sensor = status_block.get("temperature_sensor ace_temp") or {}
 
-        # Current & target global tool index
         current_index = ace_mgr.get(
             "current_index",
             ace_ext_data.get("current_index", save_vars.get("ace_current_index", -1)),
@@ -4225,7 +4158,6 @@ class MoonrakerClient:
         mgr_enabled = ace_mgr.get("ace_pro_enabled")
         ace_pro_enabled = (bool(mgr_enabled) and pin_enabled) if mgr_enabled is not None else pin_enabled
 
-        # Determine explicitly declared ACE unit count if Klipper/ACEPRO exposes it
         declared_raw = ace_mgr.get("ace_instances", ace_mgr.get("ace_count", ace_ext_data.get("ace_instances")))
         declared_count: Optional[int] = None
         if declared_raw is not None:
@@ -4236,20 +4168,17 @@ class MoonrakerClient:
             except (ValueError, TypeError):
                 declared_count = None
 
-        # Collect live instances (0 -> T0..T3, 1 -> T4..T7, 2 -> T8..T11, 3 -> T12..T15)
         raw_instances: Dict[int, Dict[str, Any]] = {}
         for idx in range(MAX_ACE_UNITS):
             inst_obj = status_block.get(f"ace_instance_{idx}")
             if isinstance(inst_obj, dict) and inst_obj:
                 raw_instances[idx] = inst_obj
 
-        # Check if `ace` object itself is an instance status dict (with `slots` / `dryer`)
         ace_obj = status_block.get("ace")
         if isinstance(ace_obj, dict) and ("slots" in ace_obj or "dryer" in ace_obj or "dryer_status" in ace_obj):
             inst_idx = max(0, min(MAX_ACE_UNITS - 1, int(ace_obj.get("instance", 0))))
             raw_instances.setdefault(inst_idx, ace_obj)
 
-        # Check `ace_ext_data` (`/server/ace/status`)
         if isinstance(ace_ext_data.get("instances"), list):
             for item in ace_ext_data["instances"]:
                 if isinstance(item, dict):
@@ -4273,8 +4202,6 @@ class MoonrakerClient:
                 idx = max(0, min(MAX_ACE_UNITS - 1, int(ace_ext_data.get("instance_index", ace_ext_data.get("instance", 0)))))
                 raw_instances.setdefault(idx, ace_ext_data)
 
-        # Fallback to persistent inventory in save_variables (`ace_inventory_0..N`) ONLY up to
-        # `declared_count` (never resurrect stale ace_inventory_N from an earlier lowered ace_count)
         inv_limit = declared_count if declared_count is not None else (max(raw_instances.keys()) + 1 if raw_instances else MAX_ACE_UNITS)
         if (not raw_instances) or (declared_count is not None and len(raw_instances) < declared_count):
             for idx in range(min(MAX_ACE_UNITS, inv_limit)):
@@ -4302,7 +4229,6 @@ class MoonrakerClient:
                             ],
                         }
 
-        # Fallback to `lanes` array from `ace_state` (`MoonrakerLaneSyncAdapter`)
         lanes = ace_mgr.get("lanes")
         if not raw_instances and isinstance(lanes, list) and lanes:
             inst_count = max(1, (len(lanes) + SLOTS_PER_ACE_UNIT - 1) // SLOTS_PER_ACE_UNIT)
@@ -4329,14 +4255,12 @@ class MoonrakerClient:
                     ],
                 }
 
-        # Respect explicit `declared_count` when lower/higher; otherwise infer strictly from live instances
         if declared_count is not None:
             resolved_instances = max(len(raw_instances), declared_count)
         else:
             resolved_instances = len(raw_instances) if raw_instances else 1
         resolved_instances = max(1, min(MAX_ACE_UNITS, resolved_instances))
 
-        # Pad any missing instance indices in `0 .. resolved_instances - 1`
         for idx in range(resolved_instances):
             if idx not in raw_instances:
                 raw_instances[idx] = {
@@ -4441,7 +4365,6 @@ class MoonrakerClient:
                     }
                 )
 
-        # Normalize Dryer status & optional ACE 2 humidity telemetry across instances
         def _parse_inst_humidity(inst: Dict[str, Any], dryer_raw: Dict[str, Any]) -> Optional[float]:
             proto = str(inst.get("protocol") or "").strip().lower()
             if proto == "ace1_proto":
@@ -4547,13 +4470,17 @@ class MoonrakerClient:
         if primary_humidity is None and unit_humidities:
             primary_humidity = unit_humidities[next(iter(unit_humidities))]
 
-        endless_en_raw = save_vars.get("ace_endless_spool_enabled", False)
+        endless_en_raw = ace_mgr.get("endless_spool_enabled", save_vars.get("ace_endless_spool_enabled", False))
         endless_spool_enabled = (
             endless_en_raw.strip().lower() in ("1", "true", "yes", "on")
             if isinstance(endless_en_raw, str)
             else bool(endless_en_raw)
         )
-        endless_mode_raw = str(save_vars.get("ace_endless_spool_match_mode") or "exact").strip().lower()
+        endless_mode_raw = str(
+            ace_mgr.get("endless_spool_match_mode")
+            or save_vars.get("ace_endless_spool_match_mode")
+            or "exact"
+        ).strip().lower()
         endless_spool_mode = endless_mode_raw if endless_mode_raw in ("exact", "material", "next") else "exact"
         raw_es_next = ace_mgr.get("endless_spool_next_tool", -1)
         try:
@@ -4562,6 +4489,18 @@ class MoonrakerClient:
             )
         except (ValueError, TypeError):
             endless_spool_next_tool = -1
+        sku_map: Dict[str, int] = {}
+        raw_sku_map = save_vars.get("sku_map")
+        if isinstance(raw_sku_map, dict):
+            for sm_k, sm_v in raw_sku_map.items():
+                sk = str(sm_k or "").strip()
+                if sk and sm_v is not None and not isinstance(sm_v, bool):
+                    try:
+                        sv = int(str(sm_v).strip())
+                        if sv > 0:
+                            sku_map[sk] = sv
+                    except (ValueError, TypeError):
+                        pass
 
         raw_hw_state = str(primary_inst.get("connection_state") or "connected").strip().lower()
         return {
@@ -4575,6 +4514,7 @@ class MoonrakerClient:
             "endless_spool_enabled": endless_spool_enabled,
             "endless_spool_mode": endless_spool_mode,
             "endless_spool_next_tool": endless_spool_next_tool,
+            "sku_map": sku_map,
             "ace_instances": resolved_instances,
             "ace_count": resolved_instances,
             "current_index": current_index,
@@ -4616,7 +4556,6 @@ class MoonrakerClient:
         self._assert_print_safe_status(ace_status, action_name)
         return ace_status
 
-    # --- Moonraker G-Code Execution (`/printer/gcode/script`) ---
     def send_gcode(self, script: str, allow_while_printing: bool = False) -> Dict[str, Any]:
         """Execute a Klipper G-code script or macro via `/printer/gcode/script`."""
         clean_script = script.strip()
@@ -4788,7 +4727,6 @@ class MoonrakerClient:
         chain = MoonrakerClient.find_endless_spool_backup_chain(slots, current_tool, mode)
         return chain[0] if chain else None
 
-    # --- Multipart G-Code Upload (`/server/files/upload`) ---
     @staticmethod
     def build_multipart_upload(
         filename: str,
@@ -5025,7 +4963,6 @@ def classify_german_color_name(hex_color: Any, spool_color_text: Any = "") -> st
     h_norm, sat, lum = rgb_to_hsl(r_i, g_i, b_i)
     hue = (h_norm * 360.0) % 360.0
 
-    # Achromatic neutrals and blue-gray slate shades
     if sat < 0.14 or diff < 0.08 or (sat < 0.22 and 185.0 <= hue <= 245.0 and 0.16 < lum < 0.68):
         if lum <= 0.18:
             return "Schwarz"
@@ -5336,7 +5273,6 @@ def _select_spool_from_candidates(
                     sp_id = -2
                 if sp_id == saved_id:
                     return sp_obj, "manual", "manual", False
-        # Saved manual selection was deleted, archived, or SKU changed
         manual_invalidated = True
 
     top_sp = sorted_spools[0][0]
@@ -5356,6 +5292,7 @@ def match_spoolman_to_slots(
     manual_selections: Optional[Dict[str, Dict[str, Any]]] = None,
     *,
     invalidated_slots_out: Optional[List[str]] = None,
+    sku_map: Optional[Dict[str, int]] = None,
 ) -> Tuple[List[Dict[str, Any]], int]:
     """
     Match Spoolman spools to ACE Pro slots.
@@ -5411,6 +5348,17 @@ def match_spoolman_to_slots(
     enriched: List[Dict[str, Any]] = []
     matched_count = 0
     manual_map = manual_selections if isinstance(manual_selections, dict) else {}
+    norm_sku_map: Dict[str, int] = {}
+    if isinstance(sku_map, dict):
+        for sk_raw, sid_raw in sku_map.items():
+            nk_map = _norm_sku_key(sk_raw)
+            if nk_map and sid_raw is not None and not isinstance(sid_raw, bool):
+                try:
+                    sid_int = int(str(sid_raw).strip())
+                    if sid_int > 0:
+                        norm_sku_map[nk_map] = sid_int
+                except (ValueError, TypeError):
+                    pass
 
     for slot in ace_slots or []:
         if not isinstance(slot, dict):
@@ -5452,6 +5400,11 @@ def match_spoolman_to_slots(
                     resolved = prim_hits
                 else:
                     resolved = _dedupe_and_rank(fallback_index.get(nk, []))
+            if not resolved and nk in norm_sku_map:
+                mapped_hits = _dedupe_and_rank(spools_by_id.get(norm_sku_map[nk], []))
+                if mapped_hits:
+                    resolved = mapped_hits
+                    via_direct_id = True
             if not resolved:
                 continue
 
@@ -5661,6 +5614,7 @@ def enrich_ace_status_with_spoolman(
         spools,
         manual_selections=manual_snapshot,
         invalidated_slots_out=invalidated_slots,
+        sku_map=out.get("sku_map") if isinstance(out.get("sku_map"), dict) else None,
     )
     if invalidated_slots and (connected or not should_fetch):
         pruned_any = False
@@ -5803,7 +5757,6 @@ def build_anonymized_diagnostics(state: Optional["PluginState"] = None) -> str:
     return anonymize_diagnostic_text("\n".join(lines), secrets)
 
 
-# 7. Path, Atomic I/O, Staged Sidecar & Model-Name Utilities
 _SYSTEM_TEMP_DIRS = ("/tmp", "/var/tmp", "/usr/tmp", "/private/tmp", "/private/var/tmp")
 _MODEL_IGNORE_EXTENSIONS = (
     ".gcode.3mf",
@@ -6095,8 +6048,6 @@ def _strip_model_extension(raw_name: str) -> str:
     return base.strip()
 
 
-# 8. Diagnostic Load Logging & Persistent Plugin State
-# --- TEMP DIAGNOSTIC LOAD LOGGING (START) ---
 DIAG_LOAD_LOGGING_ENABLED: bool = False
 _DIAG_LOAD_LOCK = threading.Lock()
 _DIAG_MAX_EVENTS = 120
@@ -6277,7 +6228,6 @@ def get_diagnostic_load_events(state: Optional["PluginState"] = None, limit: int
     if limit > 0:
         return events[-int(limit):]
     return events
-# --- TEMP DIAGNOSTIC LOAD LOGGING (END) ---
 
 
 _MODEL_MATCH_GENERIC_WORDS = frozenset({
@@ -6309,7 +6259,6 @@ def _extract_model_stem_from_filename(filename: str) -> str:
     stem = _strip_model_extension(filename)
     if not stem:
         return ""
-    # Trim trailing OrcaSlicer export suffixes such as _PLA_0.2_2h13m, _plate_1, _run2
     trimmed = re.sub(
         r"(?:[_-]+(?:plate|p)[_-]?\d+|[_-]+run[_-]?\d+|[_-]+(?:pla|petg|abs|asa|tpu|pc|pa|pa6|pva|hips)(?:[_-].*)?|[_-]+\d+(?:\.\d+)?(?:mm)?(?:[_-]+\d+[hm].*)?|[_-]+\d+h\d+m.*|[_-]+\d+m)$",
         "",
@@ -8102,7 +8051,6 @@ class PluginState:
 GLOBAL_STATE = PluginState()
 
 
-# 9. Print Safety Gate & Embedded Thumbnail Color Recoloring
 def check_print_safety(
     client: MoonrakerClient,
     action_name: str,
@@ -8237,7 +8185,6 @@ def match_thumbnail_pixel_extruder(
         if p_s >= 0.20:
             return -1
 
-    # Neutral pixel or cool/warm low-saturation shadow fallback (only if palette defines neutral filament)
     for entry in palette:
         if entry.get("is_chromatic"):
             continue
@@ -8311,7 +8258,6 @@ def recolor_thumbnail_pixel(
     return hsl_to_rgb(t_h, new_s, new_l)
 
 
-# 10. 3MF Container Extraction, G-Code Staging & Slicer Acquisition
 _GCODE_EXTENSIONS = (".gcode", ".gco", ".gc")
 _CONTAINER_3MF_SUFFIXES = (".gcode.3mf", ".3mf")
 _ZIP_MAGIC_PREFIXES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x01\x02")
@@ -10091,7 +10037,6 @@ def _try_trigger_host_slice(state: PluginState) -> Dict[str, Any]:
         if low in ("started", "slicing", "running", "queued", "reslicing"):
             return {"status": "started", "method": slice_label}
 
-    # Void/None return: only treat as started if host is visibly dirty/unsliced; else keep slice.
     snap = state.get_host_ui_snapshot()
     am = snap.get("active_model") or {}
     pf_cur = str(((snap.get("preset_fingerprint") or {}).get("digest")) or "")
@@ -10412,7 +10357,6 @@ def _safe_preset_config_value(obj: Any, method_name: str, key: str) -> Any:
         return None
 
 
-# 11. OrcaSlicer Slicing-Pipeline Registration & Stale-Model Guard
 def parse_slicer_pipeline_entries(value: Any) -> List[str]:
     """
     Parse OrcaSlicer's `;`-separated `slicing_pipeline_plugin` string list (with backslash
@@ -10632,7 +10576,6 @@ def ensure_slicing_pipeline_registered(
             except TypeError:
                 tx = begin_update_fn()
 
-            # Re-verify active preset didn't switch before committing
             try:
                 cur_bundle = preset_bundle_fn()
                 cur_printer = cur_bundle.current_printer_preset() if cur_bundle is not None else None
@@ -11286,11 +11229,9 @@ def check_stale_gcode_model(
     uncertain = False
 
     if loaded_file:
-        # Signal 3a: explicit sidecar stale/superseded mark
         if sidecar and (sidecar.get("is_stale") or sidecar.get("is_superseded")):
             reasons.append("provenance_stale")
 
-        # Signal 3b: a newer SlicingJobComplete finished after this staged file was created
         sidecar_run_id = str(sidecar.get("slicing_run_id") or "") if sidecar else ""
         loaded_ns = int(sidecar.get("created_ns", 0) or 0) if sidecar else 0
         satisfied_by_slice = (
@@ -11310,7 +11251,6 @@ def check_stale_gcode_model(
             if 0 < loaded_ns < last_slice_ns:
                 reasons.append("slice_newer_than_export")
 
-        # Signal 1: active project/model and plate index match
         if candidates:
             sidecar_model = str(sidecar.get("project_model") or "").strip() if sidecar else ""
             gcode_stem = _normalize_model_name_for_stale_check(loaded_file)
@@ -11345,7 +11285,6 @@ def check_stale_gcode_model(
             ):
                 reasons.append("plate_mismatch")
 
-        # Signal 2: host preset filament signature vs G-code used filaments
         if ui_snap.get("filaments_captured"):
             host_fils = [f for f in (ui_snap.get("filaments") or []) if isinstance(f, dict)]
             gcode_fils = list(slicer_filaments or (sidecar.get("used_filaments") if sidecar else []) or [])
@@ -11388,7 +11327,6 @@ def check_stale_gcode_model(
     }
 
 
-# 12. Embedded HTML / CSS / JS UI (OrcaSlicer 2.5.x Page Capability)
 ACE_PLUGIN_HTML_UI = """<!DOCTYPE html>
 <html lang="en" data-theme="auto" data-resolved="dark">
 <head>
@@ -17185,6 +17123,22 @@ const assistBtnTitle = isFeedAssist
 
 const card = document.createElement("div");
 card.className = `slot-card ${cardClass}`.trim();
+let activeBackupHtml = "";
+const stEsMain = (currentState && currentState.ace_status) ? currentState.ace_status : null;
+if (isLoaded && !isEmpty && stEsMain && stEsMain.endless_spool_enabled) {
+const drvMode = normalizeEndlessMode(stEsMain.endless_spool_mode);
+const drvModeLbl = drvMode === "material" ? t("ui.modal.opt.endless_mode_material") : (drvMode === "next" ? t("ui.modal.opt.endless_mode_next") : t("ui.modal.opt.endless_mode_exact"));
+const drvNextRaw = (stEsMain.endless_spool_next_tool !== undefined && stEsMain.endless_spool_next_tool !== null) ? Number(stEsMain.endless_spool_next_tool) : -1;
+const bkSlot = (drvNextRaw >= 0 && slots.find(s => Number(s.tool) === drvNextRaw)) || (findEndlessSpoolBackupChain(slots, slotNum, drvMode)[0] || null);
+if (bkSlot) {
+const bkMat = String(bkSlot.material || "").trim();
+const bkSp = (bkSlot.spoolman && bkSlot.spoolman.remaining_weight !== null && bkSlot.spoolman.remaining_weight !== undefined) ? ` · ${Number(bkSlot.spoolman.remaining_weight).toFixed(0)} g` : "";
+const bkLbl = `T${bkSlot.tool}` + (bkMat ? ` ${bkMat}` : "") + bkSp;
+activeBackupHtml = `<div class="slot-meta" style="color:var(--ok);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t("ui.slot.endless_backup", { mode: drvModeLbl, slot: bkLbl }))}</div>`;
+} else {
+activeBackupHtml = `<div class="slot-meta" style="color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t("ui.slot.endless_backup_none", { mode: drvModeLbl }))}</div>`;
+}
+}
 card.innerHTML = `
 <div class="slot-header">
 <span class="slot-id">${escapeHtml(slot.label || ('T' + slotNum))} ${rfidBadge}</span>
@@ -17199,6 +17153,7 @@ ${spoolSvgHtml}
 ${brandSku ? `<div class="slot-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(brandSku)}">${escapeHtml(brandSku)}</div>` : ""}
 ${spMeta.sourceLine ? `<div class="slot-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(spMeta.title)}">${escapeHtml(spMeta.sourceLine)}</div>` : ""}
 ${spMeta.text ? `<div class="${spMeta.cssClass}" title="${escapeHtml(spMeta.title)}">${escapeHtml(spMeta.text)}</div>` : ""}
+${activeBackupHtml}
 </div>
 </div>
 ${spoolDropdownHtml}
@@ -19532,7 +19487,6 @@ sendToHost({ type: "ready" });
 ).replace("__KOBRA_ORCA_LOGO_URI__", KOBRA_ORCA_LOGO_DATA_URI)
 
 
-# 13. OrcaSlicer 2.5.x Capability Classes & Plugin Registration
 def _activate_plugin_page_if_available() -> None:
     """
     When running inside OrcaSlicer's embedded CPython runtime, safely try to focus
@@ -19891,8 +19845,6 @@ def _capture_lifecycle_explicit_unlocked(
             explicit = raw_candidate
         except PermissionError:
             if deferred_on_perm_error:
-                # Worker threads cannot show an inline permission prompt in OrcaSlicer; defer
-                # reading so `SlicingJobComplete` (wx main thread) can retry synchronously.
                 _record_diagnostic_load_event(
                     state,
                     trigger="on_lifecycle_event",
@@ -20164,8 +20116,6 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                     _trigger_auto_preprint_popup(self, "presets_only", "", None, use_thread=False)
                     return
 
-                # Non-file lifecycle notification (e.g. standalone SlicingJobComplete "Plate 1"):
-                # NEVER fall back to discover_sliced_gcode_candidates() or open an old staged file.
                 if is_slicing_complete_evt:
                     with GLOBAL_STATE._lock:
                         pp_recent = bool(getattr(GLOBAL_STATE, "_pipeline_active_since_slice", False))
@@ -20252,8 +20202,6 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             if reslice_prev_path and os.path.isfile(reslice_prev_path):
                 reslice_prev_mtime = _get_file_mtime_ns(reslice_prev_path)
         if is_started or (invalidating_evts and event in invalidating_evts):
-            # OrcaSlicer discarded/restarted the slice: the old temp .gcode may still exist under
-            # the same name, so invalidate by event rather than by file presence.
             if check_and_invalidate_missing_preview_slice(
                 GLOBAL_STATE,
                 force_reason="slice_started" if is_started else "host_slice_invalidated_event",
@@ -20671,8 +20619,6 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 except OSError:
                     if explicit == saved_path:
                         explicit = ""
-            # Any UI-echoed path (without explicit=True) that was cleared, superseded, stale,
-            # pre-clear, or mismatched must NEVER bypass acquire_gcode_from_slicer() guards.
             if explicit and not explicit_flag and os.path.isfile(explicit):
                 ok_exp, rsn_exp, sc_exp = _evaluate_staged_candidate(explicit, GLOBAL_STATE)
                 if not ok_exp:
@@ -22443,7 +22389,6 @@ class _SlicingModalSetupSession:
             self.finish("cancelled")
             return
 
-        # Delegate live interactive UI messages (mapping edits, auto-match, upload, local apply, export, etc.)
         if self.state is GLOBAL_STATE and mtype:
             def _handle_modal_action() -> None:
                 with _WorkerThreadScope():
@@ -22480,8 +22425,6 @@ class _SlicingModalSetupSession:
                                 if p.get("action") == "close_preprint_modal" or (
                                     mtype in ("postprocess_only", "postprocess_and_upload") and fb_lvl_post == "ok"
                                 ):
-                                    # Terminal success: never post a close_preprint_modal event to the
-                                    # WebView right before/during native C++ window.close().
                                     return
                             orig_pm(p)
 
@@ -22696,8 +22639,6 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
         if callable(cancelled_fn) and cancelled_fn():
             return _abort_pipeline_result(ctx, "Cancelled before post-processing")
 
-        # Cache storage inside permitted capability callback ONLY if still empty, then prevent
-        # any subsequent plater()/model()/preset_bundle() UI calls during slicing execution.
         GLOBAL_STATE.cache_orca_storage_dir(allow_in_worker=True)
 
         gcode_path = getattr(ctx, "gcode_path", None)
@@ -22712,8 +22653,6 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
         plate_idx = _normalize_plate_index(getattr(ctx, "plate_index", getattr(ctx, "plate", None)))
         project_name_ctx = str(getattr(ctx, "project_name", getattr(ctx, "model_name", "")) or "").strip()
 
-        # Guard against duplicate `slicing_pipeline_plugin` entries in a user preset / .3mf project
-        # invoking execute() twice on the exact same already-patched export file.
         try:
             src_real_chk = os.path.realpath(str(gcode_path))
             st_chk = os.stat(str(gcode_path))
@@ -22905,7 +22844,6 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
                     compute_sha=True,
                 )
 
-                # File export only (`ctx.host == "File"`): patch & stage cleanly without print modal.
                 if host_name.lower() == "file":
                     return orca.ExecutionResult.success(
                         f"{PLUGIN_SHORT_NAME} exported {info['toolchanges']} toolchanges."
@@ -23047,16 +22985,9 @@ class KobraS1AcePlugin(orca.base):
     """Main OrcaSlicer 2.5.x Plugin Package Entry Point."""
 
     def register_capabilities(self) -> None:
-        # Cache storage folder and UI snapshot inside registration callback BEFORE
-        # spawning capabilities/threads so workers never call plugin.storage() directly.
         GLOBAL_STATE.cache_orca_storage_dir()
         GLOBAL_STATE.refresh_host_ui_snapshot()
-        # Load persisted config first so any custom Moonraker host/port is included
-        # when requesting upfront network permissions.
         GLOBAL_STATE.load_config()
-        # Request upfront host-based permissions for Moonraker/Spoolman HTTP requests,
-        # narrow read-only tree access for OrcaSlicer's preview G-code folder (`orcaslicer_model/*`),
-        # and background threading.
         allowed_urls: List[str] = []
         allowed_urls.extend(_build_host_permission_urls(GLOBAL_STATE.moonraker_url, include_port80=True))
         allowed_urls.extend(_build_host_permission_urls(getattr(GLOBAL_STATE, "spoolman_url", ""), include_port80=False))
@@ -23089,7 +23020,6 @@ class KobraS1AcePlugin(orca.base):
         orca.register_capability(KobraS1AcePostProcessCapability)
 
 
-# Public Kobra-Van-Kenorca & KobraOrca class aliases (backwards-compatible with KobraS1Ace* capability symbols)
 KobraOrcaPageCapability = KobraS1AcePageCapability
 KobraOrcaPostProcessCapability = KobraS1AcePostProcessCapability
 KobraOrcaPlugin = KobraS1AcePlugin
@@ -23098,7 +23028,6 @@ KobraVanKenorcaPostProcessCapability = KobraS1AcePostProcessCapability
 KobraVanKenorcaPlugin = KobraS1AcePlugin
 
 
-# 14. Standalone CLI Support
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or "-h" in args or "--help" in args:

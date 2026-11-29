@@ -26,7 +26,33 @@
 
 ---
 
-## 3. ACE Pro Slot Bay & Dryer Bar
+## 3. Spoolman Setup & Slot / SKU Mapping (`spoolman_logic.cfg`)
+
+To track remaining filament weights, match RFID spools automatically, and sync active spools during toolchanges, configure **Spoolman** on your printer **before** using Spoolman features in the plugin:
+
+1. **Enable Spoolman in Moonraker:** Add `[spoolman]` (with your Spoolman server URL) to `moonraker.conf` and restart Moonraker.
+2. **Install `spoolman_logic.cfg` from ACEPRO:**
+   - Download `spoolman_logic.cfg` from [Kobra-S1/ACEPRO (`dev/config`)](https://github.com/Kobra-S1/ACEPRO/tree/dev/config) into your Klipper config directory (next to `printer.cfg`).
+   - Add `[include spoolman_logic.cfg]` to `printer.cfg` and restart Klipper.
+3. **Enter your Spoolman URL in `⚕ Kobra` → Settings → Connection** (e.g. `http://192.0.2.10:7912`) and click **Connect & Load Status**.
+
+### How Spoolman & Slicer Mapping Work
+- **Automatic RFID / SKU Matching:**
+  - If your RFID tag already carries a numeric Spoolman **Spool ID** (e.g. `24`), both `spoolman_logic.cfg` and `Kobra-Van-Kenorca` match it directly.
+  - For manufacturer/custom SKUs (e.g. `HPL16-107`), run the **`MAP_SKU`** macro in Mainsail/Fluidd:
+    `MAP_SKU SKU="HPL16-107" ID=3`
+    This stores the link in Klipper's `save_variables.sku_map`, and `Kobra-Van-Kenorca` automatically resolves `HPL16-107` to Spool `#3` (use `UNMAP_SKU SKU="HPL16-107"` to remove it). Alternatively, you can enter the SKU in Spoolman's `article_number` / extra SKU field.
+  - If multiple active spools share the same SKU, the plugin picks the most recently used spool (`last_used`) and lets you switch spools directly via the dropdown on the slot card.
+- **Manual Slot Assignment (Spools without RFID):**
+  - Run `SPOOLMAN_MANUAL_SLOT SLOT=0 ID=42` in Mainsail/Fluidd to lock a Spoolman spool ID to an ACE slot (`0`–`7`).
+- **Mapping Slicer Extruders to ACE Slots (`Map · Check · Send`):**
+  - Open **`Map · Check · Send`** (automatically on **Print**, or via **Prepare & Send**).
+  - For each active Slicer extruder (`Slicer T0`, `T1`, …), select the physical ACE slot (`T0`–`T15`), click **Auto-Match** (matches by material & color), or **1:1 Default**.
+  - Check the live 3D thumbnail colors, remaining filament prediction, and toggles (**Bed Leveling**, **Skip Purge**, **Unload after print**, **Endless Spool**), then click **Upload & Start Print**.
+
+---
+
+## 4. ACE Pro Slot Bay & Dryer Bar
 
 Each slot card (`T0`–`T15`) displays live RFID/material/color info, optional Spoolman remaining weight, and action buttons:
 - **Load / Unload:** Runs `ACE_CHANGE_TOOL TOOL=<n>` / `ACE_SMART_UNLOAD TOOL=<n>`.
@@ -36,7 +62,7 @@ Each slot card (`T0`–`T15`) displays live RFID/material/color info, optional S
 
 ---
 
-## 4. `Map · Check · Send` Workflow
+## 5. `Map · Check · Send` Workflow
 
 When you click **Print** in Preview (or **Prepare & Send** in the `⚕ Kobra` tab):
 - **Slot Mapping:** Assign each active Slicer extruder to any physical ACE slot (`T0`–`T15`). You can reuse one physical slot for multiple extruders, use **Auto-Match** (by material & color), or reset to **1:1 Default**. The embedded 3D thumbnail updates live to preview your mapped colors.
@@ -49,7 +75,7 @@ When you click **Print** in Preview (or **Prepare & Send** in the `⚕ Kobra` ta
 
 ---
 
-## 5. Endless Spool & Backup Prediction
+## 6. Endless Spool & Backup Prediction
 
 - **Live Sync:** When `Map · Check · Send` opens, the **Endless Spool** checkbox and mode buttons (**Exact (Material + Color)**, **Material**, **Next Ready**) are pre-filled from Klipper's `save_variables` (`ace_endless_spool_enabled`, `ace_endless_spool_match_mode`).
 - **Safe Testing Before Sending:** Toggling Endless Spool or switching modes inside `Map · Check · Send` updates the backup badges live **without changing Klipper yet**. Settings are sent to Klipper (`ACE_SET_ENDLESS_SPOOL_MODE` + `ACE_ENABLE_ENDLESS_SPOOL` / `ACE_DISABLE_ENDLESS_SPOOL`) only when you click **Upload Only** or **Upload & Start Print**.
@@ -59,7 +85,7 @@ When you click **Print** in Preview (or **Prepare & Send** in the `⚕ Kobra` ta
 
 ---
 
-## 6. External Spool Mode (ACE Pro OFF)
+## 7. External Spool Mode (ACE Pro OFF)
 
 - Turn ACE Pro off using the **`⏻`** button in the header (or in Mainsail/Fluidd via `output_pin ACE_Pro = 0`).
 - The plugin automatically switches to **External Spool** mode:
@@ -68,7 +94,7 @@ When you click **Print** in Preview (or **Prepare & Send** in the `⚕ Kobra` ta
 
 ---
 
-## 7. FAQ & Troubleshooting
+## 8. FAQ & Troubleshooting
 
 - **`Map · Check · Send` does not open when clicking Print (especially after an OrcaSlicer update):**
   1. Open OrcaSlicer **Plugins** and **reload / re-enable** `Kobra-Van-Kenorca`.

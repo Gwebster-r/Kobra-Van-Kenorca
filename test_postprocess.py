@@ -11227,6 +11227,30 @@ print(JSON.stringify({
         self.assertTrue(sent_gcodes[0][1].get("allow_while_printing"))
         self.assertEqual(sent_gcodes[1][0], "ACE_SET_ENDLESS_SPOOL_MODE MODE=exact\nACE_DISABLE_ENDLESS_SPOOL")
 
+        # Klipper save_variables.sku_map fallback matches RFID SKU (e.g. HPL16-107 -> Spool #3)
+        # even when Spoolman's filament has no article_number/extra set.
+        slots_sku_map = [
+            {"tool": 1, "status": "ready", "material": "PLA", "sku": "HPL16-107", "color": [254, 193, 150]},
+        ]
+        spools_no_art = [
+            {
+                "id": 3,
+                "archived": False,
+                "remaining_weight": 304.2,
+                "initial_weight": 1000.0,
+                "filament": {"name": "Peach Pink", "material": "PLA", "vendor": {"name": "ANYCUBIC"}, "extra": {}},
+                "extra": {},
+            }
+        ]
+        matched_slots, m_cnt = plugin.match_spoolman_to_slots(
+            slots_sku_map,
+            spools_no_art,
+            sku_map={"HPL16-107": 3},
+        )
+        self.assertEqual(m_cnt, 1)
+        self.assertEqual(matched_slots[0]["spoolman"]["spool_id"], 3)
+        self.assertIn("Peach Pink", matched_slots[0]["spoolman"]["display_name"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

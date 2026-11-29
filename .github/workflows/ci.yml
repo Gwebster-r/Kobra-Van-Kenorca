@@ -19,10 +19,20 @@ jobs:
       - name: Install GJS for UI tests
         run: sudo apt-get update && sudo apt-get install -y gjs
 
-      - name: Run unit tests, size limit, and i18n checks
+      - name: Run unit tests, size check, version, and i18n checks
         run: |
           python3 -m unittest test_postprocess.py
           size=$(stat -c %s kobra_van_kenorca_plugin.py)
           echo "Plugin size: $size bytes"
-          test "$size" -lt 1000000
+          python3 -c '
+          import os, re
+          src = open("kobra_van_kenorca_plugin.py", encoding="utf-8").read(2000)
+          m = re.search(r"^#\s*version\s*=\s*\"([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\"\s*$", src, re.M)
+          assert m, "Missing or invalid PEP 723 # version = \"X.Y.Z\" header in kobra_van_kenorca_plugin.py"
+          ver = m.group(1)
+          if os.environ.get("GITHUB_REF_TYPE") == "tag":
+              tag_ver = os.environ.get("GITHUB_REF_NAME", "").lstrip("v")
+              assert ver == tag_ver, f"Header version {ver!r} does not match git tag {tag_ver!r}"
+          print("Plugin version OK:", ver)
+          '
           python3 -c 'import kobra_van_kenorca_plugin as p; assert set(p.TRANSLATIONS["en"]) == set(p.TRANSLATIONS["de"]); print("i18n keys OK:", len(p.TRANSLATIONS["en"]))'

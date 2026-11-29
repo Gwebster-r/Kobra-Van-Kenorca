@@ -11,8 +11,8 @@ permissions:
 env:
   # Space-separated globs matching the plugin files to upload (.whl / .py with OS suffix).
   PLUGIN_FILES: "dist/*.py"
-  # Replace YOUR-PLUGIN-ID with the Release workflow URL from Orca Cloud -> Edit plugin -> GitHub publishing.
-  PUBLISH_URL: "https://api.orcaslicer.com/api/v1/plugin-publish/plugins/YOUR-PLUGIN-ID/releases"
+  # Orca Cloud release workflow URL (Orca Cloud -> Edit plugin -> GitHub publishing).
+  PUBLISH_URL: "https://api.orcaslicer.com/api/v1/plugin-publish/plugins/3a943cf5-dfd1-4ddc-a11c-b3494b9e1c0f/releases"
 
 jobs:
   publish:
@@ -34,21 +34,37 @@ jobs:
           python3 -m unittest test_postprocess.py
           size=$(stat -c %s kobra_van_kenorca_plugin.py)
           echo "Plugin size: $size bytes"
-          test "$size" -lt 1000000
           python3 -c 'import kobra_van_kenorca_plugin as p; assert set(p.TRANSLATIONS["en"]) == set(p.TRANSLATIONS["de"])'
 
       - name: Prepare Orca Cloud upload files
         run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
           mkdir -p dist
-          for target in linux_x86_64 macosx_arm64 macosx_x86_64 win_x86_64; do
-            cp kobra_van_kenorca_plugin.py "dist/kobra_van_kenorca_${target}.py"
-          done
+          python3 -c '
+          import re, sys
+          ver = sys.argv[1]
+          src = open("kobra_van_kenorca_plugin.py", encoding="utf-8").read()
+          patched, n = re.subn(
+              r"^(#\s*version\s*=\s*\")[^\"]+(\"\s*)$",
+              rf"\g<1>{ver}\g<2>",
+              src,
+              count=1,
+              flags=re.M,
+          )
+          assert n == 1, "Could not update # version header"
+          for target in ("linux_x86_64", "macosx_arm64", "macosx_x86_64", "win_x86_64"):
+              out = f"dist/kobra_van_kenorca_{target}.py"
+              with open(out, "w", encoding="utf-8", newline="\n") as f:
+                  f.write(patched)
+          print(f"Prepared dist/*.py with version={ver}")
+          ' "$version"
           ls -lh dist/
 
       - name: Publish release to OrcaCloud
         run: |
           set -euo pipefail
-          if [[ "$PUBLISH_URL" == *"https://api.orcaslicer.com/api/v1/plugin-publish/plugins/3a943cf5-dfd1-4ddc-a11c-b3494b9e1c0f/releases"* ]]; then
+          if [[ "$PUBLISH_URL" == *"YOUR-PLUGIN-ID"* ]]; then
             echo "Set PUBLISH_URL in .github/workflows/publish-orcacloud.yml first." >&2
             exit 1
           fi

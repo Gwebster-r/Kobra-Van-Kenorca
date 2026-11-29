@@ -3,6 +3,10 @@
 backups/
 _backups/
 
+# Lokale Agent-Notizen & interne Projektregeln (nicht für GitHub)
+private_notes/
+GEMINI.md
+
 # Python Bytecode
 __pycache__/
 *.py[cod]
