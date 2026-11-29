@@ -4862,6 +4862,11 @@ class TestKobraS1AcePlugin(unittest.TestCase):
                 self.assertNotEqual(st.last_gcode_path, old_staged)
                 self.assertTrue(plugin._read_provenance_sidecar(old_staged).get("is_cleared"))
 
+                # Wait for async _trigger_auto_preprint_popup thread before leaving mock scope
+                dl_z8 = time.time() + 1.0
+                while time.time() < dl_z8 and not any(m.get("action") == "open_preprint_modal" for m in sent):
+                    time.sleep(0.01)
+
                 # Subsequent refresh stays on otoskopmmu and NEVER brings back Flexi_Snake_Mini
                 page._handle_async_message("acquire_slicer_gcode", {"force_refresh": True})
                 self.assertIn("otoskopmmu", os.path.basename(st.last_gcode_path))
@@ -8765,6 +8770,12 @@ print(JSON.stringify({ printingSnap, readySnap, offlineSnap, errorSnap }));
                 self.assertTrue(os.path.isfile(staged_file))
                 self.assertEqual(st._last_preview_temp_path, preview_tmp)
                 self.assertTrue(st._last_preview_temp_existed)
+
+                # Wait for async _trigger_auto_preprint_popup thread from pp.execute() so it
+                # cannot race with sent.clear() / get_status below on slower CI runners.
+                dl_pop = time.time() + 1.0
+                while time.time() < dl_pop and not any(m.get("action") == "open_preprint_modal" for m in sent):
+                    time.sleep(0.01)
 
                 # Save session manual override T0 -> T4 before plate invalidation
                 page._handle_async_message(
