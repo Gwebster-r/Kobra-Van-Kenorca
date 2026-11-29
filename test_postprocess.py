@@ -11251,6 +11251,133 @@ print(JSON.stringify({
         self.assertEqual(matched_slots[0]["spoolman"]["spool_id"], 3)
         self.assertIn("Peach Pink", matched_slots[0]["spoolman"]["display_name"])
 
+    def test_window_modal_live_refresh_never_auto_closes_on_multi_object_model_name(self) -> None:
+        """
+        Regression test:
+        When OrcaSlicer launches `Map · Check · Send` (`WINDOW_MODAL`) for `body_PLA_0.12_11m12s.gcode`
+        from a multi-object project where `active_model` reports another object (`spring`),
+        the modal's initial live refresh (`_send_state_and_live_status` on `_is_modal_bridge=True`)
+        must NEVER invalidate the G-code or send `close_preprint_modal`.
+        """
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            st, _st_dir, _cfg, _page, _sent = self._make_zombie_test_state_and_page(os.path.join(tmp_dir, "st"))
+            upload_src = os.path.join(tmp_dir, ".OrcaSlicer.upload.5e3c-358d-d9c7-ddc7")
+            with open(upload_src, "w", encoding="utf-8") as f:
+                f.write(self._sample_zombie_gcode_text("body"))
+            st._host_ui_snapshot = {
+                "active_model": {
+                    "display_name": "spring",
+                    "candidates": ["spring"],
+                    "plate_index": 1,
+                    "host_has_slice": True,
+                },
+                "filaments": [],
+                "filaments_captured": False,
+                "preset_fingerprint": {"digest": "fp1", "captured": True},
+                "captured_ns": time.time_ns(),
+            }
+            staged = plugin._stage_gcode_file_to_storage(
+                upload_src,
+                st,
+                output_name="body_PLA_0.12_11m12s.gcode",
+                host_name="OctoPrint",
+                project_model="body",
+                source_kind="slicing_pipeline",
+            )
+            self.assertTrue(staged and os.path.isfile(staged))
+            st.last_gcode_path = staged
+            st.last_gcode_source = "slicing_pipeline"
+
+            posted = []
+            bp = plugin.KobraS1AcePageCapability()
+            bp._is_modal_bridge = True  # type: ignore[attr-defined]
+            bp.post_message = lambda p: posted.append(p)  # type: ignore[method-assign]
+            with mock.patch.object(plugin, "GLOBAL_STATE", st), mock.patch.object(
+                bp, "_refresh_live_ace_state", return_value={"log": "ready"}
+            ):
+                bp._send_state_and_live_status(st.get_client(), "ready")
+
+            self.assertEqual(st.last_gcode_path, staged)
+            self.assertTrue(posted)
+            self.assertNotEqual(posted[-1].get("action"), "close_preprint_modal")
+
+    def test_spoolman_logic_macros_and_sku_manager_ui(self) -> None:
+        """Verify MAP_SKU, UNMAP_SKU, SPOOLMAN_MANUAL_SLOT, CLEAR_ACTIVE_SPOOL macros and SKU Manager UI elements."""
+        self.assertIn('id="spoolmanLogicBar"', plugin.ACE_PLUGIN_HTML_UI)
+        self.assertIn('id="spoolmanSkuModal"', plugin.ACE_PLUGIN_HTML_UI)
+        self.assertIn('id="spoolmanActiveSpoolBadge"', plugin.ACE_PLUGIN_HTML_UI)
+        self.assertIn('id="btnOpenSpoolManager"', plugin.ACE_PLUGIN_HTML_UI)
+        self.assertIn("Eject Spool", plugin.ACE_PLUGIN_HTML_UI)
+        self.assertIn("currentState.spoolman_spools", plugin.ACE_PLUGIN_HTML_UI)
+        self.assertNotIn("external_spoolman_choices", plugin.ACE_PLUGIN_HTML_UI)
+        self.assertIn("SKU: ${slot.sku}", plugin.ACE_PLUGIN_HTML_UI)
+        self.assertIn("https://github.com/Kobra-S1/ACEPRO/tree/dev/config", plugin.ACE_PLUGIN_HTML_UI)
+
+        # Verify MoonrakerClient.get_active_spool_id() & query_spoolman_logic_health()
+        mr = plugin.MoonrakerClient("http://192.0.2.50:7125")
+        with mock.patch.object(mr, "_request_json", return_value={"result": {"spool_id": 3}}):
+            self.assertEqual(mr.get_active_spool_id(), 3)
+        with mock.patch.object(mr, "_request_json", return_value={"result": {"spool_id": None}}):
+            self.assertIsNone(mr.get_active_spool_id())
+
+        def _fake_health_req(method, path, **kw):
+            if path == "/server/spoolman/status":
+                return {"result": {"spoolman_connected": True, "spool_id": 97}}
+            if path == "/printer/objects/list":
+                return {
+                    "result": {
+                        "objects": [
+                            "save_variables",
+                            "gcode_macro MAP_SKU",
+                            "gcode_macro UNMAP_SKU",
+                            "gcode_macro SPOOLMAN_MANUAL_SLOT",
+                            "gcode_macro SET_ACTIVE_SPOOL",
+                            "gcode_macro CLEAR_ACTIVE_SPOOL",
+                            "gcode_macro _SET_SPOOL_BY_TOOL",
+                        ]
+                    }
+                }
+            return {}
+
+        with mock.patch.object(mr, "_request_json", side_effect=_fake_health_req):
+            h_ok = mr.query_spoolman_logic_health()
+        self.assertTrue(h_ok["moonraker_spoolman_connected"])
+        self.assertEqual(h_ok["active_spool_id"], 97)
+        self.assertTrue(h_ok["spoolman_logic_installed"])
+        self.assertEqual(h_ok["missing_macros"], [])
+
+        def _fake_health_missing(method, path, **kw):
+            if path == "/server/spoolman/status":
+                return {"result": {"spoolman_connected": False, "spool_id": None}}
+            if path == "/printer/objects/list":
+                return {"result": {"objects": ["save_variables"]}}
+            return {}
+
+        with mock.patch.object(mr, "_request_json", side_effect=_fake_health_missing):
+            h_bad = mr.query_spoolman_logic_health()
+        self.assertFalse(h_bad["moonraker_spoolman_connected"])
+        self.assertFalse(h_bad["spoolman_logic_installed"])
+        self.assertIn("MAP_SKU", h_bad["missing_macros"])
+
+        sent_cmds = []
+        fake_client = mock.MagicMock()
+        fake_client.send_gcode.side_effect = lambda cmd, **kw: sent_cmds.append(cmd) or {"result": "ok"}
+        page = plugin.KobraS1AcePageCapability()
+        with mock.patch.object(page, "_send_state_and_live_status", return_value=None), mock.patch("time.sleep", return_value=None):
+            page._msg_spoolman_macro(fake_client, {"macro": "map_sku", "sku": "HPL16-107", "spool_id": 3})
+            page._msg_spoolman_macro(fake_client, {"macro": "unmap_sku", "sku": "HPL16-107"})
+            page._msg_spoolman_macro(fake_client, {"macro": "manual_slot", "slot": 1, "spool_id": 42})
+            page._msg_spoolman_macro(fake_client, {"macro": "clear_active_spool"})
+        self.assertEqual(
+            sent_cmds,
+            [
+                'MAP_SKU SKU="HPL16-107" ID=3',
+                'UNMAP_SKU SKU="HPL16-107"',
+                "SPOOLMAN_MANUAL_SLOT SLOT=1 ID=42",
+                "CLEAR_ACTIVE_SPOOL",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

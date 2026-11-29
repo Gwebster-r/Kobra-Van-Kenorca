@@ -19,7 +19,7 @@
 
 ## 2. Top Status Bar & Hardware Controls
 
-- **Connection Badge:** Shows live ACE Pro status, e.g. `Connected (2xACE2)`, `ACE Pro OFF (External Spool)`, `ACE Connecting…`, or `ACE Disconnected`.
+- **Connection Badge & Endless Spool Mode:** Shows live ACE Pro status (`Connected (2xACE2)`, `ACE Pro OFF (External Spool)`, `ACE Connecting…`, `ACE Disconnected`) together with the live **`Endless Spool: Off / Exact / Material / Next Slot`** badge from Klipper.
 - **ACE Power Switch (`⏻`):** Toggles Klipper's `output_pin ACE_Pro` (`SET_PIN PIN=ACE_Pro VALUE=1|0`) directly from OrcaSlicer. Green = ACE Pro ON; gray = ACE Pro OFF (External Spool).
 - **Printer Badge (`Printer: <state>`):** Displays Klipper's live `print_stats.state` (`standby`, `printing`, `paused`, `complete`, `cancelled`, `error`).
 - **Active Print Hardware Lock (`Unlock` / `Lock`):** While a print is running, slot and power actions are locked (orange tile) to prevent accidental mid-print moves. Click **Unlock** (turns red) only if you intentionally need to operate an ACE slot during troubleshooting.
@@ -45,6 +45,9 @@ To track remaining filament weights, match RFID spools automatically, and sync a
   - If multiple active spools share the same SKU, the plugin picks the most recently used spool (`last_used`) and lets you switch spools directly via the dropdown on the slot card.
 - **Manual Slot Assignment (Spools without RFID):**
   - Run `SPOOLMAN_MANUAL_SLOT SLOT=0 ID=42` in Mainsail/Fluidd to lock a Spoolman spool ID to an ACE slot (`0`–`7`).
+- **In-Plugin Spoolman Bar & Live Health Check:**
+  - When Moonraker and Spoolman are connected, a **`Spoolman:`** bar appears below the Dryer bar showing the **currently active spool**, stored SKU count, **Change Spool** (searchable `SET_ACTIVE_SPOOL`), **Eject Spool** (`CLEAR_ACTIVE_SPOOL`), **SKU Manager** (`MAP_SKU` / `UNMAP_SKU` / `SPOOLMAN_MANUAL_SLOT`), **Open Spool Manager**, and **Setup Guide**.
+  - The **Setup Guide** (and **Guide** modal) runs a live check on Moonraker `[spoolman]`, Klipper `[save_variables]`, and all `spoolman_logic.cfg` macros — showing green **`✓`** when ready or listing any missing macro.
 - **Mapping Slicer Extruders to ACE Slots (`Map · Check · Send`):**
   - Open **`Map · Check · Send`** (automatically on **Print**, or via **Prepare & Send**).
   - For each active Slicer extruder (`Slicer T0`, `T1`, …), select the physical ACE slot (`T0`–`T15`), click **Auto-Match** (matches by material & color), or **1:1 Default**.
