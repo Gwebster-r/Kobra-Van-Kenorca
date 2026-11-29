@@ -1228,8 +1228,6 @@ class TestKobraS1AcePlugin(unittest.TestCase):
             "setThemeMode('light')",
             "data-resolved",
             "execConnVal",
-            "execToolVal",
-            "execDryerVal",
             "execGcodeVal",
             "slot-spool-svg",
             "slot-color-bar",
@@ -8554,7 +8552,7 @@ currentState.ace_status = {json.dumps(st1)};
 currentState.ace_slots = currentState.ace_status.slots;
 renderLiveHeaderAndMeta();
 renderExecutiveStrip();
-const ace1Sub = _els.execToolSub.textContent;
+const ace1Sub = _els.execToolSub ? _els.execToolSub.textContent : "";
 const ace1DryerHum = _els.dryerHumidityBadge.textContent;
 const ace1DryerHumDisplay = _els.dryerHumidityBadge.style.display;
 const ace1DryerTemp = _els.dryerTempBadge.textContent;
@@ -8563,7 +8561,7 @@ currentState.ace_status = {json.dumps(st2)};
 currentState.ace_slots = currentState.ace_status.slots;
 renderLiveHeaderAndMeta();
 renderExecutiveStrip();
-const ace2SubEn = _els.execToolSub.textContent;
+const ace2SubEn = _els.execToolSub ? _els.execToolSub.textContent : "";
 const ace2DryerHumEn = _els.dryerHumidityBadge.textContent;
 const ace2MetaEn = _els.deviceMeta.textContent;
 
@@ -9528,7 +9526,8 @@ print(JSON.stringify({ tabSlicerTypes, tabAcquireFlags, tabPickerTypes, openType
                 )
                 res_proceed = pp_cap.execute(ctx_print)
                 self.assertTrue(res_proceed.ok)
-                patched_disk = open(g_path, encoding="utf-8").read()
+                with open(g_path, encoding="utf-8") as _f:
+                    patched_disk = _f.read()
                 self.assertIn("T2\n", patched_disk)
                 self.assertIn("tool=2", patched_disk)
                 self.assertTrue(any(
@@ -9580,7 +9579,8 @@ print(JSON.stringify({ tabSlicerTypes, tabAcquireFlags, tabPickerTypes, openType
                 self.assertTrue(res_uploaded.ok)
                 self.assertEqual(res_uploaded.status, plugin.orca.PluginResult.Success)
                 self.assertEqual(len(uploaded_jobs), 0)
-                patched_after_send = open(g_path, encoding="utf-8").read()
+                with open(g_path, encoding="utf-8") as _f:
+                    patched_after_send = _f.read()
                 self.assertIn("T2\n", patched_after_send)
                 self.assertIn("tool=2", patched_after_send)
                 self.assertFalse(any(

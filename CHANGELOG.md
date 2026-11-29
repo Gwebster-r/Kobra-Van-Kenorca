@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.2.1 — Bugfixes & Code Refactoring
+
+### Fixed
+- **Copy Button Icon Preservation (`copyTextValue`):** Preserves the `<svg>` icon inside the **Open Spool Manager** button when showing temporary copy feedback and restores the original localized label cleanly via `t(i18nKey)`.
+- **Immediate Language Switch in Spoolman UI (`applyTranslations`):** Re-renders the **Spoolman** logic bar and (when open) the **SKU Manager** modal immediately upon switching between English and German.
+- **Stricter SKU Input Sanitization (`_msg_spoolman_macro`):** Strips `\`, `;`, `{`, and `}` in addition to quotes and newlines before passing SKU strings to Klipper macros.
+- **Clean File Closing in Unit Tests:** Fixed two unclosed `open(...)` calls in `test_postprocess.py` to prevent `ResourceWarning`s.
+
+### Changed
+- **Code Cleanup & Modular Refactoring:**
+  - Decomposed `process_gcode()`, `MoonrakerClient.normalize_ace_status()`, and `renderMappingTable()` into focused helper functions without changing any features or behavior.
+  - Removed dead Python/JS helpers, obsolete DOM lookups, duplicate CSS rules, and 21 unused EN/DE translation keys (548 synchronized keys remaining).
+
 ## v1.2.0 — Endless Spool, Spoolman Logic Manager & Live Setup Health Check
 
 ### Added
