@@ -11208,6 +11208,81 @@ print(JSON.stringify({
         self.assertTrue(st_live["endless_spool_enabled"])
         self.assertEqual(st_live["endless_spool_mode"], "material")
         self.assertEqual(st_live["endless_spool_next_tool"], 2)
+        self.assertTrue(st_live["endless_spool_next_tool_supported"])
+
+        # Verify PR #52 main-menu rendering (driver target >= 0, driver -1 strictness, legacy fallback)
+        import copy
+        import shutil
+        import subprocess
+        gjs_bin = shutil.which("gjs")
+        self.assertIsNotNone(gjs_bin)
+
+        raw_resp_neg1 = copy.deepcopy(raw_resp)
+        raw_resp_neg1["result"]["status"]["ace_state"]["endless_spool_next_tool"] = -1
+        with mock.patch.object(client, "_request_json", return_value=raw_resp_neg1):
+            st_neg1 = client.query_ace_status()
+        self.assertTrue(st_neg1["endless_spool_next_tool_supported"])
+        self.assertEqual(st_neg1["endless_spool_next_tool"], -1)
+
+        raw_resp_legacy = copy.deepcopy(raw_resp)
+        raw_resp_legacy["result"]["status"]["ace_state"] = {}
+        with mock.patch.object(client, "_request_json", return_value=raw_resp_legacy):
+            st_legacy = client.query_ace_status()
+        self.assertFalse(st_legacy["endless_spool_next_tool_supported"])
+        self.assertEqual(st_legacy["endless_spool_next_tool"], -1)
+
+        scripts = re.findall(r"<script[^>]*>(.*?)</script>", plugin.ACE_PLUGIN_HTML_UI, re.S)
+        js_harness = r"""
+const _els = {};
+function _mkEl(id) {
+  const s = new Set();
+  return {
+    id, value: "", checked: false, textContent: "", innerHTML: "", dataset: {}, style: {}, files: [], children: [],
+    appendChild(c){this.children.push(c);}, setAttribute(){}, getAttribute(){return "";}, hasAttribute(){return false;}, removeAttribute(){},
+    addEventListener(){}, closest(){return null;}, querySelector(){return null;}, querySelectorAll(){return [];},
+    classList: { add(c){s.add(c);}, remove(c){s.delete(c);}, contains(c){return s.has(c);}, toggle(c,f){f?s.add(c):s.delete(c);} }
+  };
+}
+var document = {
+  documentElement: _mkEl("doc"), activeElement: null,
+  getElementById(id) { if (!_els[id]) _els[id] = _mkEl(id); return _els[id]; },
+  createElement(t) { return _mkEl(t); }, querySelectorAll(){return [];}, addEventListener(){}, body: _mkEl("body"),
+};
+var window = { orca: { postMessage(){}, onMessage(){} }, matchMedia(){ return { matches: false, addEventListener(){} }; } };
+var orca = window.orca;
+var getComputedStyle = () => ({ getPropertyValue(){ return ""; } });
+var localStorage = { getItem(){return null;}, setItem(){} };
+var navigator = {};
+""" + "\n".join(scripts) + f"""
+currentLanguage = "en";
+function runCase(stObj) {{
+  _els.slotsContainer = _mkEl("slotsContainer");
+  currentState.ace_status = stObj;
+  currentState.ace_slots = stObj.slots;
+  renderSlots();
+  return _els.slotsContainer.children.map(c => c.innerHTML);
+}}
+const cLive = runCase({json.dumps(st_live)});
+const cNeg1 = runCase({json.dumps(st_neg1)});
+const cLegacy = runCase({json.dumps(st_legacy)});
+print(JSON.stringify({{ cLive, cNeg1, cLegacy }}));
+"""
+        with tempfile.TemporaryDirectory() as js_tmp:
+            js_path = os.path.join(js_tmp, "es_next_tool_harness.js")
+            with open(js_path, "w", encoding="utf-8") as f:
+                f.write(js_harness)
+            proc = subprocess.run([gjs_bin, js_path], capture_output=True, text=True, timeout=10)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        res_es = json.loads(proc.stdout.strip().splitlines()[-1])
+        # Case 1: PR #52 driver reports T2 -> T0 shows T2 backup, T2 gets ∞ Backup badge
+        self.assertIn("↻ Backup (Material): T2 PLA", res_es["cLive"][0])
+        self.assertIn("∞ Backup", res_es["cLive"][2])
+        self.assertNotIn("∞ Backup", res_es["cLive"][0])
+        # Case 2: PR #52 driver explicitly reports -1 -> T0 shows None (no fake local fallback!), no ∞ Backup badge
+        self.assertIn("↻ Backup (Material): None", res_es["cNeg1"][0])
+        self.assertFalse(any("∞ Backup" in card_html for card_html in res_es["cNeg1"]))
+        # Case 3: Legacy ACEPRO (no endless_spool_next_tool key) -> falls back to local prediction T2
+        self.assertIn("↻ Backup (Material): T2 PLA", res_es["cLegacy"][0])
 
         slots = st_live["slots"]
         # Exact: skips empty T1 and green PLA T2, picks red PLA T3

@@ -812,6 +812,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.card.backup_none": "↻ No Backup",
         "ui.slot.endless_backup": "↻ Backup ({mode}): {slot}",
         "ui.slot.endless_backup_none": "↻ Backup ({mode}): None",
+        "ui.slot.endless_backup_driver_tip": "Reported live by ACEPRO driver (ace_state.endless_spool_next_tool)",
+        "ui.slot.endless_target_badge": "∞ Backup",
+        "ui.slot.endless_target_tip": "Next Endless Spool candidate (ACEPRO ace_state.endless_spool_next_tool)",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Off",
         "ui.header.endless_mode_exact": "Exact",
@@ -1373,6 +1376,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.card.backup_none": "↻ Kein Backup",
         "ui.slot.endless_backup": "↻ Backup ({mode}): {slot}",
         "ui.slot.endless_backup_none": "↻ Backup ({mode}): Keine",
+        "ui.slot.endless_backup_driver_tip": "Live vom ACEPRO-Treiber gemeldet (ace_state.endless_spool_next_tool)",
+        "ui.slot.endless_target_badge": "∞ Backup",
+        "ui.slot.endless_target_tip": "Nächstes Endless-Spool-Ziel (ACEPRO ace_state.endless_spool_next_tool)",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Aus",
         "ui.header.endless_mode_exact": "Exakt",
@@ -4580,6 +4586,7 @@ class MoonrakerClient:
             or "exact"
         ).strip().lower()
         endless_spool_mode = endless_mode_raw if endless_mode_raw in ("exact", "material", "next") else "exact"
+        endless_spool_next_tool_supported = "endless_spool_next_tool" in ace_mgr
         raw_es_next = ace_mgr.get("endless_spool_next_tool", -1)
         try:
             endless_spool_next_tool = (
@@ -4619,6 +4626,7 @@ class MoonrakerClient:
             "endless_spool_enabled": endless_spool_enabled,
             "endless_spool_mode": endless_spool_mode,
             "endless_spool_next_tool": endless_spool_next_tool,
+            "endless_spool_next_tool_supported": endless_spool_next_tool_supported,
             "sku_map": sku_map,
             "manual_slot_spools": manual_slot_spools,
         }
@@ -4722,6 +4730,7 @@ class MoonrakerClient:
             "endless_spool_enabled": es_sm["endless_spool_enabled"],
             "endless_spool_mode": es_sm["endless_spool_mode"],
             "endless_spool_next_tool": es_sm["endless_spool_next_tool"],
+            "endless_spool_next_tool_supported": es_sm["endless_spool_next_tool_supported"],
             "sku_map": es_sm["sku_map"],
             "manual_slot_spools": es_sm["manual_slot_spools"],
             "ace_instances": resolved_instances,
@@ -17527,25 +17536,36 @@ const assistBtnTitle = isFeedAssist
 const card = document.createElement("div");
 card.className = `slot-card ${cardClass}`.trim();
 let activeBackupHtml = "";
+let backupTargetBadgeHtml = "";
 const stEsMain = (currentState && currentState.ace_status) ? currentState.ace_status : null;
-if (isLoaded && !isEmpty && stEsMain && stEsMain.endless_spool_enabled) {
+const drvNextRaw = (stEsMain && stEsMain.endless_spool_next_tool !== undefined && stEsMain.endless_spool_next_tool !== null)
+? Number(stEsMain.endless_spool_next_tool)
+: -1;
+const drvNextSupported = !!(stEsMain && stEsMain.endless_spool_next_tool_supported);
+if (stEsMain && stEsMain.endless_spool_enabled && !isEmpty) {
+if (isLoaded) {
 const drvMode = normalizeEndlessMode(stEsMain.endless_spool_mode);
 const drvModeLbl = drvMode === "material" ? t("ui.modal.opt.endless_mode_material") : (drvMode === "next" ? t("ui.modal.opt.endless_mode_next") : t("ui.modal.opt.endless_mode_exact"));
-const drvNextRaw = (stEsMain.endless_spool_next_tool !== undefined && stEsMain.endless_spool_next_tool !== null) ? Number(stEsMain.endless_spool_next_tool) : -1;
-const bkSlot = (drvNextRaw >= 0 && slots.find(s => Number(s.tool) === drvNextRaw)) || (findEndlessSpoolBackupChain(slots, slotNum, drvMode)[0] || null);
+const bkSlot = drvNextSupported
+? (drvNextRaw >= 0 ? (slots.find(s => Number(s.tool) === drvNextRaw) || null) : null)
+: ((drvNextRaw >= 0 && slots.find(s => Number(s.tool) === drvNextRaw)) || (findEndlessSpoolBackupChain(slots, slotNum, drvMode)[0] || null));
+const bkTitleAttr = drvNextSupported ? ` title="${escapeHtml(t("ui.slot.endless_backup_driver_tip"))}"` : "";
 if (bkSlot) {
 const bkMat = String(bkSlot.material || "").trim();
 const bkSp = (bkSlot.spoolman && bkSlot.spoolman.remaining_weight !== null && bkSlot.spoolman.remaining_weight !== undefined) ? ` · ${Number(bkSlot.spoolman.remaining_weight).toFixed(0)} g` : "";
 const bkLbl = `T${bkSlot.tool}` + (bkMat ? ` ${bkMat}` : "") + bkSp;
-activeBackupHtml = `<div class="slot-meta" style="color:var(--ok);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t("ui.slot.endless_backup", { mode: drvModeLbl, slot: bkLbl }))}</div>`;
+activeBackupHtml = `<div class="slot-meta" style="color:var(--ok);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"${bkTitleAttr}>${escapeHtml(t("ui.slot.endless_backup", { mode: drvModeLbl, slot: bkLbl }))}</div>`;
 } else {
-activeBackupHtml = `<div class="slot-meta" style="color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t("ui.slot.endless_backup_none", { mode: drvModeLbl }))}</div>`;
+activeBackupHtml = `<div class="slot-meta" style="color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"${bkTitleAttr}>${escapeHtml(t("ui.slot.endless_backup_none", { mode: drvModeLbl }))}</div>`;
+}
+} else if (drvNextRaw >= 0 && drvNextRaw === slotNum) {
+backupTargetBadgeHtml = `<span class="badge warn" title="${escapeHtml(t("ui.slot.endless_target_tip"))}">${escapeHtml(t("ui.slot.endless_target_badge"))}</span>`;
 }
 }
 card.innerHTML = `
 <div class="slot-header">
 <span class="slot-id">${escapeHtml(slot.label || ('T' + slotNum))} ${rfidBadge}</span>
-<span style="display:inline-flex;align-items:center;gap:4px;">${extraHwBadge}<span class="badge ${badgeClass}">${escapeHtml(badgeLabel)}</span></span>
+<span style="display:inline-flex;align-items:center;gap:4px;">${backupTargetBadgeHtml}${extraHwBadge}<span class="badge ${badgeClass}">${escapeHtml(badgeLabel)}</span></span>
 </div>
 ${colorBarHtml}
 <div class="swatch-row">
@@ -17918,9 +17938,13 @@ const stLiveEs = (currentState && currentState.ace_status) ? currentState.ace_st
 const drvNext = (stLiveEs.endless_spool_next_tool !== undefined && stLiveEs.endless_spool_next_tool !== null)
 ? Number(stLiveEs.endless_spool_next_tool)
 : -1;
-if (!endlessSpoolDraft.dirty && !!stLiveEs.endless_spool_enabled && Number(stLiveEs.current_index) === mapped && drvNext >= 0 && slotByTool[drvNext]) {
+if (!endlessSpoolDraft.dirty && !!stLiveEs.endless_spool_enabled && Number(stLiveEs.current_index) === mapped) {
+if (drvNext >= 0 && slotByTool[drvNext]) {
 driverConfirmed = true;
 bkChain = [slotByTool[drvNext]].concat(bkChain.filter(c => Number(c.tool) !== drvNext));
+} else if (stLiveEs.endless_spool_next_tool_supported) {
+bkChain = [];
+}
 }
 const modeLbl = endlessSpoolDraft.mode === "material"
 ? t("ui.modal.opt.endless_mode_material")
@@ -20705,7 +20729,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
 
     DRYER_START_REFRESH_DELAYS_SEC = (0.5,)
     DRYER_STOP_REFRESH_DELAYS_SEC = (0.5, 1.5)
-    UPLOAD_REFRESH_DELAYS_SEC = (0.5, 1.5)
+    UPLOAD_REFRESH_DELAYS_SEC = (1.0, 4.0, 10.0)
 
     def get_name(self) -> str:
         return PLUGIN_TAB_NAME

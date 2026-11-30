@@ -3,6 +3,7 @@
 ## v1.2.1 — Bugfixes & Code Refactoring
 
 ### Fixed
+- **Strict `ace_state.endless_spool_next_tool` Support (ACEPRO PR #52):** Honors `-1` from newer ACEPRO drivers instead of falling back to local prediction, adds an **`∞ Backup`** badge on the target backup slot card in the main window, and extends post-upload live refresh delays (`1.0s`, `4.0s`, `10.0s`) so the active backup updates after print start.
 - **Copy Button Icon Preservation (`copyTextValue`):** Preserves the `<svg>` icon inside the **Open Spool Manager** button when showing temporary copy feedback and restores the original localized label cleanly via `t(i18nKey)`.
 - **Immediate Language Switch in Spoolman UI (`applyTranslations`):** Re-renders the **Spoolman** logic bar and (when open) the **SKU Manager** modal immediately upon switching between English and German.
 - **Stricter SKU Input Sanitization (`_msg_spoolman_macro`):** Strips `\`, `;`, `{`, and `}` in addition to quotes and newlines before passing SKU strings to Klipper macros.
