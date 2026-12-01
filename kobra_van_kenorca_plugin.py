@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.2.1"
+# version = "1.2.2"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -627,7 +627,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.nav.diagnostics": "Flush & Audit",
         "ui.settings.title": "Kobra-Van-Kenorca Settings",
         "ui.settings.tab_connection": "Connection",
-        "ui.settings.tab_purge": "Purge & Reserve",
+        "ui.settings.tab_purge": "Behavior",
         "ui.settings.tab_appearance": "Appearance",
         "ui.settings.tab_language": "Language",
         "ui.settings.tab_paths": "Paths",
@@ -834,6 +834,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.nozzle_gate.checkbox": "I accept the risk",
         "ui.modal.lock.nozzle_mismatch": "Nozzle size mismatch detected — confirm the nozzle check above to unlock printing.",
         "ui.modal.job.nozzle": "Nozzle: {size} mm",
+        "ui.settings.purge.auto_match_label": "Run Auto-Match automatically when loading G-code",
+        "ui.settings.purge.auto_match_hint": "When off (default), pre-configured 1:1 slicer slots are kept until you click Auto-Match.",
+        "ui.settings.purge.require_risk_label": "Require 'I accept the risk' confirmation for warnings",
+        "ui.settings.purge.require_risk_hint": "When off, nozzle and material mismatch warnings are still shown but no longer block uploading or printing.",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Off",
         "ui.header.endless_mode_exact": "Exact",
@@ -1209,7 +1213,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.nav.diagnostics": "Flush & Audit",
         "ui.settings.title": "Kobra-Van-Kenorca Einstellungen",
         "ui.settings.tab_connection": "Verbindung",
-        "ui.settings.tab_purge": "Spülung & Reserve",
+        "ui.settings.tab_purge": "Verhalten",
         "ui.settings.tab_appearance": "Darstellung",
         "ui.settings.tab_language": "Sprache",
         "ui.settings.tab_paths": "Pfade",
@@ -1416,6 +1420,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.nozzle_gate.checkbox": "Risiko akzeptieren",
         "ui.modal.lock.nozzle_mismatch": "Düsengröße weicht ab — bitte den Düsen-Check oben bestätigen, um den Druck freizugeben.",
         "ui.modal.job.nozzle": "Düse: {size} mm",
+        "ui.settings.purge.auto_match_label": "Auto-Match beim Laden von G-Code automatisch ausführen",
+        "ui.settings.purge.auto_match_hint": "Wenn aus (Standard), bleiben die vorkonfigurierten 1:1-Slicer-Slots erhalten, bis du auf Auto-Match klickst.",
+        "ui.settings.purge.require_risk_label": "‚Risiko akzeptieren‘-Bestätigung bei Warnungen erzwingen",
+        "ui.settings.purge.require_risk_hint": "Wenn aus, werden Düsen- und Material-Warnungen weiterhin angezeigt, blockieren aber Upload & Druckstart nicht mehr.",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Aus",
         "ui.header.endless_mode_exact": "Exakt",
@@ -2447,6 +2455,9 @@ def auto_match_filaments_to_slots(
             for idx, f in enumerate(slicer_filaments)
         }
 
+    available_by_tool = {
+        int(s.get("tool", s.get("index", 0))): s for s in available_slots
+    }
     mapping: Dict[int, int] = {}
     used_physical_tools: set = set()
 
@@ -2462,6 +2473,7 @@ def auto_match_filaments_to_slots(
 
         best_tool: Optional[int] = None
         best_score = float("inf")
+        best_is_good_match = False
 
         for candidate_pass in (0, 1):
             unassigned_compatible_exists = False
@@ -2497,11 +2509,14 @@ def auto_match_filaments_to_slots(
                 if score < best_score:
                     best_score = score
                     best_tool = p_tool
+                    best_is_good_match = bool(compat and unconfigured_penalty == 0.0)
 
             if best_tool is not None:
                 break
 
-        if best_tool is None:
+        if (not best_is_good_match) and (s_tool in available_by_tool) and (s_tool not in used_physical_tools):
+            best_tool = s_tool
+        elif best_tool is None:
             best_tool = int(available_slots[0].get("tool", available_slots[0].get("index", 0)))
 
         mapping[s_tool] = best_tool
@@ -6872,6 +6887,8 @@ class PluginState:
         "filament_diameter",
         "prediction_reserve_g",
         "startup_purge_length_mm",
+        "auto_match_on_load",
+        "require_risk_confirmation",
         "tool_map",
         "tool_map_sources",
     )
@@ -6969,6 +6986,8 @@ class PluginState:
         self.filament_diameter: float = DEFAULT_FILAMENT_DIAMETER
         self.prediction_reserve_g: float = DEFAULT_PREDICTION_RESERVE_G
         self.startup_purge_length_mm: float = DEFAULT_STARTUP_PURGE_LENGTH_MM
+        self.auto_match_on_load: bool = False
+        self.require_risk_confirmation: bool = True
         self.diag_load_logging: bool = False
         self.tool_map: Dict[int, int] = {i: i for i in range(MAX_ACE_SLOTS)}
         self.tool_map_sources: Dict[int, str] = {i: "default" for i in range(MAX_ACE_SLOTS)}
@@ -7167,6 +7186,14 @@ class PluginState:
                     if not mem_mat or not new_mat or mem_mat == new_mat:
                         self.tool_map[s_tool] = target_slot
                         self.tool_map_sources[s_tool] = "manual"
+            if sig_changed and bool(getattr(self, "auto_match_on_load", False)):
+                live_slots = list((self.last_ace_status or {}).get("slots") or [])
+                if live_slots and not is_ace_bypass_active(self, ace_status=self.last_ace_status):
+                    matched = auto_match_filaments_to_slots(filaments, live_slots)
+                    for s_tool, target_slot in matched.items():
+                        if str(self.tool_map_sources.get(s_tool, "default")).lower() != "manual":
+                            self.tool_map[s_tool] = target_slot
+                            self.tool_map_sources[s_tool] = "auto"
             self.slicer_filaments = list(filaments)
             self.filament_signature = new_sig
             return reset_occurred
@@ -8080,6 +8107,10 @@ class PluginState:
                         self.startup_purge_length_mm = round(max(0.0, min(1000.0, sp_v)), 1)
                 except (ValueError, TypeError):
                     pass
+            if "auto_match_on_load" in data:
+                self.auto_match_on_load = bool(data["auto_match_on_load"])
+            if "require_risk_confirmation" in data:
+                self.require_risk_confirmation = bool(data["require_risk_confirmation"])
             explicit_sources = "tool_map_sources" in data and isinstance(data["tool_map_sources"], dict)
             map_changed = False
             if "tool_map" in data and isinstance(data["tool_map"], dict):
@@ -8350,6 +8381,8 @@ class PluginState:
                 "filament_diameter": self.filament_diameter,
                 "prediction_reserve_g": reserve_g_snap,
                 "startup_purge_length_mm": startup_purge_snap,
+                "auto_match_on_load": bool(getattr(self, "auto_match_on_load", False)),
+                "require_risk_confirmation": bool(getattr(self, "require_risk_confirmation", True)),
                 "tool_map": {str(k): v for k, v in sorted(self.tool_map.items())},
                 "tool_map_sources": {str(k): v for k, v in sorted(self.tool_map_sources.items())},
                 "material_mismatch_confirmed": self.material_mismatch_confirmed,
@@ -13923,12 +13956,20 @@ font-size: 11.5px;
 }
 .mismatch-gate-box.visible { display: flex; }
 .mismatch-gate-main {
-display: inline-flex;
+display: flex;
+flex-direction: column;
+gap: 4px;
+min-width: 0;
+flex: 1;
+}
+.mismatch-gate-row {
+display: none;
 align-items: center;
 flex-wrap: wrap;
 gap: 6px;
 min-width: 0;
 }
+.mismatch-gate-row.visible { display: inline-flex; }
 .mismatch-gate-label {
 display: inline-flex;
 align-items: center;
@@ -14557,24 +14598,20 @@ box-shadow: none;
 <span data-i18n="ui.modal.opt.external_spool">External Spool (Bypass ACE)</span>
 </label>
 </div>
-<div id="modalNozzleGate" class="mismatch-gate-box">
+<div id="modalMismatchGate" class="mismatch-gate-box">
 <div class="mismatch-gate-main">
+<div id="modalNozzleRow" class="mismatch-gate-row">
 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
 <strong data-i18n="ui.modal.nozzle_gate.title">Nozzle Size Mismatch</strong>
 <span id="modalNozzleDetail" style="font-weight:600;"></span>
 </div>
-<label class="mismatch-gate-label">
-<input type="checkbox" id="chkConfirmNozzleMismatch" onchange="onNozzleMismatchConfirmChange(this.checked)" />
-<span data-i18n="ui.modal.nozzle_gate.checkbox">I accept the risk</span>
-</label>
-</div>
-<div id="modalMismatchGate" class="mismatch-gate-box">
-<div class="mismatch-gate-main">
+<div id="modalMismatchRow" class="mismatch-gate-row">
 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
 <strong data-i18n="ui.modal.mismatch_gate.title">Material Mismatch</strong>
 <span id="modalMismatchList" style="font-weight:600;"></span>
 </div>
-<label class="mismatch-gate-label">
+</div>
+<label id="modalRiskConfirmLabel" class="mismatch-gate-label">
 <input type="checkbox" id="chkConfirmMaterialMismatch" onchange="onMismatchConfirmChange(this.checked)" />
 <span data-i18n="ui.modal.mismatch_gate.checkbox">I accept the risk</span>
 </label>
@@ -14622,7 +14659,7 @@ box-shadow: none;
 <div class="modal-body">
 <div class="settings-tabs" role="tablist">
 <button type="button" role="tab" id="settingsTabBtn_connection" class="settings-tab-btn active" onclick="switchSettingsTab('connection')" data-i18n="ui.settings.tab_connection">Connection</button>
-<button type="button" role="tab" id="settingsTabBtn_purge" class="settings-tab-btn" onclick="switchSettingsTab('purge')" data-i18n="ui.settings.tab_purge">Purge &amp; Reserve</button>
+<button type="button" role="tab" id="settingsTabBtn_purge" class="settings-tab-btn" onclick="switchSettingsTab('purge')" data-i18n="ui.settings.tab_purge">Behavior</button>
 <button type="button" role="tab" id="settingsTabBtn_appearance" class="settings-tab-btn" onclick="switchSettingsTab('appearance')" data-i18n="ui.settings.tab_appearance">Appearance</button>
 <button type="button" role="tab" id="settingsTabBtn_language" class="settings-tab-btn" onclick="switchSettingsTab('language')" data-i18n="ui.settings.tab_language">Language</button>
 <button type="button" role="tab" id="settingsTabBtn_paths" class="settings-tab-btn" onclick="switchSettingsTab('paths')" data-i18n="ui.settings.tab_paths">Paths</button>
@@ -14689,6 +14726,17 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 <div id="settingsPanel_purge" class="settings-panel" role="tabpanel">
 <div class="settings-section-card">
+<div style="display:flex;flex-direction:column;gap:8px;">
+<label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;font-size:12px;">
+<input type="checkbox" id="chkAutoMatchOnLoad" onchange="markSettingsDirty()" style="margin-top:2px;" />
+<span><strong data-i18n="ui.settings.purge.auto_match_label">Run Auto-Match automatically when loading G-code</strong><br /><span style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.purge.auto_match_hint">When off (default), pre-configured 1:1 slicer slots are kept until you click Auto-Match.</span></span>
+</label>
+<label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;font-size:12px;">
+<input type="checkbox" id="chkRequireRiskConfirmation" checked onchange="markSettingsDirty()" style="margin-top:2px;" />
+<span><strong data-i18n="ui.settings.purge.require_risk_label">Require 'I accept the risk' confirmation for warnings</strong><br /><span style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.purge.require_risk_hint">When off, nozzle and material mismatch warnings are still shown but no longer block uploading or printing.</span></span>
+</label>
+</div>
+<hr class="divider" />
 <div class="row">
 <label for="predictionReserveInput" data-i18n="ui.settings.conn.reserve_label">Pre-Print Safety Reserve (g):</label>
 <input type="number" id="predictionReserveInput" value="15" min="0" max="500" step="1" oninput="markSettingsDirty()" style="width:84px;" />
@@ -15222,6 +15270,8 @@ printer_profiles: [
 ],
 prediction_reserve_g: 15,
 startup_purge_length_mm: 200,
+auto_match_on_load: false,
+require_risk_confirmation: true,
 material_mismatch_confirmed: false,
 last_job_metadata: {},
 tool_map: {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7},
@@ -15739,6 +15789,14 @@ resEl.value = String(currentState.prediction_reserve_g);
 const spLenEl = document.getElementById("startupPurgeLengthInput");
 if (spLenEl && (force || document.activeElement !== spLenEl) && currentState.startup_purge_length_mm !== undefined) {
 spLenEl.value = String(currentState.startup_purge_length_mm);
+}
+const autoMatchChk = document.getElementById("chkAutoMatchOnLoad");
+if (autoMatchChk && (force || document.activeElement !== autoMatchChk)) {
+autoMatchChk.checked = !!currentState.auto_match_on_load;
+}
+const reqRiskChk = document.getElementById("chkRequireRiskConfirmation");
+if (reqRiskChk && (force || document.activeElement !== reqRiskChk)) {
+reqRiskChk.checked = currentState.require_risk_confirmation !== false;
 }
 const diagLogChk = document.getElementById("chkDiagLoadLogging");
 if (diagLogChk && (force || document.activeElement !== diagLogChk)) {
@@ -17111,11 +17169,8 @@ function resetMismatchConfirmationUi() {
 _localMismatchAck = false;
 _localMismatchAckContextKey = "";
 currentState.material_mismatch_confirmed = false;
-currentState.nozzle_mismatch_confirmed = false;
 const gateChk = document.getElementById("chkConfirmMaterialMismatch");
 if (gateChk) gateChk.checked = false;
-const nozChk = document.getElementById("chkConfirmNozzleMismatch");
-if (nozChk) nozChk.checked = false;
 }
 
 function clearModalGcode() {
@@ -18498,40 +18553,40 @@ summaryBar.innerHTML = `<span class="badge ok">${escapeHtml(t("ui.map.sum_ok_bad
 }
 
 const hasMismatch = mismatchDescriptions.length > 0;
-const gateBox = document.getElementById("modalMismatchGate");
-const gateList = document.getElementById("modalMismatchList");
-const gateChk = document.getElementById("chkConfirmMaterialMismatch");
-if (gateBox) {
-if (hasMismatch) {
-gateBox.classList.add("visible");
-if (gateList) gateList.textContent = mismatchDescriptions.join(" · ");
-if (gateChk) gateChk.checked = !!currentState.material_mismatch_confirmed;
-} else {
-gateBox.classList.remove("visible");
-}
-}
-
 const ppInfoNoz = (currentState.last_postprocess_info && typeof currentState.last_postprocess_info === "object") ? currentState.last_postprocess_info : {};
 const metaNoz = ppInfoNoz.job_metadata || currentState.last_job_metadata || {};
 const stNoz = (currentState && currentState.ace_status) ? currentState.ace_status : {};
 const slicerNoz = Number(metaNoz.nozzle_diameter || 0);
 const printerNoz = Number(stNoz.printer_nozzle_diameter || 0);
 const hasNozzleMismatch = Number.isFinite(slicerNoz) && slicerNoz > 0 && Number.isFinite(printerNoz) && printerNoz > 0 && Math.abs(slicerNoz - printerNoz) > 0.015;
-const nozBox = document.getElementById("modalNozzleGate");
+const hasAnyRiskWarning = hasMismatch || hasNozzleMismatch;
+const requireRiskAck = currentState.require_risk_confirmation !== false;
+
+const gateBox = document.getElementById("modalMismatchGate");
+const gateRow = document.getElementById("modalMismatchRow");
+const gateList = document.getElementById("modalMismatchList");
+const nozRow = document.getElementById("modalNozzleRow");
 const nozDetail = document.getElementById("modalNozzleDetail");
-const nozChk = document.getElementById("chkConfirmNozzleMismatch");
-if (nozBox) {
-if (hasNozzleMismatch) {
-nozBox.classList.add("visible");
-if (nozDetail) nozDetail.textContent = t("ui.modal.nozzle_gate.detail", { slicer: slicerNoz, printer: printerNoz });
-if (nozChk) nozChk.checked = !!currentState.nozzle_mismatch_confirmed;
+const riskConfirmLbl = document.getElementById("modalRiskConfirmLabel");
+const gateChk = document.getElementById("chkConfirmMaterialMismatch");
+
+if (gateRow) gateRow.classList.toggle("visible", hasMismatch);
+if (gateList) gateList.textContent = hasMismatch ? mismatchDescriptions.join(" · ") : "";
+if (nozRow) nozRow.classList.toggle("visible", hasNozzleMismatch);
+if (nozDetail) nozDetail.textContent = hasNozzleMismatch ? t("ui.modal.nozzle_gate.detail", { slicer: slicerNoz, printer: printerNoz }) : "";
+if (riskConfirmLbl) riskConfirmLbl.style.display = requireRiskAck ? "inline-flex" : "none";
+if (gateBox) {
+if (hasAnyRiskWarning) {
+gateBox.classList.add("visible");
+if (gateChk) gateChk.checked = !!currentState.material_mismatch_confirmed;
 } else {
-nozBox.classList.remove("visible");
+gateBox.classList.remove("visible");
 }
 }
 
-currentState._modalBlockedByNozzle = hasNozzleMismatch && !(nozChk && nozChk.checked);
-currentState._modalBlockedByMismatch = hasMismatch && !(gateChk && gateChk.checked);
+const riskAcked = !requireRiskAck || !!(gateChk && gateChk.checked);
+currentState._modalBlockedByNozzle = hasNozzleMismatch && !riskAcked;
+currentState._modalBlockedByMismatch = hasMismatch && !riskAcked;
 currentState._modalBlockedByErrors = errCount > 0;
 updateModalSendActionUi();
 updateThumbnailMappedColors();
@@ -19170,11 +19225,6 @@ renderMappingTable();
 syncSettings();
 }
 
-function onNozzleMismatchConfirmChange(checked) {
-currentState.nozzle_mismatch_confirmed = !!checked;
-renderMappingTable();
-}
-
 function resetColorMapping() {
 resetMismatchConfirmationUi();
 sendToHost({ type: "reset_mapping" });
@@ -19217,6 +19267,8 @@ const predReserve = (Number.isFinite(parsedRes) && parsedRes >= 0) ? Math.min(50
 const spLenEl = document.getElementById("startupPurgeLengthInput");
 const parsedSpLen = spLenEl ? parseFloat(spLenEl.value) : Number(currentState.startup_purge_length_mm);
 const startupPurgeLen = (Number.isFinite(parsedSpLen) && parsedSpLen >= 0) ? Math.min(1000, parsedSpLen) : 200;
+const autoMatchEl = document.getElementById("chkAutoMatchOnLoad");
+const reqRiskEl = document.getElementById("chkRequireRiskConfirmation");
 const cfgAceEl = document.getElementById("configuredAceCount");
 const cfgAceVal = (cfgAceEl && cfgAceEl.dataset && cfgAceEl.dataset.value)
 ? String(cfgAceEl.dataset.value).trim().toLowerCase()
@@ -19233,6 +19285,8 @@ diag_load_logging: diagLogEl ? !!diagLogEl.checked : !!currentState.diag_load_lo
 configured_ace_count: ["auto", "1", "2", "3", "4"].includes(cfgAceVal) ? cfgAceVal : "auto",
 prediction_reserve_g: predReserve,
 startup_purge_length_mm: startupPurgeLen,
+auto_match_on_load: autoMatchEl ? !!autoMatchEl.checked : !!currentState.auto_match_on_load,
+require_risk_confirmation: reqRiskEl ? !!reqRiskEl.checked : (currentState.require_risk_confirmation !== false),
 theme_mode: currentState.theme_mode || "auto",
 color_scheme: currentState.color_scheme || "teal",
 enable_port80_fallback: document.getElementById("port80Fallback").checked,
@@ -19305,7 +19359,10 @@ settingsModalDirty = false;
 const settings = collectSettingsFromUI();
 currentState.prediction_reserve_g = settings.prediction_reserve_g;
 currentState.startup_purge_length_mm = settings.startup_purge_length_mm;
+currentState.auto_match_on_load = !!settings.auto_match_on_load;
+currentState.require_risk_confirmation = settings.require_risk_confirmation !== false;
 renderPreprintPrediction();
+renderMappingTable();
 sendToHost({ type: "save_settings", settings: settings });
 }
 

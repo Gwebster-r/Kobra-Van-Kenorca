@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.2.2 — Behavior Settings, Unified Risk Gate & Auto-Match Fallback
+
+### Added
+- **New `Behavior` (`Verhalten`) Settings Tab:** Renamed `Purge & Reserve` to **`Behavior`** (`Verhalten`) and added two configurable options:
+  - **Run Auto-Match automatically when loading G-code** (default: **Off** — preserves pre-configured 1:1 slicer slots until you click **Auto-Match**).
+  - **Require 'I accept the risk' confirmation for warnings** (default: **On** — when turned off, nozzle and material mismatch warnings remain visible without blocking upload or printing).
+- **Auto-Match Sliced-Slot Fallback:** When no compatible configured slot matches, **Auto-Match** falls back to the original sliced slot (`T<n>`) if it is not `empty` and still unassigned.
+
+### Changed
+- **Unified `I accept the risk` Gate:** Combined **Nozzle Size Mismatch** and **Material Mismatch** into a single compact footer warning box with one shared **`I accept the risk`** (`Risiko akzeptieren`) checkbox.
+
 ## v1.2.1 — Bugfixes, Manual Slot Editor & Nozzle Size Check
 
 ### Added

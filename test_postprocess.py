@@ -11599,21 +11599,30 @@ currentState.last_postprocess_info = { job_metadata: currentState.last_job_metad
 renderModalJobSummary();
 renderMappingTable();
 const blockedBefore = _els.btnModalSendPrint.disabled;
-const gateVisBefore = _els.modalNozzleGate.classList.contains("visible");
+const gateVisBefore = _els.modalMismatchGate.classList.contains("visible");
+const nozRowVisBefore = _els.modalNozzleRow.classList.contains("visible");
 const detailTxt = _els.modalNozzleDetail.textContent;
 const jobSummaryTxt = _els.modalJobTimeLayers.textContent;
 
-_els.chkConfirmNozzleMismatch.checked = true;
-onNozzleMismatchConfirmChange(true);
+_els.chkConfirmMaterialMismatch.checked = true;
+onMismatchConfirmChange(true);
 const blockedAfterConfirm = _els.btnModalSendPrint.disabled;
 
-currentState.last_job_metadata.nozzle_diameter = 0.4;
-currentState.nozzle_mismatch_confirmed = false;
-_els.chkConfirmNozzleMismatch.checked = false;
+// When require_risk_confirmation is disabled, warning stays visible but does not block
+currentState.material_mismatch_confirmed = false;
+_els.chkConfirmMaterialMismatch.checked = false;
+currentState.require_risk_confirmation = false;
 renderMappingTable();
-const gateVisMatch = _els.modalNozzleGate.classList.contains("visible");
+const blockedWhenRiskOptOff = _els.btnModalSendPrint.disabled;
+const gateVisWhenRiskOptOff = _els.modalMismatchGate.classList.contains("visible");
+const riskLblDisplayOff = _els.modalRiskConfirmLabel.style.display;
+
+currentState.require_risk_confirmation = true;
+currentState.last_job_metadata.nozzle_diameter = 0.4;
+renderMappingTable();
+const gateVisMatch = _els.modalMismatchGate.classList.contains("visible");
 const blockedMatch = _els.btnModalSendPrint.disabled;
-print(JSON.stringify({ blockedBefore, gateVisBefore, detailTxt, jobSummaryTxt, blockedAfterConfirm, gateVisMatch, blockedMatch }));
+print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt, jobSummaryTxt, blockedAfterConfirm, blockedWhenRiskOptOff, gateVisWhenRiskOptOff, riskLblDisplayOff, gateVisMatch, blockedMatch }));
 """
         with tempfile.TemporaryDirectory() as js_tmp:
             js_path = os.path.join(js_tmp, "nozzle_check_harness.js")
@@ -11624,12 +11633,45 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, detailTxt, jobSummaryTxt, b
         res = json.loads(proc.stdout.strip().splitlines()[-1])
         self.assertTrue(res["blockedBefore"])
         self.assertTrue(res["gateVisBefore"])
+        self.assertTrue(res["nozRowVisBefore"])
         self.assertIn("0.6 mm", res["detailTxt"])
         self.assertIn("0.4 mm", res["detailTxt"])
         self.assertIn("Nozzle: 0.6 mm", res["jobSummaryTxt"])
         self.assertFalse(res["blockedAfterConfirm"])
+        self.assertFalse(res["blockedWhenRiskOptOff"])
+        self.assertTrue(res["gateVisWhenRiskOptOff"])
+        self.assertEqual(res["riskLblDisplayOff"], "none")
         self.assertFalse(res["gateVisMatch"])
         self.assertFalse(res["blockedMatch"])
+
+        # Auto-match fallback keeps sliced slot when no compatible alternative exists and slot is not empty
+        fb_map = plugin.auto_match_filaments_to_slots(
+            [{"slicer_tool": 2, "material": "PLA", "color": "#FF0000", "used": True}],
+            [
+                {"tool": 0, "status": "ready", "material": "PETG", "hex_color": "#FF0000"},
+                {"tool": 1, "status": "empty", "material": "", "hex_color": "#000000"},
+                {"tool": 2, "status": "ready", "material": "", "hex_color": "#000000"},
+            ],
+        )
+        self.assertEqual(fb_map[2], 2)
+
+        # auto_match_on_load setting: False keeps 1:1 default, True auto-matches on update_slicer_filaments
+        st_am = plugin.PluginState()
+        st_am.last_ace_status = {
+            "connected": True,
+            "ace_pro_enabled": True,
+            "slots": [
+                {"tool": 0, "status": "ready", "material": "PETG", "hex_color": "#0000FF"},
+                {"tool": 1, "status": "ready", "material": "PLA", "hex_color": "#FF0000"},
+            ],
+        }
+        st_am.auto_match_on_load = False
+        st_am.update_slicer_filaments([{"slicer_tool": 0, "material": "PLA", "color": "#FF0000", "used": True}])
+        self.assertEqual(st_am.tool_map[0], 0)
+        st_am.auto_match_on_load = True
+        st_am.update_slicer_filaments([{"slicer_tool": 0, "material": "PLA", "color": "#FF1100", "used": True}])
+        self.assertEqual(st_am.tool_map[0], 1)
+        self.assertEqual(st_am.tool_map_sources[0], "auto")
 
 
 if __name__ == "__main__":
