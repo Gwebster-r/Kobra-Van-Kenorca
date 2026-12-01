@@ -1973,8 +1973,8 @@ class TestKobraS1AcePlugin(unittest.TestCase):
         self.assertIn("runPostProcessAndUpload(true, false)", html)
         self.assertIn("runPostProcessAndUpload(true, true)", html)
         self.assertIn("function updateModalSendActionUi()", html)
-        self.assertIn("btnUpload.disabled = blockedByMismatch || blockedByErrors || isDisconnected;", html)
-        self.assertIn("btnSend.disabled = blockedByMismatch || blockedByErrors || isPrinting || isDisconnected;", html)
+        self.assertIn("btnUpload.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors || isDisconnected;", html)
+        self.assertIn("btnSend.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors || isPrinting || isDisconnected;", html)
         self.assertIn("ui.modal.btn.upload_only", html)
         self.assertIn("ui.modal.btn.send_print", html)
 
@@ -11463,6 +11463,173 @@ print(JSON.stringify({{ cLive, cNeg1, cLegacy }}));
                 "CLEAR_ACTIVE_SPOOL",
             ],
         )
+
+    def test_manual_slot_editor_ace_set_slot_and_ui(self) -> None:
+        """Manual slot editor sends exact ACE_SET_SLOT commands and wires #slotEditModal cleanly."""
+        mr = plugin.MoonrakerClient("http://192.0.2.10:7125")
+        sent: List[str] = []
+        with mock.patch.object(mr, "send_gcode", side_effect=lambda cmd, **kw: sent.append(cmd) or {"result": "ok"}):
+            mr.set_slot(2, color_hex="#FF9900", material="PETG", temp=235)
+            mr.set_slot(1, color_hex="#00FF00", material="PLA Matte", temp=999)
+            mr.set_slot(2, empty=True)
+            with self.assertRaises(ValueError):
+                mr.set_slot(99, color_hex="#FFFFFF", material="PLA", temp=200)
+        self.assertEqual(
+            sent,
+            [
+                "ACE_SET_SLOT T=2 COLOR=255,153,0 MATERIAL=PETG TEMP=235",
+                "ACE_SET_SLOT T=1 COLOR=0,255,0 MATERIAL=PLA_Matte TEMP=300",
+                "ACE_SET_SLOT T=2 EMPTY=1",
+            ],
+        )
+
+        # Verify UI modal JS flow via gjs
+        import shutil
+        import subprocess
+        gjs_bin = shutil.which("gjs")
+        self.assertIsNotNone(gjs_bin)
+        scripts = re.findall(r"<script[^>]*>(.*?)</script>", plugin.ACE_PLUGIN_HTML_UI, re.S)
+        js_harness = r"""
+const _els = {};
+const _posted = [];
+function _mkEl(id) {
+  const s = new Set();
+  return {
+    id, value: "", checked: false, textContent: "", innerHTML: "", dataset: {}, style: {}, files: [], children: [],
+    appendChild(c){this.children.push(c);}, setAttribute(){}, getAttribute(){return "";}, hasAttribute(){return false;}, removeAttribute(){},
+    addEventListener(){}, closest(){return null;}, querySelector(){return null;}, querySelectorAll(){return [];},
+    classList: { add(c){s.add(c);}, remove(c){s.delete(c);}, contains(c){return s.has(c);}, toggle(c,f){f?s.add(c):s.delete(c);} }
+  };
+}
+var document = {
+  documentElement: _mkEl("doc"), activeElement: null,
+  getElementById(id) { if (!_els[id]) _els[id] = _mkEl(id); return _els[id]; },
+  createElement(t) { return _mkEl(t); }, querySelectorAll(){return [];}, addEventListener(){}, body: _mkEl("body"),
+};
+var window = { orca: { postMessage(m){ _posted.push(typeof m === "string" ? JSON.parse(m) : m); }, onMessage(){} }, matchMedia(){ return { matches: false, addEventListener(){} }; } };
+var orca = window.orca;
+var getComputedStyle = () => ({ getPropertyValue(){ return ""; } });
+var localStorage = { getItem(){return null;}, setItem(){} };
+var navigator = {};
+""" + "\n".join(scripts) + r"""
+currentState.ace_status = { connected: true, ace_pro_enabled: true, slots: [{ tool: 2, status: "ready", hex_color: "#112233", material: "PLA", temp: 205, rfid: false }] };
+currentState.ace_slots = currentState.ace_status.slots;
+openSlotEditModal(2);
+pickSlotEditMaterial("PETG", 235);
+syncSlotEditColor("#FF9900", "preset");
+submitSlotEdit();
+submitSlotMarkEmpty();
+print(JSON.stringify({ posted: _posted, title: _els.slotEditTitle.textContent }));
+"""
+        with tempfile.TemporaryDirectory() as js_tmp:
+            js_path = os.path.join(js_tmp, "slot_edit_harness.js")
+            with open(js_path, "w", encoding="utf-8") as f:
+                f.write(js_harness)
+            proc = subprocess.run([gjs_bin, js_path], capture_output=True, text=True, timeout=10)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        res = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertIn("T2", res["title"])
+        set_msgs = [m for m in res["posted"] if m.get("type") == "set_slot"]
+        self.assertEqual(len(set_msgs), 2)
+        self.assertEqual(set_msgs[0]["tool"], 2)
+        self.assertEqual(set_msgs[0]["material"], "PETG")
+        self.assertEqual(set_msgs[0]["temp"], 235)
+        self.assertEqual(set_msgs[0]["color_hex"], "#FF9900")
+        self.assertFalse(set_msgs[0]["empty"])
+        self.assertTrue(set_msgs[1]["empty"])
+
+    def test_nozzle_size_mismatch_safety_check(self) -> None:
+        """Nozzle size check compares G-code nozzle_diameter against printer.cfg extruder.nozzle_diameter and gates printing."""
+        meta = plugin.parse_gcode_job_metadata(
+            [
+                "; estimated printing time (normal mode) = 25m 10s\n",
+                "; total layer number: 120\n",
+                "; nozzle_diameter = 0.6,0.6,0.6,0.6\n",
+            ],
+            filepath="benchy.gcode",
+        )
+        self.assertEqual(meta["nozzle_diameter"], 0.6)
+
+        st_norm = plugin.MoonrakerClient.normalize_ace_status(
+            {
+                "ace_instance_0": {"status": "ready", "connection_state": "connected", "slots": []},
+                "configfile": {"settings": {"extruder": {"nozzle_diameter": 0.4}}},
+                "print_stats": {"state": "standby"},
+            }
+        )
+        self.assertEqual(st_norm["printer_nozzle_diameter"], 0.4)
+
+        import shutil
+        import subprocess
+        gjs_bin = shutil.which("gjs")
+        self.assertIsNotNone(gjs_bin)
+        scripts = re.findall(r"<script[^>]*>(.*?)</script>", plugin.ACE_PLUGIN_HTML_UI, re.S)
+        js_harness = r"""
+const _els = {};
+function _mkEl(id) {
+  const s = new Set();
+  return {
+    id, value: "", checked: false, disabled: false, textContent: "", innerHTML: "", dataset: {}, style: {}, files: [], children: [],
+    appendChild(c){this.children.push(c);}, setAttribute(){}, getAttribute(){return "";}, hasAttribute(){return false;}, removeAttribute(){},
+    addEventListener(){}, closest(){return null;}, querySelector(){return null;}, querySelectorAll(){return [];},
+    classList: { add(c){s.add(c);}, remove(c){s.delete(c);}, contains(c){return s.has(c);}, toggle(c,f){f?s.add(c):s.delete(c);} }
+  };
+}
+var document = {
+  documentElement: _mkEl("doc"), activeElement: null,
+  getElementById(id) { if (!_els[id]) _els[id] = _mkEl(id); return _els[id]; },
+  createElement(t) { return _mkEl(t); }, querySelectorAll(){return [];}, addEventListener(){}, body: _mkEl("body"),
+};
+var window = { orca: { postMessage(){}, onMessage(){} }, matchMedia(){ return { matches: false, addEventListener(){} }; } };
+var orca = window.orca;
+var getComputedStyle = () => ({ getPropertyValue(){ return ""; } });
+var localStorage = { getItem(){return null;}, setItem(){} };
+var navigator = {};
+""" + "\n".join(scripts) + r"""
+currentLanguage = "en";
+currentState.ace_status = {
+  connected: true, ace_pro_enabled: true, is_printing: false, printer_nozzle_diameter: 0.4,
+  slots: [{ tool: 0, status: "ready", hex_color: "#FF0000", material: "PLA", temp: 200 }]
+};
+currentState.ace_slots = currentState.ace_status.slots;
+currentState.slicer_filaments = [{ slicer_tool: 0, material: "PLA", color: "#FF0000", used_g: 10 }];
+currentState.tool_map = { 0: 0 };
+currentState.last_job_metadata = { filename: "benchy.gcode", estimated_time: "25m", total_layers: 120, nozzle_diameter: 0.6 };
+currentState.last_postprocess_info = { job_metadata: currentState.last_job_metadata };
+renderModalJobSummary();
+renderMappingTable();
+const blockedBefore = _els.btnModalSendPrint.disabled;
+const gateVisBefore = _els.modalNozzleGate.classList.contains("visible");
+const detailTxt = _els.modalNozzleDetail.textContent;
+const jobSummaryTxt = _els.modalJobTimeLayers.textContent;
+
+_els.chkConfirmNozzleMismatch.checked = true;
+onNozzleMismatchConfirmChange(true);
+const blockedAfterConfirm = _els.btnModalSendPrint.disabled;
+
+currentState.last_job_metadata.nozzle_diameter = 0.4;
+currentState.nozzle_mismatch_confirmed = false;
+_els.chkConfirmNozzleMismatch.checked = false;
+renderMappingTable();
+const gateVisMatch = _els.modalNozzleGate.classList.contains("visible");
+const blockedMatch = _els.btnModalSendPrint.disabled;
+print(JSON.stringify({ blockedBefore, gateVisBefore, detailTxt, jobSummaryTxt, blockedAfterConfirm, gateVisMatch, blockedMatch }));
+"""
+        with tempfile.TemporaryDirectory() as js_tmp:
+            js_path = os.path.join(js_tmp, "nozzle_check_harness.js")
+            with open(js_path, "w", encoding="utf-8") as f:
+                f.write(js_harness)
+            proc = subprocess.run([gjs_bin, js_path], capture_output=True, text=True, timeout=10)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        res = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertTrue(res["blockedBefore"])
+        self.assertTrue(res["gateVisBefore"])
+        self.assertIn("0.6 mm", res["detailTxt"])
+        self.assertIn("0.4 mm", res["detailTxt"])
+        self.assertIn("Nozzle: 0.6 mm", res["jobSummaryTxt"])
+        self.assertFalse(res["blockedAfterConfirm"])
+        self.assertFalse(res["gateVisMatch"])
+        self.assertFalse(res["blockedMatch"])
 
 
 if __name__ == "__main__":

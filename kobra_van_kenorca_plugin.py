@@ -319,6 +319,7 @@ FILAMENT_USED_MM_RE = re.compile(r"^\s*;\s*filament used \[mm\]\s*=\s*([0-9.,\s]
 FILAMENT_USED_CM3_RE = re.compile(r"^\s*;\s*filament used \[cm3\]\s*=\s*([0-9.,\s]+)$")
 TOTAL_FILAMENT_G_RE = re.compile(r"^\s*;\s*total filament used \[g\]\s*=\s*([0-9.]+)\s*$")
 TOTAL_LAYERS_RE = re.compile(r"^\s*;\s*total layers?(?: count| number)\s*[:=]\s*(\d+)\s*$", re.IGNORECASE)
+NOZZLE_DIAMETER_RE = re.compile(r"^\s*;\s*nozzle_diameter\s*=\s*(.+?)\s*$", re.IGNORECASE)
 ESTIMATED_TIME_RE = re.compile(r"^\s*;\s*estimated printing time.*=\s*(.+?)\s*$", re.IGNORECASE)
 MAX_Z_HEIGHT_RE = re.compile(r"^\s*;\s*max_z_height\s*[:=]\s*([0-9.]+)\s*$", re.IGNORECASE)
 THUMBNAIL_BEGIN_RE = re.compile(
@@ -742,9 +743,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.thumb.zoom_heading": "Model Color Preview (Zoom)",
         "ui.modal.thumb.zoom_close": "Close (Esc)",
         "ui.modal.thumb.zoom_dismiss_hint": "Click preview image, backdrop, or press Esc to return to Pre-Print dialog.",
-        "ui.modal.mismatch_gate.title": "Material Mismatch Detected",
+        "ui.modal.mismatch_gate.title": "Material Mismatch",
         "ui.modal.mismatch_gate.desc": "One or more mapped ACE Pro slots contain a different material than configured in OrcaSlicer. Please reassign the slot or explicitly confirm below to proceed.",
-        "ui.modal.mismatch_gate.checkbox": "I acknowledge the material mismatch(es) and confirm printing with the selected ACE Pro slots.",
+        "ui.modal.mismatch_gate.checkbox": "I accept the risk",
         "ui.modal.opt.g31": "Bed Leveling",
         "ui.modal.opt.g31_tip": "G31 — Auto Bed Leveling before print",
         "ui.modal.opt.skip_purge": "Skip Purge",
@@ -815,6 +816,24 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.slot.endless_backup_driver_tip": "Reported live by ACEPRO driver (ace_state.endless_spool_next_tool)",
         "ui.slot.endless_target_badge": "∞ Backup",
         "ui.slot.endless_target_tip": "Next Endless Spool candidate (ACEPRO ace_state.endless_spool_next_tool)",
+        "ui.slot.btn_edit_title": "Edit slot color, material & temperature (ACE_SET_SLOT)",
+        "ui.slot_edit.title": "Edit Slot T{slot}",
+        "ui.slot_edit.rfid_warn": "RFID spool detected — Klipper RFID sync may overwrite manual edits on next scan.",
+        "ui.slot_edit.color_label": "Color",
+        "ui.slot_edit.material_label": "Material",
+        "ui.slot_edit.material_placeholder": "e.g. PLA, PETG, ABS, TPU…",
+        "ui.slot_edit.temp_label": "Nozzle Temp (°C)",
+        "ui.slot_edit.btn_save": "Save Slot",
+        "ui.slot_edit.btn_empty": "Mark Empty",
+        "ui.slot_edit.btn_cancel": "Cancel",
+        "host.slot_edited": "Slot T{slot} updated ({material}, {color}, {temp}°C) via ACE_SET_SLOT.",
+        "host.slot_marked_empty": "Slot T{slot} marked empty via ACE_SET_SLOT EMPTY=1.",
+        "ui.modal.nozzle_gate.title": "Nozzle Size Mismatch",
+        "ui.modal.nozzle_gate.desc": "The sliced G-code nozzle diameter does not match the nozzle configured in Klipper (printer.cfg). Verify your installed nozzle or confirm below to proceed.",
+        "ui.modal.nozzle_gate.detail": "{slicer} mm ≠ {printer} mm (printer)",
+        "ui.modal.nozzle_gate.checkbox": "I accept the risk",
+        "ui.modal.lock.nozzle_mismatch": "Nozzle size mismatch detected — confirm the nozzle check above to unlock printing.",
+        "ui.modal.job.nozzle": "Nozzle: {size} mm",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Off",
         "ui.header.endless_mode_exact": "Exact",
@@ -1306,9 +1325,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.thumb.zoom_heading": "Modell-Farbvorschau (Zoom)",
         "ui.modal.thumb.zoom_close": "Schließen (Esc)",
         "ui.modal.thumb.zoom_dismiss_hint": "Auf Vorschaubild, Hintergrund oder Esc drücken, um zum Pre-Print-Dialog zurückzukehren.",
-        "ui.modal.mismatch_gate.title": "Material-Abweichung erkannt",
+        "ui.modal.mismatch_gate.title": "Material weicht ab",
         "ui.modal.mismatch_gate.desc": "Ein oder mehrere zugeordnete ACE Pro Slots enthalten ein anderes Material als in OrcaSlicer konfiguriert. Bitte Slot ändern oder unten explizit bestätigen.",
-        "ui.modal.mismatch_gate.checkbox": "Ich bestätige die Material-Abweichung(en) und möchte mit den gewählten ACE Pro Slots fortfahren.",
+        "ui.modal.mismatch_gate.checkbox": "Risiko akzeptieren",
         "ui.modal.opt.g31": "Bed Leveling",
         "ui.modal.opt.g31_tip": "G31 — Auto Bed Leveling vor dem Druck",
         "ui.modal.opt.skip_purge": "Spülen überspringen",
@@ -1379,6 +1398,24 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.slot.endless_backup_driver_tip": "Live vom ACEPRO-Treiber gemeldet (ace_state.endless_spool_next_tool)",
         "ui.slot.endless_target_badge": "∞ Backup",
         "ui.slot.endless_target_tip": "Nächstes Endless-Spool-Ziel (ACEPRO ace_state.endless_spool_next_tool)",
+        "ui.slot.btn_edit_title": "Slot-Farbe, Material & Temperatur bearbeiten (ACE_SET_SLOT)",
+        "ui.slot_edit.title": "Slot T{slot} bearbeiten",
+        "ui.slot_edit.rfid_warn": "RFID-Spule erkannt — der Klipper-RFID-Sync kann manuelle Änderungen beim nächsten Scan überschreiben.",
+        "ui.slot_edit.color_label": "Farbe",
+        "ui.slot_edit.material_label": "Material",
+        "ui.slot_edit.material_placeholder": "z. B. PLA, PETG, ABS, TPU…",
+        "ui.slot_edit.temp_label": "Düsentemp. (°C)",
+        "ui.slot_edit.btn_save": "Slot speichern",
+        "ui.slot_edit.btn_empty": "Als leer markieren",
+        "ui.slot_edit.btn_cancel": "Abbrechen",
+        "host.slot_edited": "Slot T{slot} aktualisiert ({material}, {color}, {temp}°C) via ACE_SET_SLOT.",
+        "host.slot_marked_empty": "Slot T{slot} als leer markiert via ACE_SET_SLOT EMPTY=1.",
+        "ui.modal.nozzle_gate.title": "Düsengröße weicht ab",
+        "ui.modal.nozzle_gate.desc": "Die im G-Code geslicte Düsengröße stimmt nicht mit der in Klipper (printer.cfg) konfigurierten Düse überein. Prüfe die verbaute Düse oder bestätige unten zum Fortfahren.",
+        "ui.modal.nozzle_gate.detail": "{slicer} mm ≠ {printer} mm (Drucker)",
+        "ui.modal.nozzle_gate.checkbox": "Risiko akzeptieren",
+        "ui.modal.lock.nozzle_mismatch": "Düsengröße weicht ab — bitte den Düsen-Check oben bestätigen, um den Druck freizugeben.",
+        "ui.modal.job.nozzle": "Düse: {size} mm",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Aus",
         "ui.header.endless_mode_exact": "Exakt",
@@ -2201,6 +2238,7 @@ def parse_gcode_job_metadata(lines: List[str], filepath: str = "") -> Dict[str, 
     total_layers = 0
     max_z_height = 0.0
     total_weight_g = 0.0
+    nozzle_diameter: Optional[float] = None
     used_grams_list: List[float] = []
     used_mms_list: List[float] = []
 
@@ -2295,6 +2333,15 @@ def parse_gcode_job_metadata(lines: List[str], filepath: str = "") -> Dict[str, 
             except Exception:
                 pass
             continue
+        m = NOZZLE_DIAMETER_RE.match(ln)
+        if m and nozzle_diameter is None:
+            try:
+                noz_vals = [float(v) for v in parse_number_list(m.group(1)) if math.isfinite(float(v)) and float(v) > 0]
+                if noz_vals:
+                    nozzle_diameter = round(noz_vals[0], 3)
+            except Exception:
+                pass
+            continue
 
     if total_weight_g <= 0.0 and used_grams_list:
         total_weight_g = sum(max(0.0, float(x)) for x in used_grams_list)
@@ -2307,6 +2354,7 @@ def parse_gcode_job_metadata(lines: List[str], filepath: str = "") -> Dict[str, 
         "max_z_height": round(max_z_height, 2),
         "total_weight_g": round(total_weight_g, 2),
         "total_length_m": round(total_length_m, 2),
+        "nozzle_diameter": nozzle_diameter,
         "thumbnail_data_url": best_thumb_data_url,
         "thumbnail_width": best_thumb_w,
         "thumbnail_height": best_thumb_h,
@@ -4233,7 +4281,7 @@ class MoonrakerClient:
         inst_params = "&".join(f"ace_instance_{idx}" for idx in range(MAX_ACE_UNITS))
         query_params = (
             f"ace&ace_state&{inst_params}"
-            "&save_variables&output_pin%20ACE_Pro&temperature_sensor%20ace_temp&print_stats"
+            "&save_variables&output_pin%20ACE_Pro&temperature_sensor%20ace_temp&print_stats&configfile=settings"
         )
         raw_response = self._request_json("GET", f"/printer/objects/query?{query_params}")
         status_block = (
@@ -4718,6 +4766,20 @@ class MoonrakerClient:
 
         es_sm = cls._extract_endless_and_spoolman_vars(ace_mgr, save_vars)
 
+        printer_nozzle_diameter: Optional[float] = None
+        cfg_obj = status_block.get("configfile") if isinstance(status_block.get("configfile"), dict) else {}
+        for cfg_section in (cfg_obj.get("settings"), cfg_obj.get("config")):
+            if isinstance(cfg_section, dict):
+                ext_cfg = cfg_section.get("extruder")
+                if isinstance(ext_cfg, dict) and ext_cfg.get("nozzle_diameter") is not None:
+                    try:
+                        noz_v = float(ext_cfg.get("nozzle_diameter"))
+                        if math.isfinite(noz_v) and noz_v > 0:
+                            printer_nozzle_diameter = round(noz_v, 3)
+                            break
+                    except (ValueError, TypeError):
+                        pass
+
         raw_hw_state = str(primary_inst.get("connection_state") or "connected").strip().lower()
         return {
             "connected": raw_hw_state not in ("disconnected", "connecting", "error"),
@@ -4726,6 +4788,7 @@ class MoonrakerClient:
             "connection_state": str(primary_inst.get("connection_state") or "connected"),
             "model": str(primary_inst.get("model") or "Anycubic Color Engine Pro"),
             "firmware": str(primary_inst.get("firmware") or "Unknown"),
+            "printer_nozzle_diameter": printer_nozzle_diameter,
             "ace_pro_enabled": ace_pro_enabled,
             "endless_spool_enabled": es_sm["endless_spool_enabled"],
             "endless_spool_mode": es_sm["endless_spool_mode"],
@@ -4819,6 +4882,41 @@ class MoonrakerClient:
     def load_slot(self, tool: int, allow_while_printing: bool = False) -> Dict[str, Any]:
         """Load physical ACE slot T<tool> into toolhead (`ACE_CHANGE_TOOL TOOL=<n>`)."""
         return self.send_gcode(f"ACE_CHANGE_TOOL TOOL={int(tool)}", allow_while_printing=allow_while_printing)
+
+    def set_slot(
+        self,
+        tool: int,
+        color_hex: str = "#FFFFFF",
+        material: str = "PLA",
+        temp: int = 200,
+        empty: bool = False,
+        allow_while_printing: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Manually set ACE slot inventory metadata (`ACE_SET_SLOT T=<n> ...`)
+        matching `refs/ACEPRO/extras/ace/commands.py:cmd_ACE_SET_SLOT`.
+        """
+        tool_idx = int(tool)
+        if not (0 <= tool_idx < MAX_ACE_SLOTS):
+            raise ValueError(f"Invalid ACE slot index: {tool_idx}")
+        if empty:
+            return self.send_gcode(
+                f"ACE_SET_SLOT T={tool_idx} EMPTY=1",
+                allow_while_printing=allow_while_printing,
+            )
+        norm_hex = rgb_to_hex(color_hex or "#FFFFFF")
+        r, g, b = hex_to_rgb(norm_hex)
+        clean_mat = re.sub(r"[\r\n\"'\\;{}]+", "", str(material or "")).strip()
+        clean_mat = re.sub(r"\s+", "_", clean_mat) or "PLA"
+        try:
+            temp_val = int(round(float(temp)))
+        except (ValueError, TypeError):
+            temp_val = 200
+        temp_val = max(1, min(300, temp_val))
+        return self.send_gcode(
+            f"ACE_SET_SLOT T={tool_idx} COLOR={r},{g},{b} MATERIAL={clean_mat} TEMP={temp_val}",
+            allow_while_printing=allow_while_printing,
+        )
 
     def unload_slot(
         self,
@@ -13811,22 +13909,35 @@ font-weight: 600;
 .sm-health-item-bad { color: var(--danger); font-weight: 600; }
 .mismatch-gate-box {
     display: none;
-flex-direction: column;
-gap: 6px;
-padding: 8px 11px;
+flex-direction: row;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 6px 12px;
+padding: 6px 10px;
 border-radius: var(--radius-sm);
 background: var(--warn-bg);
 border: 1px solid var(--warn);
 color: var(--warn-fg);
+font-size: 11.5px;
 }
 .mismatch-gate-box.visible { display: flex; }
+.mismatch-gate-main {
+display: inline-flex;
+align-items: center;
+flex-wrap: wrap;
+gap: 6px;
+min-width: 0;
+}
 .mismatch-gate-label {
-display: flex;
-align-items: flex-start;
-gap: 7px;
+display: inline-flex;
+align-items: center;
+gap: 5px;
 font-size: 11.5px;
 font-weight: 700;
 cursor: pointer;
+white-space: nowrap;
+flex-shrink: 0;
 }
 .modal-send-lock-notice {
     display: none;
@@ -14185,6 +14296,18 @@ border: none;
 border-radius: 0;
 box-shadow: none;
 }
+.slot-edit-btn { width: 22px; height: 22px; min-height: 22px; padding: 0; border-radius: var(--radius-sm); background: var(--surface-sub); border: 1px solid var(--border); color: var(--fg); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.14); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, transform 0.08s ease; }
+.slot-edit-btn:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface-sub)); color: var(--accent); }
+.slot-edit-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.slot-edit-btn:disabled { opacity: 0.38; cursor: not-allowed; box-shadow: none; }
+.slot-edit-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.slot-edit-swatch { width: 22px; height: 22px; padding: 0; min-height: 22px; border-radius: 999px; border: 2px solid var(--border); cursor: pointer; }
+.slot-edit-swatch.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.slot-edit-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.slot-edit-chip { padding: 3px 8px; font-size: 11px; min-height: 24px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-sub); color: var(--fg); cursor: pointer; }
+.slot-edit-chip.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--accent); font-weight: 700; }
+.slot-edit-rfid-warn { display: none; padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); font-size: 11.5px; color: var(--fg); margin-bottom: 10px; }
+.slot-edit-rfid-warn.visible { display: block; }
 </style>
 </head>
 <body>
@@ -14354,7 +14477,10 @@ box-shadow: none;
 <div class="job-meta-val" id="modalJobTimeLayers">—</div>
 </div>
 <div class="job-meta-box job-meta-span2">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
 <div class="kpi-label" data-i18n="ui.modal.kpi.usage_purge">Usage &amp; Purge</div>
+<button type="button" id="btnInspectFlushPreview" class="slot-edit-btn" onclick="inspectFlushFromModal()" title="Inspect Flush Volume &amp; Post-Processing Preview" data-i18n-title="ui.modal.btn.inspect_flush" aria-label="Inspect Flush Volume &amp; Post-Processing Preview" data-i18n-aria-label="ui.modal.btn.inspect_flush"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+</div>
 <div class="job-usage-purge-row">
 <span class="job-usage-purge-item" id="modalJobWeight">Usage total: 0.0 g</span>
 <span class="job-usage-purge-item" id="modalJobPurgeG">Purge: 0.0 g</span>
@@ -14404,17 +14530,6 @@ box-shadow: none;
 </div>
 <div id="modalMappingCards" class="mapping-cards-grid"></div>
 </div>
-<div id="modalMismatchGate" class="mismatch-gate-box">
-<div>
-<span class="banner-msg-row"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><strong data-i18n="ui.modal.mismatch_gate.title">Material Mismatch Detected</strong></span>
-<div style="font-size:11px;margin-top:2px;" data-i18n="ui.modal.mismatch_gate.desc">One or more mapped ACE Pro slots contain a different material than configured in OrcaSlicer. Please reassign the slot or explicitly confirm below to proceed.</div>
-<div id="modalMismatchList" style="font-size:11px;margin-top:4px;font-weight:700;"></div>
-</div>
-<label class="mismatch-gate-label">
-<input type="checkbox" id="chkConfirmMaterialMismatch" onchange="onMismatchConfirmChange(this.checked)" />
-<span data-i18n="ui.modal.mismatch_gate.checkbox">I acknowledge the material mismatch(es) and confirm printing with the selected ACE Pro slots.</span>
-</label>
-</div>
 </div>
 <div class="modal-footer">
 <div class="preprint-toggles-row">
@@ -14442,12 +14557,33 @@ box-shadow: none;
 <span data-i18n="ui.modal.opt.external_spool">External Spool (Bypass ACE)</span>
 </label>
 </div>
+<div id="modalNozzleGate" class="mismatch-gate-box">
+<div class="mismatch-gate-main">
+<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+<strong data-i18n="ui.modal.nozzle_gate.title">Nozzle Size Mismatch</strong>
+<span id="modalNozzleDetail" style="font-weight:600;"></span>
+</div>
+<label class="mismatch-gate-label">
+<input type="checkbox" id="chkConfirmNozzleMismatch" onchange="onNozzleMismatchConfirmChange(this.checked)" />
+<span data-i18n="ui.modal.nozzle_gate.checkbox">I accept the risk</span>
+</label>
+</div>
+<div id="modalMismatchGate" class="mismatch-gate-box">
+<div class="mismatch-gate-main">
+<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+<strong data-i18n="ui.modal.mismatch_gate.title">Material Mismatch</strong>
+<span id="modalMismatchList" style="font-weight:600;"></span>
+</div>
+<label class="mismatch-gate-label">
+<input type="checkbox" id="chkConfirmMaterialMismatch" onchange="onMismatchConfirmChange(this.checked)" />
+<span data-i18n="ui.modal.mismatch_gate.checkbox">I accept the risk</span>
+</label>
+</div>
 <div id="modalSendLockNotice" class="modal-send-lock-notice" role="status" aria-live="polite">
 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
 <span id="modalSendLockText"></span>
 </div>
 <div class="modal-actions-bar">
-<button id="btnInspectFlushPreview" onclick="inspectFlushFromModal()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span data-i18n="ui.modal.btn.inspect_flush">Inspect Flush Volume &amp; Post-Processing Preview</span></button>
 <div class="row modal-actions-right">
 <button type="button" onclick="closePrePrintModal()" data-i18n="ui.modal.btn.cancel">Cancel</button>
 <button id="btnModalApplyLocal" class="primary" onclick="runPostProcessAndUpload(false, false)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span data-i18n="ui.modal.btn.apply_local">Apply &amp; Patch Locally</span></button>
@@ -14770,6 +14906,46 @@ ACE Status: — | Active Tool: — | Temp: —
 <button type="button" onclick="copyTextValue('https://github.com/Kobra-S1/ACEPRO/tree/dev/config', this)" data-i18n="ui.guide.btn_copy_url">Copy Link</button>
 </div>
 </details>
+</div>
+</div>
+</div>
+</div>
+<div id="slotEditModal" class="modal-backdrop" role="dialog" aria-modal="true">
+<div class="modal-dialog" style="max-width:440px;" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
+<div class="modal-header">
+<div style="display:flex;align-items:center;gap:8px;">
+<span id="slotEditPreviewDot" style="width:16px;height:16px;border-radius:999px;border:1px solid var(--border);display:inline-block;background:#ffffff;"></span>
+<h2 id="slotEditTitle" class="modal-title">Edit Slot T0</h2>
+</div>
+<div class="row" style="margin:0;">
+<button type="button" onclick="closeDrawer('slotEditModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.close">Close</span></button>
+</div>
+</div>
+<div class="modal-body" style="padding:14px 16px;">
+<div id="slotEditRfidWarn" class="slot-edit-rfid-warn" data-i18n="ui.slot_edit.rfid_warn">RFID spool detected — Klipper RFID sync may overwrite manual edits on next scan.</div>
+<div style="margin-bottom:12px;">
+<label for="slotEditColorHex" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:5px;" data-i18n="ui.slot_edit.color_label">Color</label>
+<div class="row" style="gap:8px;align-items:center;margin:0;">
+<input type="color" id="slotEditColorPicker" value="#ffffff" oninput="syncSlotEditColor(this.value, 'picker')" style="width:42px;height:32px;padding:2px;cursor:pointer;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);" />
+<input type="text" id="slotEditColorHex" value="#FFFFFF" maxlength="7" oninput="syncSlotEditColor(this.value, 'hex')" style="width:104px;font-family:monospace;text-transform:uppercase;" />
+</div>
+<div id="slotEditSwatches" class="slot-edit-swatches"></div>
+</div>
+<div style="margin-bottom:12px;">
+<label for="slotEditMaterialInput" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:5px;" data-i18n="ui.slot_edit.material_label">Material</label>
+<input type="text" id="slotEditMaterialInput" maxlength="24" placeholder="e.g. PLA, PETG, ABS, TPU…" data-i18n-placeholder="ui.slot_edit.material_placeholder" style="width:100%;" oninput="updateSlotEditChipHighlight()" />
+<div id="slotEditMaterialChips" class="slot-edit-chips"></div>
+</div>
+<div style="margin-bottom:14px;">
+<label for="slotEditTempInput" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:5px;" data-i18n="ui.slot_edit.temp_label">Nozzle Temp (°C)</label>
+<input type="number" id="slotEditTempInput" min="1" max="300" value="200" style="width:104px;" />
+</div>
+<div class="row" style="justify-content:space-between;align-items:center;margin:0;padding-top:8px;border-top:1px solid var(--border);">
+<button type="button" class="subtle" id="btnSlotEditEmpty" onclick="submitSlotMarkEmpty()" data-i18n="ui.slot_edit.btn_empty">Mark Empty</button>
+<div class="row" style="gap:6px;margin:0;">
+<button type="button" class="subtle" onclick="closeDrawer('slotEditModal')" data-i18n="ui.slot_edit.btn_cancel">Cancel</button>
+<button type="button" class="primary" id="btnSlotEditSave" onclick="submitSlotEdit()" data-i18n="ui.slot_edit.btn_save">Save Slot</button>
+</div>
 </div>
 </div>
 </div>
@@ -16935,8 +17111,11 @@ function resetMismatchConfirmationUi() {
 _localMismatchAck = false;
 _localMismatchAckContextKey = "";
 currentState.material_mismatch_confirmed = false;
+currentState.nozzle_mismatch_confirmed = false;
 const gateChk = document.getElementById("chkConfirmMaterialMismatch");
 if (gateChk) gateChk.checked = false;
+const nozChk = document.getElementById("chkConfirmNozzleMismatch");
+if (nozChk) nozChk.checked = false;
 }
 
 function clearModalGcode() {
@@ -17023,7 +17202,11 @@ const timeStr = meta.estimated_time
 const lyrStr = meta.total_layers > 0
 ? " · " + t("ui.modal.job.layers", { layers: meta.total_layers })
 : "";
-tlEl.textContent = timeStr + lyrStr;
+const nozVal = Number(meta.nozzle_diameter || 0);
+const nozStr = (Number.isFinite(nozVal) && nozVal > 0)
+? " · " + t("ui.modal.job.nozzle", { size: nozVal })
+: "";
+tlEl.textContent = timeStr + lyrStr + nozStr;
 }
 
 const wgEl = document.getElementById("modalJobWeight");
@@ -17562,9 +17745,12 @@ activeBackupHtml = `<div class="slot-meta" style="color:var(--warn);white-space:
 backupTargetBadgeHtml = `<span class="badge warn" title="${escapeHtml(t("ui.slot.endless_target_tip"))}">${escapeHtml(t("ui.slot.endless_target_badge"))}</span>`;
 }
 }
+const editDisAttr = (!isMoonrakerOnline() || isKlipperAceDisabled()) ? "disabled" : "";
+const editPencilSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+const editBtnHtml = `<button type="button" class="slot-edit-btn" ${editDisAttr} onclick="openSlotEditModal(${slotNum}, event)" title="${escapeHtml(t("ui.slot.btn_edit_title"))}" aria-label="${escapeHtml(t("ui.slot.btn_edit_title"))}">${editPencilSvg}</button>`;
 card.innerHTML = `
 <div class="slot-header">
-<span class="slot-id">${escapeHtml(slot.label || ('T' + slotNum))} ${rfidBadge}</span>
+<span class="slot-id">${escapeHtml(slot.label || ('T' + slotNum))} ${rfidBadge} ${editBtnHtml}</span>
 <span style="display:inline-flex;align-items:center;gap:4px;">${backupTargetBadgeHtml}${extraHwBadge}<span class="badge ${badgeClass}">${escapeHtml(badgeLabel)}</span></span>
 </div>
 ${colorBarHtml}
@@ -17844,19 +18030,20 @@ const cState = getEffectiveConnectionState();
 const isDisconnected = !st.connected && (cState === "offline" || (cState === "unconfigured" && hasReceivedInitialState));
 const isPrinting = !!st.is_printing;
 const blockedByMismatch = !!currentState._modalBlockedByMismatch;
+const blockedByNozzle = !!currentState._modalBlockedByNozzle;
 const blockedByErrors = !!currentState._modalBlockedByErrors;
 
 if (btnApply) {
-btnApply.disabled = blockedByMismatch || blockedByErrors;
+btnApply.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors;
 }
 if (btnExport) {
-btnExport.disabled = blockedByMismatch || blockedByErrors;
+btnExport.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors;
 }
 if (btnUpload) {
-btnUpload.disabled = blockedByMismatch || blockedByErrors || isDisconnected;
+btnUpload.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors || isDisconnected;
 }
 if (btnSend) {
-btnSend.disabled = blockedByMismatch || blockedByErrors || isPrinting || isDisconnected;
+btnSend.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors || isPrinting || isDisconnected;
 if (isPrinting) {
 const busyTip = t("ui.modal.feedback.printing_busy", { state: st.print_state || "printing" });
 btnSend.setAttribute("title", busyTip);
@@ -17870,13 +18057,16 @@ btnSend.removeAttribute("data-tooltip");
 if (lockBox && lockTxt) {
 let reasonMsg = "";
 let isDanger = false;
-if (isPrinting) {
-reasonMsg = t("ui.modal.lock.printing", { state: st.print_state || "printing" });
-} else if (blockedByErrors) {
+if (blockedByErrors) {
 reasonMsg = t("ui.modal.lock.mapping_errors");
+isDanger = true;
+} else if (blockedByNozzle) {
+reasonMsg = t("ui.modal.lock.nozzle_mismatch");
 isDanger = true;
 } else if (blockedByMismatch) {
 reasonMsg = t("ui.modal.lock.mismatch");
+} else if (isPrinting) {
+reasonMsg = t("ui.modal.lock.printing", { state: st.print_state || "printing" });
 } else if (isDisconnected) {
 reasonMsg = t("ui.modal.lock.offline", { state: cState === "offline" ? "offline" : "not configured" });
 } else if (currentState.external_spool_mode && !isKlipperAceDisabled() && st.connected && st.ace_pro_enabled !== false) {
@@ -18321,6 +18511,26 @@ gateBox.classList.remove("visible");
 }
 }
 
+const ppInfoNoz = (currentState.last_postprocess_info && typeof currentState.last_postprocess_info === "object") ? currentState.last_postprocess_info : {};
+const metaNoz = ppInfoNoz.job_metadata || currentState.last_job_metadata || {};
+const stNoz = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const slicerNoz = Number(metaNoz.nozzle_diameter || 0);
+const printerNoz = Number(stNoz.printer_nozzle_diameter || 0);
+const hasNozzleMismatch = Number.isFinite(slicerNoz) && slicerNoz > 0 && Number.isFinite(printerNoz) && printerNoz > 0 && Math.abs(slicerNoz - printerNoz) > 0.015;
+const nozBox = document.getElementById("modalNozzleGate");
+const nozDetail = document.getElementById("modalNozzleDetail");
+const nozChk = document.getElementById("chkConfirmNozzleMismatch");
+if (nozBox) {
+if (hasNozzleMismatch) {
+nozBox.classList.add("visible");
+if (nozDetail) nozDetail.textContent = t("ui.modal.nozzle_gate.detail", { slicer: slicerNoz, printer: printerNoz });
+if (nozChk) nozChk.checked = !!currentState.nozzle_mismatch_confirmed;
+} else {
+nozBox.classList.remove("visible");
+}
+}
+
+currentState._modalBlockedByNozzle = hasNozzleMismatch && !(nozChk && nozChk.checked);
 currentState._modalBlockedByMismatch = hasMismatch && !(gateChk && gateChk.checked);
 currentState._modalBlockedByErrors = errCount > 0;
 updateModalSendActionUi();
@@ -18958,6 +19168,11 @@ _localMismatchAckContextKey = ack ? computeMismatchContextKey(currentState) : ""
 currentState.material_mismatch_confirmed = ack;
 renderMappingTable();
 syncSettings();
+}
+
+function onNozzleMismatchConfirmChange(checked) {
+currentState.nozzle_mismatch_confirmed = !!checked;
+renderMappingTable();
 }
 
 function resetColorMapping() {
@@ -20255,6 +20470,125 @@ function runSpoolmanMacro(macroName) {
 sendToHost({ type: "spoolman_macro", macro: String(macroName || "") });
 }
 
+const SLOT_EDIT_COLOR_PRESETS = ["#FF0000", "#00FF00", "#0000FF", "#FF9900", "#FFFF00", "#FF00FF", "#00FFFF", "#FFFFFF", "#808080", "#000000"];
+const SLOT_EDIT_MATERIAL_PRESETS = [
+{ mat: "PLA", temp: 200 },
+{ mat: "PLA+", temp: 210 },
+{ mat: "PETG", temp: 235 },
+{ mat: "ABS", temp: 240 },
+{ mat: "ASA", temp: 245 },
+{ mat: "TPU", temp: 220 },
+{ mat: "PVA", temp: 185 },
+{ mat: "HIPS", temp: 230 },
+{ mat: "PC", temp: 260 },
+{ mat: "PA", temp: 265 }
+];
+let _slotEditTool = 0;
+
+function openSlotEditModal(toolNum, evt) {
+if (evt) evt.stopPropagation();
+const tIdx = Number(toolNum);
+if (!Number.isFinite(tIdx) || tIdx < 0) return;
+_slotEditTool = Math.trunc(tIdx);
+const slots = currentState.ace_slots || [];
+const slot = slots.find(s => Number(s.tool) === _slotEditTool) || {};
+const isEmpty = String(slot.status || "").toLowerCase() === "empty";
+const curHex = isEmpty ? "#FFFFFF" : safeHexColor(resolveSlotColorHex(slot, "#FFFFFF"), "#FFFFFF");
+const curMat = isEmpty ? "PLA" : (String(slot.material || "").trim() || "PLA");
+const curTempRaw = Number(slot.temp || 0);
+const presetObj = SLOT_EDIT_MATERIAL_PRESETS.find(p => p.mat.toUpperCase() === curMat.toUpperCase());
+const curTemp = (Number.isFinite(curTempRaw) && curTempRaw > 0 && curTempRaw <= 300)
+? Math.round(curTempRaw)
+: (presetObj ? presetObj.temp : 200);
+
+const titleEl = document.getElementById("slotEditTitle");
+if (titleEl) titleEl.textContent = t("ui.slot_edit.title", { slot: _slotEditTool });
+const rfidEl = document.getElementById("slotEditRfidWarn");
+if (rfidEl) rfidEl.classList.toggle("visible", !!slot.rfid);
+const matEl = document.getElementById("slotEditMaterialInput");
+if (matEl) matEl.value = curMat;
+const tempEl = document.getElementById("slotEditTempInput");
+if (tempEl) tempEl.value = String(curTemp);
+
+const swWrap = document.getElementById("slotEditSwatches");
+if (swWrap) {
+swWrap.innerHTML = SLOT_EDIT_COLOR_PRESETS.map(hex => (
+`<button type="button" class="slot-edit-swatch" data-hex="${hex}" style="background:${hex};" title="${hex}" onclick="syncSlotEditColor('${hex}', 'preset')"></button>`
+)).join("");
+}
+const chipWrap = document.getElementById("slotEditMaterialChips");
+if (chipWrap) {
+chipWrap.innerHTML = SLOT_EDIT_MATERIAL_PRESETS.map(p => (
+`<button type="button" class="slot-edit-chip" data-mat="${escapeHtml(p.mat)}" onclick="pickSlotEditMaterial('${escapeHtml(p.mat)}', ${p.temp})">${escapeHtml(p.mat)} · ${p.temp}°C</button>`
+)).join("");
+}
+syncSlotEditColor(curHex, "init");
+updateSlotEditChipHighlight();
+openDrawer("slotEditModal");
+}
+
+function syncSlotEditColor(rawVal, source) {
+const norm = safeHexColor(rawVal, "");
+const picker = document.getElementById("slotEditColorPicker");
+const hexIn = document.getElementById("slotEditColorHex");
+const dot = document.getElementById("slotEditPreviewDot");
+if (norm) {
+const up = norm.toUpperCase();
+if (picker && source !== "picker") picker.value = norm.toLowerCase();
+if (hexIn && source !== "hex") hexIn.value = up;
+if (dot) dot.style.background = up;
+document.querySelectorAll("#slotEditSwatches .slot-edit-swatch").forEach(btn => {
+btn.classList.toggle("is-active", String(btn.dataset.hex || "").toUpperCase() === up);
+});
+}
+}
+
+function updateSlotEditChipHighlight() {
+const matIn = document.getElementById("slotEditMaterialInput");
+const cur = String((matIn && matIn.value) || "").trim().toUpperCase();
+document.querySelectorAll("#slotEditMaterialChips .slot-edit-chip").forEach(btn => {
+btn.classList.toggle("is-active", String(btn.dataset.mat || "").toUpperCase() === cur);
+});
+}
+
+function pickSlotEditMaterial(mat, defaultTemp) {
+const matIn = document.getElementById("slotEditMaterialInput");
+const tempIn = document.getElementById("slotEditTempInput");
+if (matIn) matIn.value = mat;
+if (tempIn && Number.isFinite(Number(defaultTemp))) tempIn.value = String(Math.round(Number(defaultTemp)));
+updateSlotEditChipHighlight();
+}
+
+function submitSlotEdit() {
+const hexIn = document.getElementById("slotEditColorHex");
+const picker = document.getElementById("slotEditColorPicker");
+const matIn = document.getElementById("slotEditMaterialInput");
+const tempIn = document.getElementById("slotEditTempInput");
+const colorHex = safeHexColor((hexIn && hexIn.value) || (picker && picker.value) || "#FFFFFF", "#FFFFFF");
+const material = String((matIn && matIn.value) || "").trim() || "PLA";
+const tempRaw = parseInt((tempIn && tempIn.value) || "200", 10);
+const temp = Number.isFinite(tempRaw) ? Math.max(1, Math.min(300, tempRaw)) : 200;
+sendToHost({
+type: "set_slot",
+tool: _slotEditTool,
+color_hex: colorHex,
+material: material,
+temp: temp,
+empty: false
+});
+closeDrawer("slotEditModal");
+}
+
+function submitSlotMarkEmpty() {
+sendToHost({
+type: "set_slot",
+tool: _slotEditTool,
+empty: true
+});
+closeDrawer("slotEditModal");
+}
+
+bindSafeBackdropClose("slotEditModal", () => closeDrawer("slotEditModal"));
 bindSafeBackdropClose("spoolmanSkuModal", () => closeDrawer("spoolmanSkuModal"));
 bindSafeBackdropClose("settingsModal", () => closeDrawer("settingsModal"));
 bindSafeBackdropClose("diagnosticsModal", () => closeDrawer("diagnosticsModal"));
@@ -21756,6 +22090,44 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 self._send_state_and_live_status(client, t("host.status_updated", lang=GLOBAL_STATE.language))
         threading.Thread(target=_follow_up, daemon=True).start()
 
+    def _msg_set_slot(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        tool = int(data.get("tool", 0))
+        empty = bool(data.get("empty", False))
+        color_hex = str(data.get("color_hex") or "#FFFFFF").strip()
+        material = str(data.get("material") or "PLA").strip()
+        try:
+            temp = max(1, min(300, int(round(float(data.get("temp", 200))))))
+        except (ValueError, TypeError):
+            temp = 200
+        cur_lang = GLOBAL_STATE.language
+        client.set_slot(
+            tool=tool,
+            color_hex=color_hex,
+            material=material,
+            temp=temp,
+            empty=empty,
+            allow_while_printing=True,
+        )
+        if empty:
+            log_text = t("host.slot_marked_empty", lang=cur_lang, slot=tool)
+        else:
+            log_text = t(
+                "host.slot_edited",
+                lang=cur_lang,
+                slot=tool,
+                material=material,
+                color=rgb_to_hex(color_hex),
+                temp=temp,
+            )
+        self._send_state_and_live_status(client, log_text)
+        def _follow_up_slot_edit() -> None:
+            time.sleep(0.6)
+            try:
+                self._send_state_and_live_status(client, t("host.status_updated", lang=GLOBAL_STATE.language))
+            except Exception:
+                pass
+        threading.Thread(target=_follow_up_slot_edit, daemon=True).start()
+
     def _msg_slot_action(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         action = str(data.get("action") or "")
         tool = int(data.get("tool", 0))
@@ -22280,6 +22652,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             "dryer_start": lambda c, d: self._msg_dryer(c, d, active=True),
             "dryer_stop": lambda c, d: self._msg_dryer(c, d, active=False),
             "set_ace_pro_enabled": self._msg_set_ace_pro_enabled,
+            "set_slot": self._msg_set_slot,
             "slot_action": self._msg_slot_action,
             "parse_gcode": self._msg_parse_gcode,
             "clear_gcode": self._msg_clear_gcode,

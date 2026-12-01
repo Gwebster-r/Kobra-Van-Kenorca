@@ -1,6 +1,10 @@
 # Changelog
 
-## v1.2.1 — Bugfixes & Code Refactoring
+## v1.2.1 — Bugfixes, Manual Slot Editor & Nozzle Size Check
+
+### Added
+- **Manual ACE Slot Editor (`ACE_SET_SLOT`):** Added a tactile edit icon button on each slot card in the main ACE Pro Slot Bay opening `#slotEditModal` with color picker, `#RRGGBB` hex input, 10 color swatches, material presets (`PLA`, `PLA+`, `PETG`, `ABS`, `ASA`, `TPU`, `PVA`, `HIPS`, `PC`, `PA`), nozzle temperature (`1–300°C`), and **Mark Empty** (`ACE_SET_SLOT EMPTY=1`) — saved persistently to Klipper `save_variables`.
+- **Nozzle Size Safety Check (`printer.cfg` vs. OrcaSlicer):** Reads `nozzle_diameter` from both the sliced G-code and Moonraker's `configfile.settings.extruder.nozzle_diameter`, displays the nozzle in `Est. Time & Layers`, and blocks upload/print with a compact footer confirmation gate (`I accept the risk`) when sizes differ.
 
 ### Fixed
 - **Strict `ace_state.endless_spool_next_tool` Support (ACEPRO PR #52):** Honors `-1` from newer ACEPRO drivers instead of falling back to local prediction, adds an **`∞ Backup`** badge on the target backup slot card in the main window, and extends post-upload live refresh delays (`1.0s`, `4.0s`, `10.0s`) so the active backup updates after print start.
@@ -10,6 +14,7 @@
 - **Clean File Closing in Unit Tests:** Fixed two unclosed `open(...)` calls in `test_postprocess.py` to prevent `ResourceWarning`s.
 
 ### Changed
+- **Compact `Map · Check · Send` Footer Alerts & Inspect Icon:** Moved both **Nozzle Size Mismatch** and **Material Mismatch** gates into compact single-row footer banners with `I accept the risk` checkboxes directly above the lock notice, and replaced the large footer inspect button with a compact magnifying-glass icon button inside the `Usage & Purge` card.
 - **Code Cleanup & Modular Refactoring:**
   - Decomposed `process_gcode()`, `MoonrakerClient.normalize_ace_status()`, and `renderMappingTable()` into focused helper functions without changing any features or behavior.
   - Removed dead Python/JS helpers, obsolete DOM lookups, duplicate CSS rules, and 21 unused EN/DE translation keys (548 synchronized keys remaining).
