@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.3 — OrcaCloud Release Publisher Fix
+
+### Fixed
+- **OrcaCloud Release Workflow (`publish-orcacloud.yml`):** Switched multipart `metadata` upload from `curl -F` to `curl --form-string` (so semicolons `;` in release notes no longer truncate JSON payloads) and used UTF-8-safe `jq` string slicing for the changelog field.
+
 ## v1.2.2 — Behavior Settings, Unified Risk Gate & Auto-Match Fallback
 
 ### Added
