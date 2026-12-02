@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.2.0"
+# version = "1.2.2"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -319,6 +319,7 @@ FILAMENT_USED_MM_RE = re.compile(r"^\s*;\s*filament used \[mm\]\s*=\s*([0-9.,\s]
 FILAMENT_USED_CM3_RE = re.compile(r"^\s*;\s*filament used \[cm3\]\s*=\s*([0-9.,\s]+)$")
 TOTAL_FILAMENT_G_RE = re.compile(r"^\s*;\s*total filament used \[g\]\s*=\s*([0-9.]+)\s*$")
 TOTAL_LAYERS_RE = re.compile(r"^\s*;\s*total layers?(?: count| number)\s*[:=]\s*(\d+)\s*$", re.IGNORECASE)
+NOZZLE_DIAMETER_RE = re.compile(r"^\s*;\s*nozzle_diameter\s*=\s*(.+?)\s*$", re.IGNORECASE)
 ESTIMATED_TIME_RE = re.compile(r"^\s*;\s*estimated printing time.*=\s*(.+?)\s*$", re.IGNORECASE)
 MAX_Z_HEIGHT_RE = re.compile(r"^\s*;\s*max_z_height\s*[:=]\s*([0-9.]+)\s*$", re.IGNORECASE)
 THUMBNAIL_BEGIN_RE = re.compile(
@@ -368,9 +369,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "header.theme.dark": "Dark",
         "header.theme.kobraorca": "KobraOrca",
 
-        "exec.dryer.standby": "Standby",
-        "exec.dryer.active": "ACTIVE • {temp} °C",
-        "exec.dryer.remain": "Remaining time: {mins} min",
 
 
         "sec1.title": "Moonraker Connection",
@@ -479,25 +477,14 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.printer.standby": "Printer: Standby",
         "ui.printer.state": "Printer: {state}",
         "ui.header.refresh": "Refresh",
-        "ui.safety.banner_prefix": "Print active (",
-        "ui.safety.banner_suffix": ") — All hardware, motion, load/unload, and direct-print commands are locked to protect the active print.",
-        "ui.safety.badge": "Hardware Lock Active",
         "ui.safety.locked_text": "Active Print — Hardware locked",
         "ui.safety.unlocked_text": "Hardware unlocked — Active printing, be careful!",
         "ui.safety.btn_unlock": "Unlock",
         "ui.safety.btn_lock": "Lock",
-        "ui.exec.conn.online": "Online ({state})",
         "ui.exec.conn.offline": "Offline / Ready",
-        "ui.exec.tool.kicker": "Active Toolhead",
         "ui.exec.tool.none": "None (-1)",
-        "ui.exec.tool.sub": "ACE Temp: {temp} · Fan: {fan}",
         "ui.exec.tool.temp_part": "ACE Temp: {temp}",
         "ui.exec.tool.hum_part": "Humidity: {hum}",
-        "ui.exec.dryer.kicker": "ACE Pro Dryer",
-        "ui.exec.dryer.standby": "Standby",
-        "ui.exec.dryer.active": "Active ({temp}°C)",
-        "ui.exec.dryer.remain": "Remaining: {mins} min",
-        "ui.exec.dryer.inactive": "No active drying",
         "ui.exec.gcode.kicker": "Active G-code & Purge",
         "ui.exec.gcode.none": "No file",
         "ui.exec.gcode.ready_sub": "Ready for Offline Preview / Patch",
@@ -568,8 +555,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.slot.btn_full_unload": "Full Unload",
         "ui.slot.btn_assist_on": "Auto-Feed",
         "ui.slot.btn_assist_off": "Auto-Feed",
-        "ui.slot.btn_feed": "+Feed",
-        "ui.slot.btn_retr": "-Retr",
         "ui.slot.title_load": "Load tool T{tool}",
         "ui.slot.title_unload": "Unload slot T{tool}",
         "ui.slot.title_full_unload": "Full unload slot T{tool} (ACE_FULL_UNLOAD — requires confirmation)",
@@ -630,8 +615,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.flush.kpi_total": "Total Purge",
         "ui.flush.kpi_g9111": "G9111 Start Tool",
         "ui.flush.kpi_g31_cut": "SkipPurge / CUT_TIP",
-        "ui.flush.g31_active": "Active",
-        "ui.flush.g31_skipped": "Skipped ({count})",
         "ui.flush.cut_fmt": "SkipPurge:{skip} / EndCut:{cut}",
         "ui.flush.yes": "Yes",
         "ui.flush.no": "No",
@@ -644,7 +627,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.nav.diagnostics": "Flush & Audit",
         "ui.settings.title": "Kobra-Van-Kenorca Settings",
         "ui.settings.tab_connection": "Connection",
-        "ui.settings.tab_purge": "Purge & Reserve",
+        "ui.settings.tab_purge": "Behavior",
         "ui.settings.tab_appearance": "Appearance",
         "ui.settings.tab_language": "Language",
         "ui.settings.tab_paths": "Paths",
@@ -760,17 +743,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.thumb.zoom_heading": "Model Color Preview (Zoom)",
         "ui.modal.thumb.zoom_close": "Close (Esc)",
         "ui.modal.thumb.zoom_dismiss_hint": "Click preview image, backdrop, or press Esc to return to Pre-Print dialog.",
-        "ui.modal.mismatch_gate.title": "Material Mismatch Detected",
+        "ui.modal.mismatch_gate.title": "Material Mismatch",
         "ui.modal.mismatch_gate.desc": "One or more mapped ACE Pro slots contain a different material than configured in OrcaSlicer. Please reassign the slot or explicitly confirm below to proceed.",
-        "ui.modal.mismatch_gate.checkbox": "I acknowledge the material mismatch(es) and confirm printing with the selected ACE Pro slots.",
+        "ui.modal.mismatch_gate.checkbox": "I accept the risk",
         "ui.modal.opt.g31": "Bed Leveling",
         "ui.modal.opt.g31_tip": "G31 — Auto Bed Leveling before print",
         "ui.modal.opt.skip_purge": "Skip Purge",
         "ui.modal.opt.skip_purge_tip": "SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1 (K3/K3M only — KS1/KS1M G9111 always uses Smart Skip)",
         "ui.modal.opt.cut_post": "Unload after print",
         "ui.modal.opt.cut_post_tip": "PRINT_END CUT_TIP=1 — Cut tip and unload filament at print end",
-        "ui.modal.opt.force_purge": "Force Initial Purge",
-        "ui.modal.opt.force_purge_tip": "Force initial purge cycle even if tool is already loaded",
         "ui.modal.card.low_spool": "Low spool ({req} g needed / {rem} g left)",
         "ui.modal.card.conflict_badge": "SKU Conflict ({count} spools)",
         "val.map.low_spool": "Warning: ACE slot T{mapped} ({spool}) has {remaining_g} g remaining, but {required_g} g is required.",
@@ -832,6 +813,31 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.card.backup_none": "↻ No Backup",
         "ui.slot.endless_backup": "↻ Backup ({mode}): {slot}",
         "ui.slot.endless_backup_none": "↻ Backup ({mode}): None",
+        "ui.slot.endless_backup_driver_tip": "Reported live by ACEPRO driver (ace_state.endless_spool_next_tool)",
+        "ui.slot.endless_target_badge": "∞ Backup",
+        "ui.slot.endless_target_tip": "Next Endless Spool candidate (ACEPRO ace_state.endless_spool_next_tool)",
+        "ui.slot.btn_edit_title": "Edit slot color, material & temperature (ACE_SET_SLOT)",
+        "ui.slot_edit.title": "Edit Slot T{slot}",
+        "ui.slot_edit.rfid_warn": "RFID spool detected — Klipper RFID sync may overwrite manual edits on next scan.",
+        "ui.slot_edit.color_label": "Color",
+        "ui.slot_edit.material_label": "Material",
+        "ui.slot_edit.material_placeholder": "e.g. PLA, PETG, ABS, TPU…",
+        "ui.slot_edit.temp_label": "Nozzle Temp (°C)",
+        "ui.slot_edit.btn_save": "Save Slot",
+        "ui.slot_edit.btn_empty": "Mark Empty",
+        "ui.slot_edit.btn_cancel": "Cancel",
+        "host.slot_edited": "Slot T{slot} updated ({material}, {color}, {temp}°C) via ACE_SET_SLOT.",
+        "host.slot_marked_empty": "Slot T{slot} marked empty via ACE_SET_SLOT EMPTY=1.",
+        "ui.modal.nozzle_gate.title": "Nozzle Size Mismatch",
+        "ui.modal.nozzle_gate.desc": "The sliced G-code nozzle diameter does not match the nozzle configured in Klipper (printer.cfg). Verify your installed nozzle or confirm below to proceed.",
+        "ui.modal.nozzle_gate.detail": "{slicer} mm ≠ {printer} mm (printer)",
+        "ui.modal.nozzle_gate.checkbox": "I accept the risk",
+        "ui.modal.lock.nozzle_mismatch": "Nozzle size mismatch detected — confirm the nozzle check above to unlock printing.",
+        "ui.modal.job.nozzle": "Nozzle: {size} mm",
+        "ui.settings.purge.auto_match_label": "Run Auto-Match automatically when loading G-code",
+        "ui.settings.purge.auto_match_hint": "When off (default), pre-configured 1:1 slicer slots are kept until you click Auto-Match.",
+        "ui.settings.purge.require_risk_label": "Require 'I accept the risk' confirmation for warnings",
+        "ui.settings.purge.require_risk_hint": "When off, nozzle and material mismatch warnings are still shown but no longer block uploading or printing.",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Off",
         "ui.header.endless_mode_exact": "Exact",
@@ -879,7 +885,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sm_mgr.setup_body": "1) Configure [spoolman] with your Spoolman server URL in moonraker.conf and restart Moonraker. 2) Download spoolman_logic.cfg from https://github.com/Kobra-S1/ACEPRO/tree/dev/config into your Klipper config folder. 3) Add [include spoolman_logic.cfg] to printer.cfg and restart Klipper. 4) Use MAP_SKU / UNMAP_SKU here for manufacturer/custom RFID SKUs (spools whose RFID already holds the numeric Spoolman ID work automatically) or SPOOLMAN_MANUAL_SLOT for non-RFID spools.",
         "ui.sm_mgr.not_in_spoolman": "Spool #{id} (not found or archived in Spoolman)",
         "host.spoolman_macro_ok": "Spoolman macro sent: {cmd}",
-        "host.spoolman_macro_err": "Spoolman macro failed: {error}",
         "ui.modal.card.backup_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) will probably take over on runout (estimated by ACEPRO rules)",
         "ui.modal.card.backup_tip_driver": "Driver-confirmed backup ({mode}): {slots} ({mat}{rem}) reported by ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) — still {still_short} g short to finish the print",
@@ -950,9 +955,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "header.theme.dark": "Dunkel",
         "header.theme.kobraorca": "KobraOrca",
 
-        "exec.dryer.standby": "Standby",
-        "exec.dryer.active": "AKTIV • {temp} °C",
-        "exec.dryer.remain": "Restlaufzeit: {mins} min",
 
 
         "sec1.title": "Moonraker-Verbindung",
@@ -1061,25 +1063,14 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.printer.standby": "Printer: Standby",
         "ui.printer.state": "Printer: {state}",
         "ui.header.refresh": "Aktualisieren",
-        "ui.safety.banner_prefix": "Druck aktiv (",
-        "ui.safety.banner_suffix": ") — Alle Hardware-, Motion-, Load/Unload- und Direktdruck-Befehle sind zum Schutz des laufenden Drucks gesperrt.",
-        "ui.safety.badge": "Hardware-Sperre aktiv",
         "ui.safety.locked_text": "Druck aktiv — Hardware gesperrt",
         "ui.safety.unlocked_text": "Hardware entsperrt — Druck läuft, Vorsicht!",
         "ui.safety.btn_unlock": "Entsperren",
         "ui.safety.btn_lock": "Sperren",
-        "ui.exec.conn.online": "Online ({state})",
         "ui.exec.conn.offline": "Offline / Bereit",
-        "ui.exec.tool.kicker": "Aktiver Toolhead",
         "ui.exec.tool.none": "Keins (-1)",
-        "ui.exec.tool.sub": "ACE Temp: {temp} · Lüfter: {fan}",
         "ui.exec.tool.temp_part": "ACE Temp: {temp}",
         "ui.exec.tool.hum_part": "Luftfeuchte: {hum}",
-        "ui.exec.dryer.kicker": "ACE Pro Dryer",
-        "ui.exec.dryer.standby": "Standby",
-        "ui.exec.dryer.active": "Aktiv ({temp}°C)",
-        "ui.exec.dryer.remain": "Restzeit: {mins} min",
-        "ui.exec.dryer.inactive": "Keine aktive Trocknung",
         "ui.exec.gcode.kicker": "Aktiver G-Code & Purge",
         "ui.exec.gcode.none": "Keine Datei",
         "ui.exec.gcode.ready_sub": "Bereit für Offline Preview / Patch",
@@ -1150,8 +1141,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.slot.btn_full_unload": "Full Unload",
         "ui.slot.btn_assist_on": "Auto-Feed",
         "ui.slot.btn_assist_off": "Auto-Feed",
-        "ui.slot.btn_feed": "+Feed",
-        "ui.slot.btn_retr": "-Retr",
         "ui.slot.title_load": "Tool T{tool} laden",
         "ui.slot.title_unload": "Slot T{tool} entladen",
         "ui.slot.title_full_unload": "Slot T{tool} komplett entladen (ACE_FULL_UNLOAD — mit Sicherheitsabfrage)",
@@ -1212,8 +1201,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.flush.kpi_total": "Gesamt-Spülung",
         "ui.flush.kpi_g9111": "G9111 Start-Tool",
         "ui.flush.kpi_g31_cut": "SkipPurge / CUT_TIP",
-        "ui.flush.g31_active": "Aktiv",
-        "ui.flush.g31_skipped": "Übersprungen ({count})",
         "ui.flush.cut_fmt": "SkipPurge:{skip} / EndCut:{cut}",
         "ui.flush.yes": "Ja",
         "ui.flush.no": "Nein",
@@ -1226,7 +1213,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.nav.diagnostics": "Flush & Audit",
         "ui.settings.title": "Kobra-Van-Kenorca Einstellungen",
         "ui.settings.tab_connection": "Verbindung",
-        "ui.settings.tab_purge": "Spülung & Reserve",
+        "ui.settings.tab_purge": "Verhalten",
         "ui.settings.tab_appearance": "Darstellung",
         "ui.settings.tab_language": "Sprache",
         "ui.settings.tab_paths": "Pfade",
@@ -1342,17 +1329,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.thumb.zoom_heading": "Modell-Farbvorschau (Zoom)",
         "ui.modal.thumb.zoom_close": "Schließen (Esc)",
         "ui.modal.thumb.zoom_dismiss_hint": "Auf Vorschaubild, Hintergrund oder Esc drücken, um zum Pre-Print-Dialog zurückzukehren.",
-        "ui.modal.mismatch_gate.title": "Material-Abweichung erkannt",
+        "ui.modal.mismatch_gate.title": "Material weicht ab",
         "ui.modal.mismatch_gate.desc": "Ein oder mehrere zugeordnete ACE Pro Slots enthalten ein anderes Material als in OrcaSlicer konfiguriert. Bitte Slot ändern oder unten explizit bestätigen.",
-        "ui.modal.mismatch_gate.checkbox": "Ich bestätige die Material-Abweichung(en) und möchte mit den gewählten ACE Pro Slots fortfahren.",
+        "ui.modal.mismatch_gate.checkbox": "Risiko akzeptieren",
         "ui.modal.opt.g31": "Bed Leveling",
         "ui.modal.opt.g31_tip": "G31 — Auto Bed Leveling vor dem Druck",
         "ui.modal.opt.skip_purge": "Spülen überspringen",
         "ui.modal.opt.skip_purge_tip": "SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1 (nur K3/K3M — KS1/KS1M G9111 nutzt immer Smart Skip)",
         "ui.modal.opt.cut_post": "Entladen nach Druck",
         "ui.modal.opt.cut_post_tip": "PRINT_END CUT_TIP=1 — Filament am Druckende schneiden und entladen",
-        "ui.modal.opt.force_purge": "Initial-Purge erzwingen",
-        "ui.modal.opt.force_purge_tip": "Initialen Purge-Zyklus erzwingen, selbst wenn das Tool bereits geladen ist",
         "ui.modal.card.low_spool": "Spule knapp ({req} g benötigt / {rem} g übrig)",
         "ui.modal.card.conflict_badge": "SKU-Konflikt ({count} Spulen)",
         "val.map.low_spool": "Hinweis: ACE-Slot T{mapped} ({spool}) hat noch {remaining_g} g Restgewicht, aber {required_g} g benötigt.",
@@ -1414,6 +1399,31 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.card.backup_none": "↻ Kein Backup",
         "ui.slot.endless_backup": "↻ Backup ({mode}): {slot}",
         "ui.slot.endless_backup_none": "↻ Backup ({mode}): Keine",
+        "ui.slot.endless_backup_driver_tip": "Live vom ACEPRO-Treiber gemeldet (ace_state.endless_spool_next_tool)",
+        "ui.slot.endless_target_badge": "∞ Backup",
+        "ui.slot.endless_target_tip": "Nächstes Endless-Spool-Ziel (ACEPRO ace_state.endless_spool_next_tool)",
+        "ui.slot.btn_edit_title": "Slot-Farbe, Material & Temperatur bearbeiten (ACE_SET_SLOT)",
+        "ui.slot_edit.title": "Slot T{slot} bearbeiten",
+        "ui.slot_edit.rfid_warn": "RFID-Spule erkannt — der Klipper-RFID-Sync kann manuelle Änderungen beim nächsten Scan überschreiben.",
+        "ui.slot_edit.color_label": "Farbe",
+        "ui.slot_edit.material_label": "Material",
+        "ui.slot_edit.material_placeholder": "z. B. PLA, PETG, ABS, TPU…",
+        "ui.slot_edit.temp_label": "Düsentemp. (°C)",
+        "ui.slot_edit.btn_save": "Slot speichern",
+        "ui.slot_edit.btn_empty": "Als leer markieren",
+        "ui.slot_edit.btn_cancel": "Abbrechen",
+        "host.slot_edited": "Slot T{slot} aktualisiert ({material}, {color}, {temp}°C) via ACE_SET_SLOT.",
+        "host.slot_marked_empty": "Slot T{slot} als leer markiert via ACE_SET_SLOT EMPTY=1.",
+        "ui.modal.nozzle_gate.title": "Düsengröße weicht ab",
+        "ui.modal.nozzle_gate.desc": "Die im G-Code geslicte Düsengröße stimmt nicht mit der in Klipper (printer.cfg) konfigurierten Düse überein. Prüfe die verbaute Düse oder bestätige unten zum Fortfahren.",
+        "ui.modal.nozzle_gate.detail": "{slicer} mm ≠ {printer} mm (Drucker)",
+        "ui.modal.nozzle_gate.checkbox": "Risiko akzeptieren",
+        "ui.modal.lock.nozzle_mismatch": "Düsengröße weicht ab — bitte den Düsen-Check oben bestätigen, um den Druck freizugeben.",
+        "ui.modal.job.nozzle": "Düse: {size} mm",
+        "ui.settings.purge.auto_match_label": "Auto-Match beim Laden von G-Code automatisch ausführen",
+        "ui.settings.purge.auto_match_hint": "Wenn aus (Standard), bleiben die vorkonfigurierten 1:1-Slicer-Slots erhalten, bis du auf Auto-Match klickst.",
+        "ui.settings.purge.require_risk_label": "‚Risiko akzeptieren‘-Bestätigung bei Warnungen erzwingen",
+        "ui.settings.purge.require_risk_hint": "Wenn aus, werden Düsen- und Material-Warnungen weiterhin angezeigt, blockieren aber Upload & Druckstart nicht mehr.",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Aus",
         "ui.header.endless_mode_exact": "Exakt",
@@ -1461,7 +1471,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sm_mgr.setup_body": "1) In moonraker.conf [spoolman] mit deiner Spoolman-Server-URL eintragen und Moonraker neu starten. 2) spoolman_logic.cfg von https://github.com/Kobra-S1/ACEPRO/tree/dev/config herunterladen und in den Klipper-Config-Ordner legen. 3) [include spoolman_logic.cfg] in printer.cfg einfügen und Klipper neu starten. 4) Danach hier über MAP_SKU / UNMAP_SKU Hersteller-SKUs verknüpfen (reine numerische Spoolman-IDs auf RFID-Tags funktionieren automatisch) oder SPOOLMAN_MANUAL_SLOT für Spulen ohne RFID nutzen.",
         "ui.sm_mgr.not_in_spoolman": "Spule #{id} (in Spoolman nicht gefunden oder archiviert)",
         "host.spoolman_macro_ok": "Spoolman-Makro gesendet: {cmd}",
-        "host.spoolman_macro_err": "Spoolman-Makro fehlgeschlagen: {error}",
         "ui.modal.card.backup_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) übernimmt wahrscheinlich bei leerer Spule (Schätzung nach ACEPRO-Regeln)",
         "ui.modal.card.backup_tip_driver": "Vom Treiber bestätigtes Backup ({mode}): {slots} ({mat}{rem}) laut ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) — es fehlen trotzdem noch {still_short} g für den Druck",
@@ -2237,6 +2246,7 @@ def parse_gcode_job_metadata(lines: List[str], filepath: str = "") -> Dict[str, 
     total_layers = 0
     max_z_height = 0.0
     total_weight_g = 0.0
+    nozzle_diameter: Optional[float] = None
     used_grams_list: List[float] = []
     used_mms_list: List[float] = []
 
@@ -2331,6 +2341,15 @@ def parse_gcode_job_metadata(lines: List[str], filepath: str = "") -> Dict[str, 
             except Exception:
                 pass
             continue
+        m = NOZZLE_DIAMETER_RE.match(ln)
+        if m and nozzle_diameter is None:
+            try:
+                noz_vals = [float(v) for v in parse_number_list(m.group(1)) if math.isfinite(float(v)) and float(v) > 0]
+                if noz_vals:
+                    nozzle_diameter = round(noz_vals[0], 3)
+            except Exception:
+                pass
+            continue
 
     if total_weight_g <= 0.0 and used_grams_list:
         total_weight_g = sum(max(0.0, float(x)) for x in used_grams_list)
@@ -2343,6 +2362,7 @@ def parse_gcode_job_metadata(lines: List[str], filepath: str = "") -> Dict[str, 
         "max_z_height": round(max_z_height, 2),
         "total_weight_g": round(total_weight_g, 2),
         "total_length_m": round(total_length_m, 2),
+        "nozzle_diameter": nozzle_diameter,
         "thumbnail_data_url": best_thumb_data_url,
         "thumbnail_width": best_thumb_w,
         "thumbnail_height": best_thumb_h,
@@ -2435,6 +2455,9 @@ def auto_match_filaments_to_slots(
             for idx, f in enumerate(slicer_filaments)
         }
 
+    available_by_tool = {
+        int(s.get("tool", s.get("index", 0))): s for s in available_slots
+    }
     mapping: Dict[int, int] = {}
     used_physical_tools: set = set()
 
@@ -2450,6 +2473,7 @@ def auto_match_filaments_to_slots(
 
         best_tool: Optional[int] = None
         best_score = float("inf")
+        best_is_good_match = False
 
         for candidate_pass in (0, 1):
             unassigned_compatible_exists = False
@@ -2485,11 +2509,14 @@ def auto_match_filaments_to_slots(
                 if score < best_score:
                     best_score = score
                     best_tool = p_tool
+                    best_is_good_match = bool(compat and unconfigured_penalty == 0.0)
 
             if best_tool is not None:
                 break
 
-        if best_tool is None:
+        if (not best_is_good_match) and (s_tool in available_by_tool) and (s_tool not in used_physical_tools):
+            best_tool = s_tool
+        elif best_tool is None:
             best_tool = int(available_slots[0].get("tool", available_slots[0].get("index", 0)))
 
         mapping[s_tool] = best_tool
@@ -3505,70 +3532,22 @@ def remap_flush_info(
     return updated
 
 
-def process_gcode(
+def _parse_gcode_flush_headers(
     lines: List[str],
-    filament_diameter: Optional[float] = None,
-    round_digits: int = DEFAULT_ROUND_DIGITS,
-    tool_map: Optional[Dict[int, int]] = None,
-    bed_leveling: bool = True,
-    skip_purge_for_already_loaded_tool: bool = True,
-    cut_tip_after_print: bool = False,
-    force_initial_purge: bool = False,
-    include_audit_header: bool = True,
+    filament_diameter: Optional[float],
+    add_warning: Any,
+    warnings: List[str],
+    warning_items: List[Dict[str, Any]],
     lang: Optional[str] = None,
-    current_loaded_slot: Optional[int] = None,
-    ace_bypass: bool = False,
-    external_spool_id: Optional[int] = None,
-) -> Tuple[List[str], Dict[str, Any]]:
-    """
-    Post-process OrcaSlicer G-code for Anycubic Kobra S1 with Vanilla Klipper + ACE Pro.
-
-    1. Parses `; flush_multiplier`, `; flush_volumes_matrix`, `; flush_volumes_vector`,
-       and `; filament_diameter`.
-    2. Computes `PURGELENGTH` (mm) strictly first using the ORIGINAL Slicer tool indices
-       (`old_slicer_tool -> new_slicer_tool`).
-    3. Rewrites `G9111 ... tool=<n>` to `tool=<mapped>` and sets
-       `SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1` or `=0` (handling both inline and
-       split-line `SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=...`) so the immediately following
-       `T<n>` inside `; FLUSH_START` gets `PURGELENGTH=0.00` when skipped (unless
-       `force_initial_purge=True`).
-    4. Rewrites every `T<n>` to `T<mapped>` and inserts
-       `ACE_SET_PURGE_AMOUNT PURGELENGTH=<len_mm>` directly before it.
-    5. Applies macro-aligned pre-/post-print toggles:
-       - `bed_leveling=False` -> comments out `G31` (`; G31 ; skipped by ACE Plugin`)
-       - `skip_purge_for_already_loaded_tool=True/False` -> sets `SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1/0`
-       - `cut_tip_after_print=True/False` -> sets `PRINT_END CUT_TIP=1` or `0`
-         (falling back to standalone `CUT_TIP` only if no `PRINT_END` is present)
-    6. Prepends an Audit Header comment block at the start of the returned lines.
-    """
-    lines = strip_previous_postprocess(lines)
-
+) -> Dict[str, Any]:
+    """Parse flush multiplier, matrix, vector, and filament diameters from G-code comments."""
     multiplier = 1.0
     matrix: List[float] = []
     vector: List[float] = []
     parsed_diameters: List[float] = []
-    warnings: List[str] = []
-    warning_items: List[Dict[str, Any]] = []
     seen_matrix = False
     seen_vector = False
     invalid_matrix_size = False
-
-    def add_warning(key: str, **params: Any) -> None:
-        warning_items.append({"key": key, "params": params})
-        warnings.append(t(key, lang=lang, **params))
-
-    normalized_tool_map: Dict[int, int] = {}
-    if tool_map and not ace_bypass:
-        for k, v in tool_map.items():
-            try:
-                normalized_tool_map[int(k)] = int(v)
-            except (ValueError, TypeError):
-                pass
-
-    def map_tool(slicer_tool: int) -> int:
-        if ace_bypass:
-            return slicer_tool
-        return normalized_tool_map.get(slicer_tool, slicer_tool)
 
     for ln in lines:
         m = MUL_RE.match(ln)
@@ -3627,20 +3606,24 @@ def process_gcode(
             warnings.extend(diam_warns)
             continue
 
+    fallback_diam = (
+        float(parsed_diameters[0])
+        if parsed_diameters and parsed_diameters[0] > 0
+        else DEFAULT_FILAMENT_DIAMETER
+    )
     if filament_diameter is not None:
-        if isinstance(filament_diameter, bool) or not isinstance(filament_diameter, (int, float)) or not math.isfinite(filament_diameter) or filament_diameter <= 0:
+        if (
+            isinstance(filament_diameter, bool)
+            or not isinstance(filament_diameter, (int, float))
+            or not math.isfinite(filament_diameter)
+            or filament_diameter <= 0
+        ):
             add_warning("val.gcode.diam_invalid", diam=filament_diameter, default=DEFAULT_FILAMENT_DIAMETER)
-            if parsed_diameters and parsed_diameters[0] > 0:
-                effective_diameter = float(parsed_diameters[0])
-            else:
-                effective_diameter = DEFAULT_FILAMENT_DIAMETER
+            effective_diameter = fallback_diam
         else:
             effective_diameter = float(filament_diameter)
     else:
-        if parsed_diameters and parsed_diameters[0] > 0:
-            effective_diameter = float(parsed_diameters[0])
-        else:
-            effective_diameter = DEFAULT_FILAMENT_DIAMETER
+        effective_diameter = fallback_diam
 
     if seen_matrix:
         if not matrix:
@@ -3662,6 +3645,195 @@ def process_gcode(
             n_tools=n_tools,
             double_tools=2 * n_tools,
         )
+
+    return {
+        "multiplier": multiplier,
+        "matrix": matrix,
+        "vector": vector,
+        "parsed_diameters": parsed_diameters,
+        "effective_diameter": effective_diameter,
+        "invalid_matrix_size": invalid_matrix_size,
+        "n_tools": n_tools,
+    }
+
+
+def _rewrite_g9111_line(
+    ln: str,
+    map_tool: Any,
+    ace_bypass: bool,
+    skip_purge_for_already_loaded_tool: bool,
+    has_split_skip_purge_in_file: bool,
+    orig_skip_purge_val: Optional[str],
+    orig_skip_purge_mode: Optional[str],
+) -> Tuple[str, Optional[int], Optional[int], Optional[str], Optional[str]]:
+    """Rewrite a G9111 start-macro line with mapped tool= and SKIP_PURGE_FOR_ALREADY_LOADED_TOOL."""
+    m_tool_param = G9111_TOOL_PARAM_RE.search(ln)
+    rewritten_ln = ln
+    orig_start_tool: Optional[int] = None
+    mapped_start_tool: Optional[int] = None
+    if m_tool_param:
+        orig_start_tool = int(m_tool_param.group(2))
+        mapped_start_tool = map_tool(orig_start_tool)
+        if not ace_bypass:
+            rewritten_ln = G9111_TOOL_PARAM_RE.sub(
+                lambda match: f"{match.group(1)}{mapped_start_tool}",
+                rewritten_ln,
+                count=1,
+            )
+
+    if not ace_bypass:
+        desired_skip_val = "1" if skip_purge_for_already_loaded_tool else "0"
+        m_skip_inline = SKIP_PURGE_INLINE_RE.search(rewritten_ln)
+        if m_skip_inline:
+            if orig_skip_purge_val is None:
+                orig_skip_purge_val = m_skip_inline.group(1)
+                orig_skip_purge_mode = "inline"
+            rewritten_ln = SKIP_PURGE_INLINE_RE.sub(
+                f"SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val}",
+                rewritten_ln,
+                count=1,
+            )
+        elif not has_split_skip_purge_in_file:
+            if orig_skip_purge_mode is None:
+                orig_skip_purge_mode = "injected"
+            nl = "\n" if rewritten_ln.endswith("\n") else ""
+            core = rewritten_ln.rstrip("\r\n").rstrip()
+            if ";" in core:
+                cmd_part, cmt_part = core.split(";", 1)
+                rewritten_ln = (
+                    f"{cmd_part.rstrip()} SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val} ;{cmt_part}{nl}"
+                )
+            else:
+                rewritten_ln = f"{core} SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val}{nl}"
+
+    return rewritten_ln, orig_start_tool, mapped_start_tool, orig_skip_purge_val, orig_skip_purge_mode
+
+
+def _rewrite_print_end_line(
+    ln: str,
+    cut_tip_after_print: bool,
+    orig_print_end_cut_tip: Optional[str],
+) -> Tuple[str, Optional[str]]:
+    """Rewrite a PRINT_END line with CUT_TIP=1 or CUT_TIP=0 while recording reversible metadata."""
+    desired_ct = "1" if cut_tip_after_print else "0"
+    m_pe_ct = PRINT_END_CUT_TIP_PARAM_RE.search(ln)
+    if m_pe_ct:
+        if orig_print_end_cut_tip is None:
+            orig_print_end_cut_tip = m_pe_ct.group(2)
+        rewritten_end = PRINT_END_CUT_TIP_PARAM_RE.sub(rf"\g<1>{desired_ct}", ln, count=1)
+    else:
+        if orig_print_end_cut_tip is None:
+            orig_print_end_cut_tip = "__NONE__"
+        nl = "\n" if ln.endswith("\n") else ""
+        core = ln.rstrip("\r\n").rstrip()
+        if ";" in core:
+            cmd_part, cmt_part = core.split(";", 1)
+            rewritten_end = f"{cmd_part.rstrip()} CUT_TIP={desired_ct} ;{cmt_part}{nl}"
+        else:
+            rewritten_end = f"{core} CUT_TIP={desired_ct}{nl}"
+    return rewritten_end, orig_print_end_cut_tip
+
+
+def _build_postprocess_audit_header(
+    info: Dict[str, Any],
+    normalized_tool_map: Dict[int, int],
+    ace_bypass: bool,
+    rev_meta_dict: Dict[str, Any],
+) -> List[str]:
+    """Build the reversible audit comment block prepended to post-processed G-code."""
+    tool_map_str = json.dumps(
+        {f"T{k}": f"T{v}" for k, v in sorted(normalized_tool_map.items())},
+        separators=(",", ":"),
+    )
+    rev_meta_str = json.dumps(rev_meta_dict, separators=(",", ":"))
+    return [
+        "; === Kobra S1 ACE Pro Post-Processor Audit Header ===\n",
+        (
+            f"; multiplier={info['flush_multiplier']} "
+            f"toolMap={tool_map_str} "
+            f"bedLeveling={info['bedLeveling']} "
+            f"toolchanges={info['toolchanges']} "
+            f"aceBypass={bool(ace_bypass)}\n"
+        ),
+        (
+            f"; tools={info['tools']} matrix={info['matrix_len']} "
+            f"vector={info['vector_len']} diameter={info['filament_diameter']} "
+            f"skipPurge={info['skipPurgeForAlreadyLoadedTool']} cutTipPost={info['cutTipPost']} "
+            f"forceInitialPurge={info['forceInitialPurge']}\n"
+        ),
+        f"; @ORCA_REVERSIBLE_META={rev_meta_str}\n",
+        "; === flush2len / ACE postprocess end ===\n",
+    ]
+
+
+def process_gcode(
+    lines: List[str],
+    filament_diameter: Optional[float] = None,
+    round_digits: int = DEFAULT_ROUND_DIGITS,
+    tool_map: Optional[Dict[int, int]] = None,
+    bed_leveling: bool = True,
+    skip_purge_for_already_loaded_tool: bool = True,
+    cut_tip_after_print: bool = False,
+    force_initial_purge: bool = False,
+    include_audit_header: bool = True,
+    lang: Optional[str] = None,
+    current_loaded_slot: Optional[int] = None,
+    ace_bypass: bool = False,
+    external_spool_id: Optional[int] = None,
+) -> Tuple[List[str], Dict[str, Any]]:
+    """
+    Post-process OrcaSlicer G-code for Anycubic Kobra S1 with Vanilla Klipper + ACE Pro.
+
+    1. Parses `; flush_multiplier`, `; flush_volumes_matrix`, `; flush_volumes_vector`,
+       and `; filament_diameter`.
+    2. Computes `PURGELENGTH` (mm) strictly first using the ORIGINAL Slicer tool indices
+       (`old_slicer_tool -> new_slicer_tool`).
+    3. Rewrites `G9111 ... tool=<n>` to `tool=<mapped>` and sets
+       `SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1` or `=0` (handling both inline and
+       split-line `SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=...`) so the immediately following
+       `T<n>` inside `; FLUSH_START` gets `PURGELENGTH=0.00` when skipped (unless
+       `force_initial_purge=True`).
+    4. Rewrites every `T<n>` to `T<mapped>` and inserts
+       `ACE_SET_PURGE_AMOUNT PURGELENGTH=<len_mm>` directly before it.
+    5. Applies macro-aligned pre-/post-print toggles:
+       - `bed_leveling=False` -> comments out `G31` (`; G31 ; skipped by ACE Plugin`)
+       - `skip_purge_for_already_loaded_tool=True/False` -> sets `SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1/0`
+       - `cut_tip_after_print=True/False` -> sets `PRINT_END CUT_TIP=1` or `0`
+         (falling back to standalone `CUT_TIP` only if no `PRINT_END` is present)
+    6. Prepends an Audit Header comment block at the start of the returned lines.
+    """
+    lines = strip_previous_postprocess(lines)
+
+    warnings: List[str] = []
+    warning_items: List[Dict[str, Any]] = []
+
+    def add_warning(key: str, **params: Any) -> None:
+        warning_items.append({"key": key, "params": params})
+        warnings.append(t(key, lang=lang, **params))
+
+    normalized_tool_map: Dict[int, int] = {}
+    if tool_map and not ace_bypass:
+        for k, v in tool_map.items():
+            try:
+                normalized_tool_map[int(k)] = int(v)
+            except (ValueError, TypeError):
+                pass
+
+    def map_tool(slicer_tool: int) -> int:
+        if ace_bypass:
+            return slicer_tool
+        return normalized_tool_map.get(slicer_tool, slicer_tool)
+
+    headers = _parse_gcode_flush_headers(
+        lines, filament_diameter, add_warning, warnings, warning_items, lang=lang
+    )
+    multiplier: float = headers["multiplier"]
+    matrix: List[float] = headers["matrix"]
+    vector: List[float] = headers["vector"]
+    parsed_diameters: List[float] = headers["parsed_diameters"]
+    effective_diameter: float = headers["effective_diameter"]
+    invalid_matrix_size: bool = headers["invalid_matrix_size"]
+    n_tools: int = headers["n_tools"]
 
     current_slicer_tool: Optional[int] = None
     g9111_slicer_tool: Optional[int] = None
@@ -3692,9 +3864,7 @@ def process_gcode(
 
     for ln in lines:
         stripped = ln.lstrip()
-        is_comment = stripped.startswith(";")
-
-        if is_comment:
+        if stripped.startswith(";"):
             if EXEC_BLOCK_END_RE.match(ln) or CONFIG_BLOCK_START_RE.match(ln):
                 if cut_tip_after_print and not post_cut_injected and not print_end_seen:
                     if body_lines and not body_lines[-1].endswith("\n"):
@@ -3705,47 +3875,26 @@ def process_gcode(
             body_lines.append(ln)
             continue
 
-        m_g9111 = G9111_RE.match(ln)
-        if m_g9111:
-            m_tool_param = G9111_TOOL_PARAM_RE.search(ln)
-            rewritten_ln = ln
-            if m_tool_param:
-                orig_start_tool = int(m_tool_param.group(2))
+        if G9111_RE.match(ln):
+            (
+                rewritten_ln,
+                orig_start_tool,
+                mapped_start_tool,
+                orig_skip_purge_val,
+                orig_skip_purge_mode,
+            ) = _rewrite_g9111_line(
+                ln,
+                map_tool,
+                ace_bypass,
+                skip_purge_for_already_loaded_tool,
+                has_split_skip_purge_in_file,
+                orig_skip_purge_val,
+                orig_skip_purge_mode,
+            )
+            if orig_start_tool is not None:
                 used_slicer_tools_in_exec.add(orig_start_tool)
-                mapped_start_tool = map_tool(orig_start_tool)
                 g9111_slicer_tool = orig_start_tool
                 g9111_mapped_tool = mapped_start_tool
-                if not ace_bypass:
-                    rewritten_ln = G9111_TOOL_PARAM_RE.sub(
-                        lambda match: f"{match.group(1)}{mapped_start_tool}",
-                        rewritten_ln,
-                        count=1,
-                    )
-
-            if not ace_bypass:
-                desired_skip_val = "1" if skip_purge_for_already_loaded_tool else "0"
-                m_skip_inline = SKIP_PURGE_INLINE_RE.search(rewritten_ln)
-                if m_skip_inline:
-                    if orig_skip_purge_val is None:
-                        orig_skip_purge_val = m_skip_inline.group(1)
-                        orig_skip_purge_mode = "inline"
-                    rewritten_ln = SKIP_PURGE_INLINE_RE.sub(
-                        f"SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val}",
-                        rewritten_ln,
-                        count=1,
-                    )
-                elif not has_split_skip_purge_in_file:
-                    if orig_skip_purge_mode is None:
-                        orig_skip_purge_mode = "injected"
-                    nl = "\n" if rewritten_ln.endswith("\n") else ""
-                    core = rewritten_ln.rstrip("\r\n").rstrip()
-                    if ";" in core:
-                        cmd_part, cmt_part = core.split(";", 1)
-                        rewritten_ln = (
-                            f"{cmd_part.rstrip()} SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val} ;{cmt_part}{nl}"
-                        )
-                    else:
-                        rewritten_ln = f"{core} SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val}{nl}"
 
             skip_purge_active = bool(skip_purge_for_already_loaded_tool)
             if skip_purge_active and g9111_slicer_tool is not None and not force_initial_purge:
@@ -3776,8 +3925,7 @@ def process_gcode(
             body_lines.append(f"SKIP_PURGE_FOR_ALREADY_LOADED_TOOL={desired_skip_val}{nl}")
             continue
 
-        m_g31 = G31_LINE_RE.match(ln)
-        if m_g31 and not in_end_gcode:
+        if G31_LINE_RE.match(ln) and not in_end_gcode:
             if not bed_leveling:
                 body_lines.append("; G31 ; skipped by ACE Plugin\n")
                 g31_skipped_count += 1
@@ -3785,28 +3933,12 @@ def process_gcode(
             body_lines.append(ln)
             continue
 
-        m_print_end = PRINT_END_LINE_RE.match(ln)
-        if m_print_end:
+        if PRINT_END_LINE_RE.match(ln):
             in_end_gcode = True
             print_end_seen = True
-            desired_ct = "1" if cut_tip_after_print else "0"
-            m_pe_ct = PRINT_END_CUT_TIP_PARAM_RE.search(ln)
-            if m_pe_ct:
-                if orig_print_end_cut_tip is None:
-                    orig_print_end_cut_tip = m_pe_ct.group(2)
-                rewritten_end = PRINT_END_CUT_TIP_PARAM_RE.sub(
-                    rf"\g<1>{desired_ct}", ln, count=1
-                )
-            else:
-                if orig_print_end_cut_tip is None:
-                    orig_print_end_cut_tip = "__NONE__"
-                nl = "\n" if ln.endswith("\n") else ""
-                core = ln.rstrip("\r\n").rstrip()
-                if ";" in core:
-                    cmd_part, cmt_part = core.split(";", 1)
-                    rewritten_end = f"{cmd_part.rstrip()} CUT_TIP={desired_ct} ;{cmt_part}{nl}"
-                else:
-                    rewritten_end = f"{core} CUT_TIP={desired_ct}{nl}"
+            rewritten_end, orig_print_end_cut_tip = _rewrite_print_end_line(
+                ln, cut_tip_after_print, orig_print_end_cut_tip
+            )
             body_lines.append(rewritten_end)
             continue
 
@@ -4003,10 +4135,6 @@ def process_gcode(
             info["toolchanges"] = eff_tc
 
     if include_audit_header:
-        tool_map_str = json.dumps(
-            {f"T{k}": f"T{v}" for k, v in sorted(normalized_tool_map.items())},
-            separators=(",", ":"),
-        )
         rev_meta_dict: Dict[str, Any] = {
             "g9111OrigTool": g9111_slicer_tool,
             "eventOrigTools": event_orig_tools,
@@ -4018,25 +4146,9 @@ def process_gcode(
         }
         if orig_pre_purge_lines:
             rev_meta_dict["origPrePurgeLines"] = orig_pre_purge_lines
-        rev_meta_str = json.dumps(rev_meta_dict, separators=(",", ":"))
-        audit_header = [
-            "; === Kobra S1 ACE Pro Post-Processor Audit Header ===\n",
-            (
-                f"; multiplier={info['flush_multiplier']} "
-                f"toolMap={tool_map_str} "
-                f"bedLeveling={info['bedLeveling']} "
-                f"toolchanges={info['toolchanges']} "
-                f"aceBypass={bool(ace_bypass)}\n"
-            ),
-            (
-                f"; tools={info['tools']} matrix={info['matrix_len']} "
-                f"vector={info['vector_len']} diameter={info['filament_diameter']} "
-                f"skipPurge={info['skipPurgeForAlreadyLoadedTool']} cutTipPost={info['cutTipPost']} "
-                f"forceInitialPurge={info['forceInitialPurge']}\n"
-            ),
-            f"; @ORCA_REVERSIBLE_META={rev_meta_str}\n",
-            "; === flush2len / ACE postprocess end ===\n",
-        ]
+        audit_header = _build_postprocess_audit_header(
+            info, normalized_tool_map, ace_bypass, rev_meta_dict
+        )
         out_lines = audit_header + body_lines
     else:
         out_lines = body_lines
@@ -4184,7 +4296,7 @@ class MoonrakerClient:
         inst_params = "&".join(f"ace_instance_{idx}" for idx in range(MAX_ACE_UNITS))
         query_params = (
             f"ace&ace_state&{inst_params}"
-            "&save_variables&output_pin%20ACE_Pro&temperature_sensor%20ace_temp&print_stats"
+            "&save_variables&output_pin%20ACE_Pro&temperature_sensor%20ace_temp&print_stats&configfile=settings"
         )
         raw_response = self._request_json("GET", f"/printer/objects/query?{query_params}")
         status_block = (
@@ -4208,62 +4320,15 @@ class MoonrakerClient:
 
         return self.normalize_ace_status(status_block, ace_ext_data)
 
-    @classmethod
-    def normalize_ace_status(
-        cls,
+    @staticmethod
+    def _collect_raw_ace_instances(
         status_block: Dict[str, Any],
-        ace_ext_data: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
-        """
-        Normalize Moonraker `/printer/objects/query` and `/server/ace/status` payloads
-        into a unified structure for the UI and Auto-Match engine.
-        """
-        ace_ext_data = ace_ext_data or {}
-        ace_mgr = status_block.get("ace_state") or status_block.get("ace") or ace_ext_data.get("ace_manager") or {}
-        save_vars = (status_block.get("save_variables") or {}).get("variables") or {}
-        ace_pin = status_block.get("output_pin ACE_Pro") or {}
-        temp_sensor = status_block.get("temperature_sensor ace_temp") or {}
-
-        current_index = ace_mgr.get(
-            "current_index",
-            ace_ext_data.get("current_index", save_vars.get("ace_current_index", -1)),
-        )
-        try:
-            current_index = int(current_index)
-        except (ValueError, TypeError):
-            current_index = -1
-
-        target_index = ace_mgr.get(
-            "target_index",
-            ace_ext_data.get("target_index", save_vars.get("ace_target_index", -1)),
-        )
-        try:
-            target_index = int(target_index)
-        except (ValueError, TypeError):
-            target_index = -1
-
-        pin_val_raw = ace_pin.get("value")
-        pin_enabled = True
-        if pin_val_raw is not None:
-            if isinstance(pin_val_raw, str):
-                pin_enabled = pin_val_raw.strip().lower() not in ("0", "0.0", "false", "off", "no")
-            elif isinstance(pin_val_raw, (int, float)) and not isinstance(pin_val_raw, bool):
-                pin_enabled = float(pin_val_raw) > 0.5
-            else:
-                pin_enabled = bool(pin_val_raw)
-        mgr_enabled = ace_mgr.get("ace_pro_enabled")
-        ace_pro_enabled = (bool(mgr_enabled) and pin_enabled) if mgr_enabled is not None else pin_enabled
-
-        declared_raw = ace_mgr.get("ace_instances", ace_mgr.get("ace_count", ace_ext_data.get("ace_instances")))
-        declared_count: Optional[int] = None
-        if declared_raw is not None:
-            try:
-                dec_val = int(declared_raw)
-                if dec_val >= 1:
-                    declared_count = min(MAX_ACE_UNITS, dec_val)
-            except (ValueError, TypeError):
-                declared_count = None
-
+        ace_ext_data: Dict[str, Any],
+        ace_mgr: Dict[str, Any],
+        save_vars: Dict[str, Any],
+        declared_count: Optional[int],
+    ) -> Tuple[Dict[int, Dict[str, Any]], int]:
+        """Gather per-unit ACE instance dicts from Moonraker objects, extensions, save_variables, or lanes."""
         raw_instances: Dict[int, Dict[str, Any]] = {}
         for idx in range(MAX_ACE_UNITS):
             inst_obj = status_block.get(f"ace_instance_{idx}")
@@ -4376,10 +4441,31 @@ class MoonrakerClient:
                         for i in range(SLOTS_PER_ACE_UNIT)
                     ],
                 }
+        return raw_instances, resolved_instances
 
+    @staticmethod
+    def _normalize_ace_slots(
+        raw_instances: Dict[int, Dict[str, Any]],
+        save_vars: Dict[str, Any],
+        ace_ext_data: Dict[str, Any],
+        current_index: int,
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+        """Normalize per-instance slot lists and feed-assist indices into unified T0..T15 dicts."""
         normalized_slots: List[Dict[str, Any]] = []
-        primary_inst = raw_instances.get(0) or list(raw_instances.values())[0]
         feed_assist_slots: Dict[str, int] = {}
+        known_slot_states = (
+            "ready",
+            "loaded",
+            "empty",
+            "busy",
+            "shifting",
+            "feeding",
+            "unwinding",
+            "preload",
+            "identifying",
+            "gear_err",
+            "tmc_err",
+        )
 
         for inst_idx in sorted(raw_instances.keys()):
             inst_data = raw_instances[inst_idx]
@@ -4413,31 +4499,17 @@ class MoonrakerClient:
                 raw_status = str(raw_slot.get("status") or "empty").strip().lower()
                 if tool_num == current_index and raw_status not in ("empty",):
                     display_status = "loaded"
-                elif raw_status in (
-                    "ready",
-                    "loaded",
-                    "empty",
-                    "busy",
-                    "shifting",
-                    "feeding",
-                    "unwinding",
-                    "preload",
-                    "identifying",
-                    "gear_err",
-                    "tmc_err",
-                ):
+                elif raw_status in known_slot_states:
                     display_status = raw_status
                 else:
                     display_status = "empty" if not raw_slot.get("material") and not raw_slot.get("type") else "ready"
 
-                color_val = raw_slot.get("color", [0, 0, 0])
-                hex_col = rgb_to_hex(color_val)
+                hex_col = rgb_to_hex(raw_slot.get("color", [0, 0, 0]))
                 rgb_col = list(hex_to_rgb(hex_col))
                 material = str(raw_slot.get("material") or raw_slot.get("type") or "").strip()
                 temp = int(raw_slot.get("temp") or 0)
                 rfid_raw = raw_slot.get("rfid", False)
                 rfid_identified = bool(rfid_raw == 2 or rfid_raw is True)
-                is_feed_assist = bool(inst_fa_slot == s_idx)
 
                 normalized_slots.append(
                     {
@@ -4448,7 +4520,7 @@ class MoonrakerClient:
                         "status": display_status,
                         "raw_status": raw_status,
                         "is_loaded": tool_num == current_index,
-                        "feed_assist": is_feed_assist,
+                        "feed_assist": bool(inst_fa_slot == s_idx),
                         "is_shifting": raw_status == "shifting",
                         "hex_color": hex_col,
                         "color": rgb_col,
@@ -4460,21 +4532,26 @@ class MoonrakerClient:
                         "park_state": str(raw_slot.get("park_state") or "unknown"),
                     }
                 )
+        return normalized_slots, feed_assist_slots
 
+    @staticmethod
+    def _normalize_ace_dryers(
+        raw_instances: Dict[int, Dict[str, Any]],
+        temp_sensor: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Normalize per-unit dryer states, ambient temperatures, and chamber humidities."""
         def _parse_inst_humidity(inst: Dict[str, Any], dryer_raw: Dict[str, Any]) -> Optional[float]:
             proto = str(inst.get("protocol") or "").strip().lower()
             if proto == "ace1_proto":
                 return None
             raw_h = None
-            for key in ("humidity", "chamber_humidity", "rel_humidity"):
-                if key in inst and inst.get(key) is not None:
-                    raw_h = inst.get(key)
-                    break
-            if raw_h is None and isinstance(dryer_raw, dict):
+            for src in (inst, dryer_raw if isinstance(dryer_raw, dict) else {}):
                 for key in ("humidity", "chamber_humidity", "rel_humidity"):
-                    if key in dryer_raw and dryer_raw.get(key) is not None:
-                        raw_h = dryer_raw.get(key)
+                    if key in src and src.get(key) is not None:
+                        raw_h = src.get(key)
                         break
+                if raw_h is not None:
+                    break
             if raw_h is None or isinstance(raw_h, bool):
                 return None
             try:
@@ -4546,26 +4623,20 @@ class MoonrakerClient:
                 })
             )
         )
-        dryer_status_str = summary_dryer["status"]
-        dryer_target_temp = summary_dryer["target_temp"]
-        dryer_duration = summary_dryer["duration"]
-        remain_minutes = summary_dryer["remain_time_min"]
+        return {
+            "dryer_instances": dryer_instances,
+            "active_dryers": active_dryers,
+            "summary_dryer": summary_dryer,
+            "unit_humidities": unit_humidities,
+            "unit_temps": unit_temps,
+        }
 
-        ambient_temp = primary_inst.get("temp")
-        if ambient_temp is None:
-            ambient_temp = temp_sensor.get("temperature", 0)
-
-        print_stats = status_block.get("print_stats") or {}
-        if not isinstance(print_stats, dict):
-            print_stats = {}
-        print_state = str(print_stats.get("state") or "standby").strip().lower()
-        print_filename = str(print_stats.get("filename") or "")
-        is_printing = print_state in ("printing", "paused")
-
-        primary_humidity = unit_humidities.get("0")
-        if primary_humidity is None and unit_humidities:
-            primary_humidity = unit_humidities[next(iter(unit_humidities))]
-
+    @staticmethod
+    def _extract_endless_and_spoolman_vars(
+        ace_mgr: Dict[str, Any],
+        save_vars: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Extract Endless Spool settings, SKU mappings, and manual Spoolman slot locks."""
         endless_en_raw = ace_mgr.get("endless_spool_enabled", save_vars.get("ace_endless_spool_enabled", False))
         endless_spool_enabled = (
             endless_en_raw.strip().lower() in ("1", "true", "yes", "on")
@@ -4578,6 +4649,7 @@ class MoonrakerClient:
             or "exact"
         ).strip().lower()
         endless_spool_mode = endless_mode_raw if endless_mode_raw in ("exact", "material", "next") else "exact"
+        endless_spool_next_tool_supported = "endless_spool_next_tool" in ace_mgr
         raw_es_next = ace_mgr.get("endless_spool_next_tool", -1)
         try:
             endless_spool_next_tool = (
@@ -4585,6 +4657,7 @@ class MoonrakerClient:
             )
         except (ValueError, TypeError):
             endless_spool_next_tool = -1
+
         sku_map: Dict[str, int] = {}
         raw_sku_map = save_vars.get("sku_map")
         if isinstance(raw_sku_map, dict):
@@ -4612,6 +4685,116 @@ class MoonrakerClient:
                     "lock_sku": str(save_vars.get(f"manual_spool_lock_sku_{ms_idx}") or "").strip().strip('"').strip("'"),
                 }
 
+        return {
+            "endless_spool_enabled": endless_spool_enabled,
+            "endless_spool_mode": endless_spool_mode,
+            "endless_spool_next_tool": endless_spool_next_tool,
+            "endless_spool_next_tool_supported": endless_spool_next_tool_supported,
+            "sku_map": sku_map,
+            "manual_slot_spools": manual_slot_spools,
+        }
+
+    @classmethod
+    def normalize_ace_status(
+        cls,
+        status_block: Dict[str, Any],
+        ace_ext_data: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Normalize Moonraker `/printer/objects/query` and `/server/ace/status` payloads
+        into a unified structure for the UI and Auto-Match engine.
+        """
+        ace_ext_data = ace_ext_data or {}
+        ace_mgr = status_block.get("ace_state") or status_block.get("ace") or ace_ext_data.get("ace_manager") or {}
+        save_vars = (status_block.get("save_variables") or {}).get("variables") or {}
+        ace_pin = status_block.get("output_pin ACE_Pro") or {}
+        temp_sensor = status_block.get("temperature_sensor ace_temp") or {}
+
+        current_index = ace_mgr.get(
+            "current_index",
+            ace_ext_data.get("current_index", save_vars.get("ace_current_index", -1)),
+        )
+        try:
+            current_index = int(current_index)
+        except (ValueError, TypeError):
+            current_index = -1
+
+        target_index = ace_mgr.get(
+            "target_index",
+            ace_ext_data.get("target_index", save_vars.get("ace_target_index", -1)),
+        )
+        try:
+            target_index = int(target_index)
+        except (ValueError, TypeError):
+            target_index = -1
+
+        pin_val_raw = ace_pin.get("value")
+        pin_enabled = True
+        if pin_val_raw is not None:
+            if isinstance(pin_val_raw, str):
+                pin_enabled = pin_val_raw.strip().lower() not in ("0", "0.0", "false", "off", "no")
+            elif isinstance(pin_val_raw, (int, float)) and not isinstance(pin_val_raw, bool):
+                pin_enabled = float(pin_val_raw) > 0.5
+            else:
+                pin_enabled = bool(pin_val_raw)
+        mgr_enabled = ace_mgr.get("ace_pro_enabled")
+        ace_pro_enabled = (bool(mgr_enabled) and pin_enabled) if mgr_enabled is not None else pin_enabled
+
+        declared_raw = ace_mgr.get("ace_instances", ace_mgr.get("ace_count", ace_ext_data.get("ace_instances")))
+        declared_count: Optional[int] = None
+        if declared_raw is not None:
+            try:
+                dec_val = int(declared_raw)
+                if dec_val >= 1:
+                    declared_count = min(MAX_ACE_UNITS, dec_val)
+            except (ValueError, TypeError):
+                declared_count = None
+
+        raw_instances, resolved_instances = cls._collect_raw_ace_instances(
+            status_block, ace_ext_data, ace_mgr, save_vars, declared_count
+        )
+        primary_inst = raw_instances.get(0) or list(raw_instances.values())[0]
+        normalized_slots, feed_assist_slots = cls._normalize_ace_slots(
+            raw_instances, save_vars, ace_ext_data, current_index
+        )
+        dryer_info = cls._normalize_ace_dryers(raw_instances, temp_sensor)
+        dryer_instances = dryer_info["dryer_instances"]
+        active_dryers = dryer_info["active_dryers"]
+        summary_dryer = dryer_info["summary_dryer"]
+        unit_humidities = dryer_info["unit_humidities"]
+        unit_temps = dryer_info["unit_temps"]
+
+        ambient_temp = primary_inst.get("temp")
+        if ambient_temp is None:
+            ambient_temp = temp_sensor.get("temperature", 0)
+
+        print_stats = status_block.get("print_stats") or {}
+        if not isinstance(print_stats, dict):
+            print_stats = {}
+        print_state = str(print_stats.get("state") or "standby").strip().lower()
+        print_filename = str(print_stats.get("filename") or "")
+        is_printing = print_state in ("printing", "paused")
+
+        primary_humidity = unit_humidities.get("0")
+        if primary_humidity is None and unit_humidities:
+            primary_humidity = unit_humidities[next(iter(unit_humidities))]
+
+        es_sm = cls._extract_endless_and_spoolman_vars(ace_mgr, save_vars)
+
+        printer_nozzle_diameter: Optional[float] = None
+        cfg_obj = status_block.get("configfile") if isinstance(status_block.get("configfile"), dict) else {}
+        for cfg_section in (cfg_obj.get("settings"), cfg_obj.get("config")):
+            if isinstance(cfg_section, dict):
+                ext_cfg = cfg_section.get("extruder")
+                if isinstance(ext_cfg, dict) and ext_cfg.get("nozzle_diameter") is not None:
+                    try:
+                        noz_v = float(ext_cfg.get("nozzle_diameter"))
+                        if math.isfinite(noz_v) and noz_v > 0:
+                            printer_nozzle_diameter = round(noz_v, 3)
+                            break
+                    except (ValueError, TypeError):
+                        pass
+
         raw_hw_state = str(primary_inst.get("connection_state") or "connected").strip().lower()
         return {
             "connected": raw_hw_state not in ("disconnected", "connecting", "error"),
@@ -4620,12 +4803,14 @@ class MoonrakerClient:
             "connection_state": str(primary_inst.get("connection_state") or "connected"),
             "model": str(primary_inst.get("model") or "Anycubic Color Engine Pro"),
             "firmware": str(primary_inst.get("firmware") or "Unknown"),
+            "printer_nozzle_diameter": printer_nozzle_diameter,
             "ace_pro_enabled": ace_pro_enabled,
-            "endless_spool_enabled": endless_spool_enabled,
-            "endless_spool_mode": endless_spool_mode,
-            "endless_spool_next_tool": endless_spool_next_tool,
-            "sku_map": sku_map,
-            "manual_slot_spools": manual_slot_spools,
+            "endless_spool_enabled": es_sm["endless_spool_enabled"],
+            "endless_spool_mode": es_sm["endless_spool_mode"],
+            "endless_spool_next_tool": es_sm["endless_spool_next_tool"],
+            "endless_spool_next_tool_supported": es_sm["endless_spool_next_tool_supported"],
+            "sku_map": es_sm["sku_map"],
+            "manual_slot_spools": es_sm["manual_slot_spools"],
             "ace_instances": resolved_instances,
             "ace_count": resolved_instances,
             "current_index": current_index,
@@ -4642,11 +4827,11 @@ class MoonrakerClient:
             "print_filename": print_filename,
             "is_printing": is_printing,
             "dryer": {
-                "status": dryer_status_str,
+                "status": summary_dryer["status"],
                 "active": bool(active_dryers),
-                "target_temp": dryer_target_temp,
-                "duration": dryer_duration,
-                "remain_time_min": remain_minutes,
+                "target_temp": summary_dryer["target_temp"],
+                "duration": summary_dryer["duration"],
+                "remain_time_min": summary_dryer["remain_time_min"],
                 "active_instances": [d["instance"] for d in active_dryers],
                 "instances": dryer_instances,
             },
@@ -4712,6 +4897,41 @@ class MoonrakerClient:
     def load_slot(self, tool: int, allow_while_printing: bool = False) -> Dict[str, Any]:
         """Load physical ACE slot T<tool> into toolhead (`ACE_CHANGE_TOOL TOOL=<n>`)."""
         return self.send_gcode(f"ACE_CHANGE_TOOL TOOL={int(tool)}", allow_while_printing=allow_while_printing)
+
+    def set_slot(
+        self,
+        tool: int,
+        color_hex: str = "#FFFFFF",
+        material: str = "PLA",
+        temp: int = 200,
+        empty: bool = False,
+        allow_while_printing: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Manually set ACE slot inventory metadata (`ACE_SET_SLOT T=<n> ...`)
+        matching `refs/ACEPRO/extras/ace/commands.py:cmd_ACE_SET_SLOT`.
+        """
+        tool_idx = int(tool)
+        if not (0 <= tool_idx < MAX_ACE_SLOTS):
+            raise ValueError(f"Invalid ACE slot index: {tool_idx}")
+        if empty:
+            return self.send_gcode(
+                f"ACE_SET_SLOT T={tool_idx} EMPTY=1",
+                allow_while_printing=allow_while_printing,
+            )
+        norm_hex = rgb_to_hex(color_hex or "#FFFFFF")
+        r, g, b = hex_to_rgb(norm_hex)
+        clean_mat = re.sub(r"[\r\n\"'\\;{}]+", "", str(material or "")).strip()
+        clean_mat = re.sub(r"\s+", "_", clean_mat) or "PLA"
+        try:
+            temp_val = int(round(float(temp)))
+        except (ValueError, TypeError):
+            temp_val = 200
+        temp_val = max(1, min(300, temp_val))
+        return self.send_gcode(
+            f"ACE_SET_SLOT T={tool_idx} COLOR={r},{g},{b} MATERIAL={clean_mat} TEMP={temp_val}",
+            allow_while_printing=allow_while_printing,
+        )
 
     def unload_slot(
         self,
@@ -5114,16 +5334,6 @@ def translate_color_name(name: Any, lang: Optional[str] = None) -> str:
         return raw
     target_lang = normalize_language(lang)
     return entry.get(target_lang, raw)
-
-
-def classify_color_name(hex_color: Any, spool_color_text: Any = "", lang: Optional[str] = None) -> str:
-    """
-    Derive a localized color name (`de` or `en`) from explicit Spoolman text or `hex_color`.
-    """
-    raw_name = classify_german_color_name(hex_color, spool_color_text)
-    if not raw_name:
-        return ""
-    return translate_color_name(raw_name, lang=lang)
 
 
 def classify_german_color_name(hex_color: Any, spool_color_text: Any = "") -> str:
@@ -6677,6 +6887,8 @@ class PluginState:
         "filament_diameter",
         "prediction_reserve_g",
         "startup_purge_length_mm",
+        "auto_match_on_load",
+        "require_risk_confirmation",
         "tool_map",
         "tool_map_sources",
     )
@@ -6774,6 +6986,8 @@ class PluginState:
         self.filament_diameter: float = DEFAULT_FILAMENT_DIAMETER
         self.prediction_reserve_g: float = DEFAULT_PREDICTION_RESERVE_G
         self.startup_purge_length_mm: float = DEFAULT_STARTUP_PURGE_LENGTH_MM
+        self.auto_match_on_load: bool = False
+        self.require_risk_confirmation: bool = True
         self.diag_load_logging: bool = False
         self.tool_map: Dict[int, int] = {i: i for i in range(MAX_ACE_SLOTS)}
         self.tool_map_sources: Dict[int, str] = {i: "default" for i in range(MAX_ACE_SLOTS)}
@@ -6972,6 +7186,14 @@ class PluginState:
                     if not mem_mat or not new_mat or mem_mat == new_mat:
                         self.tool_map[s_tool] = target_slot
                         self.tool_map_sources[s_tool] = "manual"
+            if sig_changed and bool(getattr(self, "auto_match_on_load", False)):
+                live_slots = list((self.last_ace_status or {}).get("slots") or [])
+                if live_slots and not is_ace_bypass_active(self, ace_status=self.last_ace_status):
+                    matched = auto_match_filaments_to_slots(filaments, live_slots)
+                    for s_tool, target_slot in matched.items():
+                        if str(self.tool_map_sources.get(s_tool, "default")).lower() != "manual":
+                            self.tool_map[s_tool] = target_slot
+                            self.tool_map_sources[s_tool] = "auto"
             self.slicer_filaments = list(filaments)
             self.filament_signature = new_sig
             return reset_occurred
@@ -7885,6 +8107,10 @@ class PluginState:
                         self.startup_purge_length_mm = round(max(0.0, min(1000.0, sp_v)), 1)
                 except (ValueError, TypeError):
                     pass
+            if "auto_match_on_load" in data:
+                self.auto_match_on_load = bool(data["auto_match_on_load"])
+            if "require_risk_confirmation" in data:
+                self.require_risk_confirmation = bool(data["require_risk_confirmation"])
             explicit_sources = "tool_map_sources" in data and isinstance(data["tool_map_sources"], dict)
             map_changed = False
             if "tool_map" in data and isinstance(data["tool_map"], dict):
@@ -8155,6 +8381,8 @@ class PluginState:
                 "filament_diameter": self.filament_diameter,
                 "prediction_reserve_g": reserve_g_snap,
                 "startup_purge_length_mm": startup_purge_snap,
+                "auto_match_on_load": bool(getattr(self, "auto_match_on_load", False)),
+                "require_risk_confirmation": bool(getattr(self, "require_risk_confirmation", True)),
                 "tool_map": {str(k): v for k, v in sorted(self.tool_map.items())},
                 "tool_map_sources": {str(k): v for k, v in sorted(self.tool_map_sources.items())},
                 "material_mismatch_confirmed": self.material_mismatch_confirmed,
@@ -13714,22 +13942,43 @@ font-weight: 600;
 .sm-health-item-bad { color: var(--danger); font-weight: 600; }
 .mismatch-gate-box {
     display: none;
-flex-direction: column;
-gap: 6px;
-padding: 8px 11px;
+flex-direction: row;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 6px 12px;
+padding: 6px 10px;
 border-radius: var(--radius-sm);
 background: var(--warn-bg);
 border: 1px solid var(--warn);
 color: var(--warn-fg);
+font-size: 11.5px;
 }
 .mismatch-gate-box.visible { display: flex; }
-.mismatch-gate-label {
+.mismatch-gate-main {
 display: flex;
-align-items: flex-start;
-gap: 7px;
+flex-direction: column;
+gap: 4px;
+min-width: 0;
+flex: 1;
+}
+.mismatch-gate-row {
+display: none;
+align-items: center;
+flex-wrap: wrap;
+gap: 6px;
+min-width: 0;
+}
+.mismatch-gate-row.visible { display: inline-flex; }
+.mismatch-gate-label {
+display: inline-flex;
+align-items: center;
+gap: 5px;
 font-size: 11.5px;
 font-weight: 700;
 cursor: pointer;
+white-space: nowrap;
+flex-shrink: 0;
 }
 .modal-send-lock-notice {
     display: none;
@@ -13894,6 +14143,7 @@ z-index: 250;
 box-shadow: var(--tooltip-shadow, 0 8px 22px rgba(0, 0, 0, 0.58));
 }
 .sum-warn-badge { position: relative; cursor: help; }
+.btn-cta-send { position: relative; }
 .sum-warn-badge[data-tooltip]:hover::after,
 .btn-cta-send[data-tooltip]:hover::after {
 white-space: pre-line;
@@ -13901,7 +14151,6 @@ text-align: left;
 line-height: 1.4;
 max-width: 280px;
 }
-.btn-cta-send { position: relative; }
 .btn-cta-send[data-tooltip]:hover::after { left: auto; right: 0; transform: none; }
 .backup-spool-badge[data-tooltip]:hover::after {
 left: 0;
@@ -14088,6 +14337,18 @@ border: none;
 border-radius: 0;
 box-shadow: none;
 }
+.slot-edit-btn { width: 22px; height: 22px; min-height: 22px; padding: 0; border-radius: var(--radius-sm); background: var(--surface-sub); border: 1px solid var(--border); color: var(--fg); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.14); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, transform 0.08s ease; }
+.slot-edit-btn:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface-sub)); color: var(--accent); }
+.slot-edit-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.slot-edit-btn:disabled { opacity: 0.38; cursor: not-allowed; box-shadow: none; }
+.slot-edit-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.slot-edit-swatch { width: 22px; height: 22px; padding: 0; min-height: 22px; border-radius: 999px; border: 2px solid var(--border); cursor: pointer; }
+.slot-edit-swatch.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.slot-edit-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.slot-edit-chip { padding: 3px 8px; font-size: 11px; min-height: 24px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-sub); color: var(--fg); cursor: pointer; }
+.slot-edit-chip.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--accent); font-weight: 700; }
+.slot-edit-rfid-warn { display: none; padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); font-size: 11.5px; color: var(--fg); margin-bottom: 10px; }
+.slot-edit-rfid-warn.visible { display: block; }
 </style>
 </head>
 <body>
@@ -14257,7 +14518,10 @@ box-shadow: none;
 <div class="job-meta-val" id="modalJobTimeLayers">—</div>
 </div>
 <div class="job-meta-box job-meta-span2">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
 <div class="kpi-label" data-i18n="ui.modal.kpi.usage_purge">Usage &amp; Purge</div>
+<button type="button" id="btnInspectFlushPreview" class="slot-edit-btn" onclick="inspectFlushFromModal()" title="Inspect Flush Volume &amp; Post-Processing Preview" data-i18n-title="ui.modal.btn.inspect_flush" aria-label="Inspect Flush Volume &amp; Post-Processing Preview" data-i18n-aria-label="ui.modal.btn.inspect_flush"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+</div>
 <div class="job-usage-purge-row">
 <span class="job-usage-purge-item" id="modalJobWeight">Usage total: 0.0 g</span>
 <span class="job-usage-purge-item" id="modalJobPurgeG">Purge: 0.0 g</span>
@@ -14307,17 +14571,6 @@ box-shadow: none;
 </div>
 <div id="modalMappingCards" class="mapping-cards-grid"></div>
 </div>
-<div id="modalMismatchGate" class="mismatch-gate-box">
-<div>
-<span class="banner-msg-row"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><strong data-i18n="ui.modal.mismatch_gate.title">Material Mismatch Detected</strong></span>
-<div style="font-size:11px;margin-top:2px;" data-i18n="ui.modal.mismatch_gate.desc">One or more mapped ACE Pro slots contain a different material than configured in OrcaSlicer. Please reassign the slot or explicitly confirm below to proceed.</div>
-<div id="modalMismatchList" style="font-size:11px;margin-top:4px;font-weight:700;"></div>
-</div>
-<label class="mismatch-gate-label">
-<input type="checkbox" id="chkConfirmMaterialMismatch" onchange="onMismatchConfirmChange(this.checked)" />
-<span data-i18n="ui.modal.mismatch_gate.checkbox">I acknowledge the material mismatch(es) and confirm printing with the selected ACE Pro slots.</span>
-</label>
-</div>
 </div>
 <div class="modal-footer">
 <div class="preprint-toggles-row">
@@ -14345,12 +14598,29 @@ box-shadow: none;
 <span data-i18n="ui.modal.opt.external_spool">External Spool (Bypass ACE)</span>
 </label>
 </div>
+<div id="modalMismatchGate" class="mismatch-gate-box">
+<div class="mismatch-gate-main">
+<div id="modalNozzleRow" class="mismatch-gate-row">
+<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+<strong data-i18n="ui.modal.nozzle_gate.title">Nozzle Size Mismatch</strong>
+<span id="modalNozzleDetail" style="font-weight:600;"></span>
+</div>
+<div id="modalMismatchRow" class="mismatch-gate-row">
+<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+<strong data-i18n="ui.modal.mismatch_gate.title">Material Mismatch</strong>
+<span id="modalMismatchList" style="font-weight:600;"></span>
+</div>
+</div>
+<label id="modalRiskConfirmLabel" class="mismatch-gate-label">
+<input type="checkbox" id="chkConfirmMaterialMismatch" onchange="onMismatchConfirmChange(this.checked)" />
+<span data-i18n="ui.modal.mismatch_gate.checkbox">I accept the risk</span>
+</label>
+</div>
 <div id="modalSendLockNotice" class="modal-send-lock-notice" role="status" aria-live="polite">
 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
 <span id="modalSendLockText"></span>
 </div>
 <div class="modal-actions-bar">
-<button id="btnInspectFlushPreview" onclick="inspectFlushFromModal()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span data-i18n="ui.modal.btn.inspect_flush">Inspect Flush Volume &amp; Post-Processing Preview</span></button>
 <div class="row modal-actions-right">
 <button type="button" onclick="closePrePrintModal()" data-i18n="ui.modal.btn.cancel">Cancel</button>
 <button id="btnModalApplyLocal" class="primary" onclick="runPostProcessAndUpload(false, false)"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span data-i18n="ui.modal.btn.apply_local">Apply &amp; Patch Locally</span></button>
@@ -14389,7 +14659,7 @@ box-shadow: none;
 <div class="modal-body">
 <div class="settings-tabs" role="tablist">
 <button type="button" role="tab" id="settingsTabBtn_connection" class="settings-tab-btn active" onclick="switchSettingsTab('connection')" data-i18n="ui.settings.tab_connection">Connection</button>
-<button type="button" role="tab" id="settingsTabBtn_purge" class="settings-tab-btn" onclick="switchSettingsTab('purge')" data-i18n="ui.settings.tab_purge">Purge &amp; Reserve</button>
+<button type="button" role="tab" id="settingsTabBtn_purge" class="settings-tab-btn" onclick="switchSettingsTab('purge')" data-i18n="ui.settings.tab_purge">Behavior</button>
 <button type="button" role="tab" id="settingsTabBtn_appearance" class="settings-tab-btn" onclick="switchSettingsTab('appearance')" data-i18n="ui.settings.tab_appearance">Appearance</button>
 <button type="button" role="tab" id="settingsTabBtn_language" class="settings-tab-btn" onclick="switchSettingsTab('language')" data-i18n="ui.settings.tab_language">Language</button>
 <button type="button" role="tab" id="settingsTabBtn_paths" class="settings-tab-btn" onclick="switchSettingsTab('paths')" data-i18n="ui.settings.tab_paths">Paths</button>
@@ -14456,6 +14726,17 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 <div id="settingsPanel_purge" class="settings-panel" role="tabpanel">
 <div class="settings-section-card">
+<div style="display:flex;flex-direction:column;gap:8px;">
+<label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;font-size:12px;">
+<input type="checkbox" id="chkAutoMatchOnLoad" onchange="markSettingsDirty()" style="margin-top:2px;" />
+<span><strong data-i18n="ui.settings.purge.auto_match_label">Run Auto-Match automatically when loading G-code</strong><br /><span style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.purge.auto_match_hint">When off (default), pre-configured 1:1 slicer slots are kept until you click Auto-Match.</span></span>
+</label>
+<label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;font-size:12px;">
+<input type="checkbox" id="chkRequireRiskConfirmation" checked onchange="markSettingsDirty()" style="margin-top:2px;" />
+<span><strong data-i18n="ui.settings.purge.require_risk_label">Require 'I accept the risk' confirmation for warnings</strong><br /><span style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.purge.require_risk_hint">When off, nozzle and material mismatch warnings are still shown but no longer block uploading or printing.</span></span>
+</label>
+</div>
+<hr class="divider" />
 <div class="row">
 <label for="predictionReserveInput" data-i18n="ui.settings.conn.reserve_label">Pre-Print Safety Reserve (g):</label>
 <input type="number" id="predictionReserveInput" value="15" min="0" max="500" step="1" oninput="markSettingsDirty()" style="width:84px;" />
@@ -14673,6 +14954,46 @@ ACE Status: — | Active Tool: — | Temp: —
 <button type="button" onclick="copyTextValue('https://github.com/Kobra-S1/ACEPRO/tree/dev/config', this)" data-i18n="ui.guide.btn_copy_url">Copy Link</button>
 </div>
 </details>
+</div>
+</div>
+</div>
+</div>
+<div id="slotEditModal" class="modal-backdrop" role="dialog" aria-modal="true">
+<div class="modal-dialog" style="max-width:440px;" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
+<div class="modal-header">
+<div style="display:flex;align-items:center;gap:8px;">
+<span id="slotEditPreviewDot" style="width:16px;height:16px;border-radius:999px;border:1px solid var(--border);display:inline-block;background:#ffffff;"></span>
+<h2 id="slotEditTitle" class="modal-title">Edit Slot T0</h2>
+</div>
+<div class="row" style="margin:0;">
+<button type="button" onclick="closeDrawer('slotEditModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.close">Close</span></button>
+</div>
+</div>
+<div class="modal-body" style="padding:14px 16px;">
+<div id="slotEditRfidWarn" class="slot-edit-rfid-warn" data-i18n="ui.slot_edit.rfid_warn">RFID spool detected — Klipper RFID sync may overwrite manual edits on next scan.</div>
+<div style="margin-bottom:12px;">
+<label for="slotEditColorHex" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:5px;" data-i18n="ui.slot_edit.color_label">Color</label>
+<div class="row" style="gap:8px;align-items:center;margin:0;">
+<input type="color" id="slotEditColorPicker" value="#ffffff" oninput="syncSlotEditColor(this.value, 'picker')" style="width:42px;height:32px;padding:2px;cursor:pointer;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);" />
+<input type="text" id="slotEditColorHex" value="#FFFFFF" maxlength="7" oninput="syncSlotEditColor(this.value, 'hex')" style="width:104px;font-family:monospace;text-transform:uppercase;" />
+</div>
+<div id="slotEditSwatches" class="slot-edit-swatches"></div>
+</div>
+<div style="margin-bottom:12px;">
+<label for="slotEditMaterialInput" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:5px;" data-i18n="ui.slot_edit.material_label">Material</label>
+<input type="text" id="slotEditMaterialInput" maxlength="24" placeholder="e.g. PLA, PETG, ABS, TPU…" data-i18n-placeholder="ui.slot_edit.material_placeholder" style="width:100%;" oninput="updateSlotEditChipHighlight()" />
+<div id="slotEditMaterialChips" class="slot-edit-chips"></div>
+</div>
+<div style="margin-bottom:14px;">
+<label for="slotEditTempInput" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:5px;" data-i18n="ui.slot_edit.temp_label">Nozzle Temp (°C)</label>
+<input type="number" id="slotEditTempInput" min="1" max="300" value="200" style="width:104px;" />
+</div>
+<div class="row" style="justify-content:space-between;align-items:center;margin:0;padding-top:8px;border-top:1px solid var(--border);">
+<button type="button" class="subtle" id="btnSlotEditEmpty" onclick="submitSlotMarkEmpty()" data-i18n="ui.slot_edit.btn_empty">Mark Empty</button>
+<div class="row" style="gap:6px;margin:0;">
+<button type="button" class="subtle" onclick="closeDrawer('slotEditModal')" data-i18n="ui.slot_edit.btn_cancel">Cancel</button>
+<button type="button" class="primary" id="btnSlotEditSave" onclick="submitSlotEdit()" data-i18n="ui.slot_edit.btn_save">Save Slot</button>
+</div>
 </div>
 </div>
 </div>
@@ -14896,6 +15217,13 @@ syncDryerPresetFromTemp(tempEl ? tempEl.value : currentState.dryer_temp);
 if (typeof renderSpoolmanStatusBadge === "function") {
 renderSpoolmanStatusBadge();
 }
+if (typeof renderSpoolmanLogicBar === "function") {
+renderSpoolmanLogicBar();
+}
+const smOpenForI18n = document.getElementById("spoolmanSkuModal");
+if (smOpenForI18n && smOpenForI18n.classList && smOpenForI18n.classList.contains("open") && typeof renderSpoolmanSkuModal === "function") {
+renderSpoolmanSkuModal();
+}
 renderSlots();
 renderMappingTable();
 renderFlushDashboard();
@@ -14942,6 +15270,8 @@ printer_profiles: [
 ],
 prediction_reserve_g: 15,
 startup_purge_length_mm: 200,
+auto_match_on_load: false,
+require_risk_confirmation: true,
 material_mismatch_confirmed: false,
 last_job_metadata: {},
 tool_map: {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7},
@@ -15128,11 +15458,6 @@ if (candRgb[0] !== curRgb[0] || candRgb[1] !== curRgb[1] || candRgb[2] !== curRg
 matches.push(cand);
 }
 return matches;
-}
-
-function findEndlessSpoolBackup(slots, currentTool, mode) {
-const chain = findEndlessSpoolBackupChain(slots, currentTool, mode);
-return chain.length > 0 ? chain[0] : null;
 }
 
 function syncExternalSpoolUi() {
@@ -15464,6 +15789,14 @@ resEl.value = String(currentState.prediction_reserve_g);
 const spLenEl = document.getElementById("startupPurgeLengthInput");
 if (spLenEl && (force || document.activeElement !== spLenEl) && currentState.startup_purge_length_mm !== undefined) {
 spLenEl.value = String(currentState.startup_purge_length_mm);
+}
+const autoMatchChk = document.getElementById("chkAutoMatchOnLoad");
+if (autoMatchChk && (force || document.activeElement !== autoMatchChk)) {
+autoMatchChk.checked = !!currentState.auto_match_on_load;
+}
+const reqRiskChk = document.getElementById("chkRequireRiskConfirmation");
+if (reqRiskChk && (force || document.activeElement !== reqRiskChk)) {
+reqRiskChk.checked = currentState.require_risk_confirmation !== false;
 }
 const diagLogChk = document.getElementById("chkDiagLoadLogging");
 if (diagLogChk && (force || document.activeElement !== diagLogChk)) {
@@ -16246,35 +16579,6 @@ connSub.style.display = "";
 }
 }
 
-const toolVal = document.getElementById("execToolVal");
-const toolSub = document.getElementById("execToolSub");
-if (toolVal && toolSub) {
-const idx = (st.current_index !== undefined && st.current_index !== null) ? Number(st.current_index) : -1;
-if (idx >= 0) {
-const activeSlot = (currentState.ace_slots || []).find(s => Number(s.tool) === idx);
-const col = activeSlot ? safeHexColor(activeSlot.hex_color, "#64748B") : "#64748B";
-const mat = activeSlot && activeSlot.material ? ` (${escapeHtml(activeSlot.material)})` : "";
-toolVal.innerHTML = `<span class="swatch-dot" style="background:${col};vertical-align:middle;margin-right:6px;"></span>T${idx}${mat}`;
-} else {
-toolVal.textContent = t("ui.exec.tool.none");
-}
-const tempTxt = st.ambient_temp !== undefined ? `${st.ambient_temp}°C` : "—";
-const fanTxt = st.fan_speed !== undefined ? `${st.fan_speed} RPM` : "—";
-toolSub.textContent = t("ui.exec.tool.sub", { temp: tempTxt, fan: fanTxt });
-}
-
-const dryVal = document.getElementById("execDryerVal");
-const drySub = document.getElementById("execDryerSub");
-if (dryVal && drySub) {
-if (st.dryer && st.dryer.active) {
-dryVal.textContent = t("ui.exec.dryer.active", { temp: st.dryer.target_temp });
-drySub.textContent = t("ui.exec.dryer.remain", { mins: st.dryer.remain_time_min });
-} else {
-dryVal.textContent = t("ui.exec.dryer.standby");
-drySub.textContent = t("ui.exec.dryer.inactive");
-}
-}
-
 const gcVal = document.getElementById("execGcodeVal");
 const gcSub = document.getElementById("execGcodeSub");
 if (gcVal && gcSub) {
@@ -16953,7 +17257,11 @@ const timeStr = meta.estimated_time
 const lyrStr = meta.total_layers > 0
 ? " · " + t("ui.modal.job.layers", { layers: meta.total_layers })
 : "";
-tlEl.textContent = timeStr + lyrStr;
+const nozVal = Number(meta.nozzle_diameter || 0);
+const nozStr = (Number.isFinite(nozVal) && nozVal > 0)
+? " · " + t("ui.modal.job.nozzle", { size: nozVal })
+: "";
+tlEl.textContent = timeStr + lyrStr + nozStr;
 }
 
 const wgEl = document.getElementById("modalJobWeight");
@@ -17466,25 +17774,39 @@ const assistBtnTitle = isFeedAssist
 const card = document.createElement("div");
 card.className = `slot-card ${cardClass}`.trim();
 let activeBackupHtml = "";
+let backupTargetBadgeHtml = "";
 const stEsMain = (currentState && currentState.ace_status) ? currentState.ace_status : null;
-if (isLoaded && !isEmpty && stEsMain && stEsMain.endless_spool_enabled) {
+const drvNextRaw = (stEsMain && stEsMain.endless_spool_next_tool !== undefined && stEsMain.endless_spool_next_tool !== null)
+? Number(stEsMain.endless_spool_next_tool)
+: -1;
+const drvNextSupported = !!(stEsMain && stEsMain.endless_spool_next_tool_supported);
+if (stEsMain && stEsMain.endless_spool_enabled && !isEmpty) {
+if (isLoaded) {
 const drvMode = normalizeEndlessMode(stEsMain.endless_spool_mode);
 const drvModeLbl = drvMode === "material" ? t("ui.modal.opt.endless_mode_material") : (drvMode === "next" ? t("ui.modal.opt.endless_mode_next") : t("ui.modal.opt.endless_mode_exact"));
-const drvNextRaw = (stEsMain.endless_spool_next_tool !== undefined && stEsMain.endless_spool_next_tool !== null) ? Number(stEsMain.endless_spool_next_tool) : -1;
-const bkSlot = (drvNextRaw >= 0 && slots.find(s => Number(s.tool) === drvNextRaw)) || (findEndlessSpoolBackupChain(slots, slotNum, drvMode)[0] || null);
+const bkSlot = drvNextSupported
+? (drvNextRaw >= 0 ? (slots.find(s => Number(s.tool) === drvNextRaw) || null) : null)
+: ((drvNextRaw >= 0 && slots.find(s => Number(s.tool) === drvNextRaw)) || (findEndlessSpoolBackupChain(slots, slotNum, drvMode)[0] || null));
+const bkTitleAttr = drvNextSupported ? ` title="${escapeHtml(t("ui.slot.endless_backup_driver_tip"))}"` : "";
 if (bkSlot) {
 const bkMat = String(bkSlot.material || "").trim();
 const bkSp = (bkSlot.spoolman && bkSlot.spoolman.remaining_weight !== null && bkSlot.spoolman.remaining_weight !== undefined) ? ` · ${Number(bkSlot.spoolman.remaining_weight).toFixed(0)} g` : "";
 const bkLbl = `T${bkSlot.tool}` + (bkMat ? ` ${bkMat}` : "") + bkSp;
-activeBackupHtml = `<div class="slot-meta" style="color:var(--ok);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t("ui.slot.endless_backup", { mode: drvModeLbl, slot: bkLbl }))}</div>`;
+activeBackupHtml = `<div class="slot-meta" style="color:var(--ok);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"${bkTitleAttr}>${escapeHtml(t("ui.slot.endless_backup", { mode: drvModeLbl, slot: bkLbl }))}</div>`;
 } else {
-activeBackupHtml = `<div class="slot-meta" style="color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t("ui.slot.endless_backup_none", { mode: drvModeLbl }))}</div>`;
+activeBackupHtml = `<div class="slot-meta" style="color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"${bkTitleAttr}>${escapeHtml(t("ui.slot.endless_backup_none", { mode: drvModeLbl }))}</div>`;
+}
+} else if (drvNextRaw >= 0 && drvNextRaw === slotNum) {
+backupTargetBadgeHtml = `<span class="badge warn" title="${escapeHtml(t("ui.slot.endless_target_tip"))}">${escapeHtml(t("ui.slot.endless_target_badge"))}</span>`;
 }
 }
+const editDisAttr = (!isMoonrakerOnline() || isKlipperAceDisabled()) ? "disabled" : "";
+const editPencilSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+const editBtnHtml = `<button type="button" class="slot-edit-btn" ${editDisAttr} onclick="openSlotEditModal(${slotNum}, event)" title="${escapeHtml(t("ui.slot.btn_edit_title"))}" aria-label="${escapeHtml(t("ui.slot.btn_edit_title"))}">${editPencilSvg}</button>`;
 card.innerHTML = `
 <div class="slot-header">
-<span class="slot-id">${escapeHtml(slot.label || ('T' + slotNum))} ${rfidBadge}</span>
-<span style="display:inline-flex;align-items:center;gap:4px;">${extraHwBadge}<span class="badge ${badgeClass}">${escapeHtml(badgeLabel)}</span></span>
+<span class="slot-id">${escapeHtml(slot.label || ('T' + slotNum))} ${rfidBadge} ${editBtnHtml}</span>
+<span style="display:inline-flex;align-items:center;gap:4px;">${backupTargetBadgeHtml}${extraHwBadge}<span class="badge ${badgeClass}">${escapeHtml(badgeLabel)}</span></span>
 </div>
 ${colorBarHtml}
 <div class="swatch-row">
@@ -17763,19 +18085,20 @@ const cState = getEffectiveConnectionState();
 const isDisconnected = !st.connected && (cState === "offline" || (cState === "unconfigured" && hasReceivedInitialState));
 const isPrinting = !!st.is_printing;
 const blockedByMismatch = !!currentState._modalBlockedByMismatch;
+const blockedByNozzle = !!currentState._modalBlockedByNozzle;
 const blockedByErrors = !!currentState._modalBlockedByErrors;
 
 if (btnApply) {
-btnApply.disabled = blockedByMismatch || blockedByErrors;
+btnApply.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors;
 }
 if (btnExport) {
-btnExport.disabled = blockedByMismatch || blockedByErrors;
+btnExport.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors;
 }
 if (btnUpload) {
-btnUpload.disabled = blockedByMismatch || blockedByErrors || isDisconnected;
+btnUpload.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors || isDisconnected;
 }
 if (btnSend) {
-btnSend.disabled = blockedByMismatch || blockedByErrors || isPrinting || isDisconnected;
+btnSend.disabled = blockedByMismatch || blockedByNozzle || blockedByErrors || isPrinting || isDisconnected;
 if (isPrinting) {
 const busyTip = t("ui.modal.feedback.printing_busy", { state: st.print_state || "printing" });
 btnSend.setAttribute("title", busyTip);
@@ -17789,13 +18112,16 @@ btnSend.removeAttribute("data-tooltip");
 if (lockBox && lockTxt) {
 let reasonMsg = "";
 let isDanger = false;
-if (isPrinting) {
-reasonMsg = t("ui.modal.lock.printing", { state: st.print_state || "printing" });
-} else if (blockedByErrors) {
+if (blockedByErrors) {
 reasonMsg = t("ui.modal.lock.mapping_errors");
+isDanger = true;
+} else if (blockedByNozzle) {
+reasonMsg = t("ui.modal.lock.nozzle_mismatch");
 isDanger = true;
 } else if (blockedByMismatch) {
 reasonMsg = t("ui.modal.lock.mismatch");
+} else if (isPrinting) {
+reasonMsg = t("ui.modal.lock.printing", { state: st.print_state || "printing" });
 } else if (isDisconnected) {
 reasonMsg = t("ui.modal.lock.offline", { state: cState === "offline" ? "offline" : "not configured" });
 } else if (currentState.external_spool_mode && !isKlipperAceDisabled() && st.connected && st.ace_pro_enabled !== false) {
@@ -17844,6 +18170,428 @@ return false;
 return true;
 }
 
+function evaluateMappingEndlessBackup(slots, slotByTool, mapped, assignedSlot, predItem, isShortSpool, isLowSpool) {
+let backupEval = null;
+let extraBadgeHtml = "";
+let noBackupWarnText = "";
+if (!isMoonrakerOnline() || !endlessSpoolDraft.enabled || !assignedSlot) {
+return { backupEval, extraBadgeHtml, noBackupWarnText };
+}
+let bkChain = findEndlessSpoolBackupChain(slots, mapped, endlessSpoolDraft.mode);
+let driverConfirmed = false;
+const stLiveEs = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const drvNext = (stLiveEs.endless_spool_next_tool !== undefined && stLiveEs.endless_spool_next_tool !== null)
+? Number(stLiveEs.endless_spool_next_tool)
+: -1;
+if (!endlessSpoolDraft.dirty && !!stLiveEs.endless_spool_enabled && Number(stLiveEs.current_index) === mapped) {
+if (drvNext >= 0 && slotByTool[drvNext]) {
+driverConfirmed = true;
+bkChain = [slotByTool[drvNext]].concat(bkChain.filter(c => Number(c.tool) !== drvNext));
+} else if (stLiveEs.endless_spool_next_tool_supported) {
+bkChain = [];
+}
+}
+const modeLbl = endlessSpoolDraft.mode === "material"
+? t("ui.modal.opt.endless_mode_material")
+: (endlessSpoolDraft.mode === "next" ? t("ui.modal.opt.endless_mode_next") : t("ui.modal.opt.endless_mode_exact"));
+const deficitG = (predItem && predItem.status === "insufficient")
+? Math.max(0, Number(predItem.deficit_g || 0))
+: 0;
+if (bkChain.length > 0) {
+const usedChain = [];
+let sumAvail = 0;
+let anyUnknown = false;
+if (deficitG > 0) {
+for (const cand of bkChain) {
+usedChain.push(cand);
+const rawW = (cand.spoolman && cand.spoolman.remaining_weight !== null && cand.spoolman.remaining_weight !== undefined && Number.isFinite(Number(cand.spoolman.remaining_weight)))
+? Number(cand.spoolman.remaining_weight)
+: null;
+if (rawW === null) {
+anyUnknown = true;
+break;
+}
+sumAvail += rawW;
+if (sumAvail >= deficitG - 1e-6) break;
+}
+} else {
+const firstCand = bkChain[0];
+usedChain.push(firstCand);
+const rawW = (firstCand.spoolman && firstCand.spoolman.remaining_weight !== null && firstCand.spoolman.remaining_weight !== undefined && Number.isFinite(Number(firstCand.spoolman.remaining_weight)))
+? Number(firstCand.spoolman.remaining_weight)
+: null;
+if (rawW === null) anyUnknown = true;
+else sumAvail = rawW;
+}
+const slotsLabel = usedChain.map(c => `T${Number(c.tool)}`).join(" → ");
+const firstHex = safeHexColor(resolveSlotColorHex(usedChain[0], "#64748B"), "#64748B");
+const matLabel = usedChain[0].material || "?";
+const bkAvailTotal = anyUnknown ? null : sumAvail;
+const bkRem = bkAvailTotal !== null ? ` · ${bkAvailTotal.toFixed(0)} g` : "";
+const stillShortG = (deficitG > 0 && bkAvailTotal !== null) ? Math.max(0, deficitG - bkAvailTotal) : 0;
+const coversDeficit = deficitG > 0 && bkAvailTotal !== null && bkAvailTotal >= deficitG - 1e-6;
+backupEval = { slotsLabel, availG: bkAvailTotal, coversDeficit, stillShortG, modeLbl };
+const tipKey = stillShortG > 1e-6
+? "ui.modal.card.backup_short_tip"
+: ((driverConfirmed && usedChain.length === 1) ? "ui.modal.card.backup_tip_driver" : "ui.modal.card.backup_tip");
+const bkTip = t(tipKey, { mode: modeLbl, slots: slotsLabel, mat: matLabel, rem: bkRem, still_short: stillShortG.toFixed(1) });
+const bkCls = stillShortG > 1e-6 ? "warn" : "ok";
+extraBadgeHtml = `<span class="badge ${bkCls} backup-spool-badge" data-tooltip="${escapeHtml(bkTip)}" aria-label="${escapeHtml(bkTip)}"><span class="backup-swatch-dot" style="background:${escapeHtml(firstHex)};"></span>${escapeHtml(t("ui.modal.card.backup_badge", { slots: slotsLabel }))}</span>`;
+} else if (isShortSpool || isLowSpool) {
+const noBkTip = t("ui.modal.card.backup_none_tip", { mode: modeLbl });
+noBackupWarnText = noBkTip;
+backupEval = { slotsLabel: "", availG: null, coversDeficit: false, stillShortG: deficitG, modeLbl };
+extraBadgeHtml = `<span class="badge warn backup-spool-badge" data-tooltip="${escapeHtml(noBkTip)}" aria-label="${escapeHtml(noBkTip)}">${escapeHtml(t("ui.modal.card.backup_none"))}</span>`;
+}
+return { backupEval, extraBadgeHtml, noBackupWarnText };
+}
+
+function buildExternalSpoolCardContent(fil, fmtG, checkSvgHtml) {
+const allSpools = Array.isArray(currentState.spoolman_spools) ? currentState.spoolman_spools : [];
+const selExtId = (currentState.external_spool_id !== null && currentState.external_spool_id !== undefined && Number(currentState.external_spool_id) > 0)
+? Number(currentState.external_spool_id)
+: null;
+const selSpool = selExtId ? (allSpools.find(sp => Number(sp.spool_id) === selExtId) || null) : null;
+const sFamExt = normalizeMaterialFamily(fil.material || "");
+const sortedSpools = allSpools.slice().sort((a, b) => {
+const aMatch = sFamExt && normalizeMaterialFamily(a.material || "") === sFamExt ? 0 : 1;
+const bMatch = sFamExt && normalizeMaterialFamily(b.material || "") === sFamExt ? 0 : 1;
+if (aMatch !== bMatch) return aMatch - bMatch;
+return Number(a.spool_id || 0) - Number(b.spool_id || 0);
+});
+const noneSel = !selSpool;
+const noneBg = "#475569";
+const noneFg = "#FFFFFF";
+const extMenuParts = [
+`<button type="button" role="option" aria-selected="${noneSel ? "true" : "false"}"
+class="slot-color-option${noneSel ? " is-selected" : ""}"
+style="background-color:${noneBg};color:${noneFg};"
+onclick="selectExternalSpool(null, event)">
+<span class="slot-opt-main">
+<span class="slot-swatch-ring is-empty"></span>
+<span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: t("ui.modal.ext.no_tracking"), line2: t("ui.modal.ext.no_tracking_sub") })}</span>
+</span>
+<span class="slot-opt-meta">${noneSel ? checkSvgHtml : ""}</span>
+</button>`
+];
+sortedSpools.forEach(sp => {
+const spId = Number(sp.spool_id);
+const isSelSp = !!selSpool && Number(selSpool.spool_id) === spId;
+const spHex = safeHexColor(sp.color_hex, "#475569");
+const spFg = computeContrastTextColor(spHex);
+const remTxt = (sp.remaining_weight !== null && sp.remaining_weight !== undefined && Number.isFinite(Number(sp.remaining_weight)))
+? `${Number(sp.remaining_weight).toFixed(0)} g`
+: "";
+const subParts = [`#${spId}`, sp.material || "", remTxt].filter(Boolean);
+extMenuParts.push(`
+<button type="button" role="option" aria-selected="${isSelSp ? "true" : "false"}"
+class="slot-color-option${isSelSp ? " is-selected" : ""}"
+style="background-color:${spHex};color:${spFg};"
+onclick="selectExternalSpool(${spId}, event)">
+<span class="slot-opt-main">
+<span class="slot-swatch-ring" style="background:${spHex};"></span>
+<span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: sp.display_name || ("#" + spId), line2: subParts.join(" · ") })}</span>
+</span>
+<span class="slot-opt-meta">${isSelSp ? checkSvgHtml : ""}</span>
+</button>
+`);
+});
+
+let predDividerHtml = "";
+let predMetricsHtml = "";
+if (selSpool) {
+const spHex = safeHexColor(selSpool.color_hex, "#475569");
+const spFg = computeContrastTextColor(spHex);
+const remTxt = (selSpool.remaining_weight !== null && selSpool.remaining_weight !== undefined && Number.isFinite(Number(selSpool.remaining_weight)))
+? `${Number(selSpool.remaining_weight).toFixed(0)} g`
+: "";
+const subParts = [`#${selSpool.spool_id}`, selSpool.material || "", remTxt].filter(Boolean);
+const availG = (selSpool.remaining_weight !== null && selSpool.remaining_weight !== undefined && Number.isFinite(Number(selSpool.remaining_weight)))
+? Number(selSpool.remaining_weight)
+: null;
+const densExt = resolveFilamentDensityJs(fil, selSpool);
+const printG = resolveFilamentPrintUsageJs(fil, densExt);
+if (availG !== null) {
+const remAfter = printG !== null ? (availG - printG) : null;
+const resG = Number(currentState.prediction_reserve_g !== undefined ? currentState.prediction_reserve_g : 15);
+const capG = (selSpool.capacity_weight && Number(selSpool.capacity_weight) > 0) ? Number(selSpool.capacity_weight) : (availG > 0 ? availG : 1000);
+const beforePct = Math.max(0, Math.min(100, (availG / capG) * 100)).toFixed(1);
+const afterPct = remAfter !== null ? Math.max(0, Math.min(100, (Math.max(0, remAfter) / capG) * 100)).toFixed(1) : beforePct;
+const isShort = remAfter !== null && remAfter < -1e-6;
+const isLow = !isShort && remAfter !== null && remAfter < resG - 1e-6;
+const valCls = isShort ? "is-short" : (isLow ? "is-low" : "");
+const isLightSp = computeRelativeLuminance(spHex) > 0.78;
+const afterCol = isShort ? "var(--danger)" : spHex;
+const beforeBg = isLightSp ? "#1e293b" : spHex;
+const trackStyle = isLightSp ? ' style="background:#cbd5e1;"' : "";
+predDividerHtml = `<div class="fil-pred-divider"><div class="prediction-bar-track${isLightSp ? " is-light-spool" : ""}"${trackStyle}><div class="prediction-bar-before${isLightSp ? " is-light-spool" : ""}" style="width:${beforePct}%;background:${beforeBg};${isLightSp ? "opacity:0.9;" : ""}"></div><div class="prediction-bar-after${isLightSp ? " is-light-spool" : ""}" style="width:${afterPct}%;background:${afterCol};"></div></div></div>`;
+let noteHtml = "";
+if (isShort) {
+noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.warn_short", { deficit: Math.abs(remAfter).toFixed(1) }))}</div>`;
+} else if (isLow) {
+noteHtml = `<div class="prediction-note is-low">${escapeHtml(t("ui.modal.pred.warn_low", { rem: remAfter.toFixed(1), reserve: resG.toFixed(0) }))}</div>`;
+}
+predMetricsHtml = `
+<div class="prediction-metrics">
+<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.avail"))}</div><div class="prediction-metric-val">${fmtG(availG)}</div></div>
+<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.print"))}</div><div class="prediction-metric-val ${valCls}">${fmtG(printG)}</div></div>
+<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.after"))}</div><div class="prediction-metric-val ${valCls}">${fmtG(remAfter)}</div></div>
+</div>
+${noteHtml}
+`;
+}
+return {
+ariaSelectLabel: t("ui.modal.ext.select_aria"),
+menuItemsHtml: extMenuParts.join(""),
+trigColors: { bgHex: spHex, fgHex: spFg, isEmpty: false },
+trigLabelHtml: renderSlotDropdownLabelHtml({ line1: selSpool.display_name || ("#" + selSpool.spool_id), line2: subParts.join(" · ") }),
+trigRingStyle: `style="background:${spHex};"`,
+trigStyleAttr: `style="background-color:${spHex};color:${spFg};"`,
+cardLeftBadgeClass: "loaded",
+cardLeftBadgeLabel: t("ui.modal.ext.tracking_badge", { id: selSpool.spool_id }),
+clearCompactStatus: false,
+predDividerHtml,
+predMetricsHtml
+};
+}
+return {
+ariaSelectLabel: t("ui.modal.ext.select_aria"),
+menuItemsHtml: extMenuParts.join(""),
+trigColors: { bgHex: noneBg, fgHex: noneFg, isEmpty: true },
+trigLabelHtml: renderSlotDropdownLabelHtml({ line1: t("ui.modal.ext.no_tracking"), line2: t("ui.modal.ext.no_tracking_sub") }),
+trigRingStyle: "",
+trigStyleAttr: `style="background-color:${noneBg};color:${noneFg};"`,
+cardLeftBadgeClass: "info",
+cardLeftBadgeLabel: t("ui.modal.map.ext_spool_badge"),
+clearCompactStatus: true,
+predDividerHtml: "",
+predMetricsHtml: ""
+};
+}
+
+function buildAceSlotCardPredictionHtml(filUsed, predItem, predData, assignedSlot, filHex, backupEval, fmtG, reasonMap) {
+if (!filUsed || !predItem) {
+return { predDividerHtml: "", predMetricsHtml: "" };
+}
+const pStatus = predItem.status;
+const valCls = pStatus === "insufficient" ? "is-short" : (pStatus === "low" ? "is-low" : "");
+const beforePct = predItem.remaining_pct_before !== null ? predItem.remaining_pct_before.toFixed(1) : "0";
+const afterPct = predItem.remaining_pct_after !== null ? predItem.remaining_pct_after.toFixed(1) : "0";
+const spoolHex = escapeHtml(predItem.hex_color || (assignedSlot ? resolveSlotColorHex(assignedSlot, filHex) : filHex));
+const isLightSpool = computeRelativeLuminance(spoolHex) > 0.78;
+const afterCol = pStatus === "insufficient" ? "var(--danger)" : spoolHex;
+const trackCls = isLightSpool ? "prediction-bar-track is-light-spool" : "prediction-bar-track";
+const beforeCls = isLightSpool ? "prediction-bar-before is-light-spool" : "prediction-bar-before";
+const afterCls = isLightSpool ? "prediction-bar-after is-light-spool" : "prediction-bar-after";
+const beforeBg = isLightSpool ? "#1e293b" : spoolHex;
+const beforeOpStyle = isLightSpool ? "opacity:0.9;" : "";
+const afterBorderStyle = (isLightSpool && pStatus !== "insufficient" && Number(afterPct) > 0) ? "border:1px solid #64748b;" : "";
+const trackStyle = isLightSpool ? ' style="background:#cbd5e1;"' : "";
+const barHtml = predItem.remaining_pct_before !== null
+? `<div class="${trackCls}"${trackStyle}><div class="${beforeCls}" style="width:${beforePct}%;background:${beforeBg};${beforeOpStyle}"></div><div class="${afterCls}" style="width:${afterPct}%;background:${afterCol};${afterBorderStyle}"></div></div>`
+: `<div class="${trackCls}"${trackStyle}></div>`;
+const predDividerHtml = `
+<div class="fil-pred-divider" data-slot="${predItem.slot_tool}" data-pred-status="${escapeHtml(pStatus)}">
+${barHtml}
+</div>
+`;
+let noteHtml = "";
+if (pStatus === "insufficient") {
+const defStr = Number(predItem.deficit_g || 0).toFixed(1);
+if (backupEval && backupEval.slotsLabel) {
+if (backupEval.coversDeficit) {
+noteHtml = `<div class="prediction-note is-ok"><span class="is-short-part">${escapeHtml(t("ui.modal.pred.short_prefix", { deficit: defStr }))}</span> ${escapeHtml(t("ui.modal.pred.backup_ok_tail", { slots: backupEval.slotsLabel, avail: backupEval.availG.toFixed(1) }))}</div>`;
+} else if (backupEval.availG !== null) {
+noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.backup_short", { deficit: defStr, slots: backupEval.slotsLabel, avail: backupEval.availG.toFixed(1), still_short: backupEval.stillShortG.toFixed(1) }))}</div>`;
+} else {
+noteHtml = `<div class="prediction-note is-low">${escapeHtml(t("ui.modal.pred.backup_unknown", { deficit: defStr, slots: backupEval.slotsLabel }))}</div>`;
+}
+} else if (backupEval && !backupEval.slotsLabel) {
+noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.backup_none", { deficit: defStr, mode: backupEval.modeLbl }))}</div>`;
+} else {
+noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.warn_short", { deficit: defStr }))}</div>`;
+}
+} else if (pStatus === "low") {
+noteHtml = `<div class="prediction-note is-low">${escapeHtml(t("ui.modal.pred.warn_low", { rem: Number(predItem.remaining_after_g || 0).toFixed(1), reserve: Number((predData && predData.reserve_g) || 0).toFixed(0) }))}</div>`;
+} else if (pStatus === "unknown") {
+const rKey = reasonMap[predItem.reason] || "ui.modal.pred.reason_unreliable";
+noteHtml = `<div class="prediction-note">${escapeHtml(t(rKey))}</div>`;
+}
+const fullMetricsTip = [
+`${t("ui.modal.pred.avail")}: ${fmtG(predItem.available_weight_g)}`,
+`${t("ui.modal.pred.print")}: ${fmtG(predItem.print_usage_g)}`,
+`${t("ui.modal.pred.purge")}: ${fmtG(predItem.purge_usage_g)}`,
+`${t("ui.modal.pred.total")}: ${fmtG(predItem.total_usage_g)}`,
+`${t("ui.modal.pred.after")}: ${fmtG(predItem.remaining_after_g)}`
+].join(" | ");
+const predMetricsHtml = `
+<div class="prediction-metrics" title="${escapeHtml(fullMetricsTip)}">
+<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.avail"))}</div><div class="prediction-metric-val">${fmtG(predItem.available_weight_g)}</div></div>
+<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.purge"))}</div><div class="prediction-metric-val">${fmtG(predItem.purge_usage_g)}</div></div>
+<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.total"))}</div><div class="prediction-metric-val ${valCls}">${fmtG(predItem.total_usage_g)}</div></div>
+</div>
+${noteHtml}
+`;
+return { predDividerHtml, predMetricsHtml };
+}
+
+function renderMappingUsagePopover(activeFils, slotByTool, predData) {
+const usageWrap = document.getElementById("mappingUsageInfoWrap");
+const usageBadge = document.getElementById("mappingUsageInfoBadge");
+const usagePop = document.getElementById("mappingUsagePopover");
+if (!usageWrap || !usageBadge || !usagePop) return;
+
+const hasGcode = !!String(currentState.last_gcode_path || "").trim();
+if (!hasGcode || activeFils.length === 0) {
+usageWrap.style.display = "none";
+usageBadge.setAttribute("title", "");
+usagePop.innerHTML = "";
+return;
+}
+const ppInfo = (currentState.last_postprocess_info && typeof currentState.last_postprocess_info === "object")
+? currentState.last_postprocess_info
+: {};
+const evs = Array.isArray(ppInfo.events) ? ppInfo.events : [];
+const purgeVolBySlicerTool = {};
+evs.forEach(ev => {
+if (!ev || typeof ev !== "object") return;
+const nt = Number(ev.new_slicer_tool);
+const vm = Number(ev.volume_mm3 || 0);
+if (Number.isFinite(nt) && Number.isFinite(vm) && vm > 0) {
+purgeVolBySlicerTool[nt] = (purgeVolBySlicerTool[nt] || 0) + vm;
+}
+});
+const stEst = (predData && predData.startup_purge_estimate && typeof predData.startup_purge_estimate === "object")
+? predData.startup_purge_estimate
+: null;
+const g9111STool = (ppInfo.g9111StartSlicerTool !== null && ppInfo.g9111StartSlicerTool !== undefined)
+? Number(ppInfo.g9111StartSlicerTool)
+: null;
+let totalPrintG = 0;
+let printKnown = true;
+let totalPurgeG = 0;
+let purgeKnown = true;
+const extHtmlParts = [];
+
+activeFils.forEach(fil => {
+const sTool = Number(fil.slicer_tool);
+const mapped = (currentState.tool_map && currentState.tool_map[sTool] !== undefined)
+? Number(currentState.tool_map[sTool])
+: sTool;
+const slObj = slotByTool[mapped];
+const spObj = (slObj && slObj.spoolman && typeof slObj.spoolman === "object") ? slObj.spoolman : null;
+const dens = resolveFilamentDensityJs(fil, spObj);
+const pG = resolveFilamentPrintUsageJs(fil, dens);
+if (pG === null) printKnown = false;
+else totalPrintG += pG;
+let purG = null;
+const pVol = purgeVolBySlicerTool[sTool] || 0;
+if (dens !== null) purG = (pVol / 1000.0) * dens;
+else if (pVol === 0) purG = 0;
+else purgeKnown = false;
+if (stEst && stEst.active && g9111STool === sTool && stEst.grams !== null && stEst.grams !== undefined) {
+purG = (purG !== null ? purG : 0) + Number(stEst.grams);
+} else if (stEst && stEst.active && g9111STool === sTool && (stEst.grams === null || stEst.grams === undefined)) {
+purgeKnown = false;
+}
+if (purG !== null) totalPurgeG += purG;
+const totG = (pG !== null && purG !== null) ? (pG + purG) : null;
+const matTxt = String(fil.material || "—");
+const pTxt = pG !== null ? (pG.toFixed(1) + " g") : "—";
+const purTxt = purG !== null ? (purG.toFixed(1) + " g") : "—";
+const totTxt = totG !== null ? (totG.toFixed(1) + " g") : "—";
+extHtmlParts.push(
+`<div class="usage-info-pop-ext"><span>${filamentColorDot(sTool)} T${sTool} (${escapeHtml(matTxt)})</span><span>${escapeHtml(pTxt)} + ${escapeHtml(purTxt)} = <strong>${escapeHtml(totTxt)}</strong></span></div>`
+);
+});
+
+const printSumStr = printKnown ? (totalPrintG.toFixed(1) + " g") : "—";
+const purgeSumBase = purgeKnown ? (totalPurgeG.toFixed(1) + " g") : "—";
+const purgeNote = (stEst && stEst.active && Number(stEst.length_mm || 0) > 0)
+? (" (" + t("ui.modal.job.purge_startup_added", { len: Math.round(Number(stEst.length_mm)) }) + ")")
+: ((stEst && stEst.skipped) ? (" (" + t("ui.modal.job.purge_startup_skipped") + ")") : "");
+const purgeSumStr = purgeSumBase + purgeNote;
+const totalSumStr = (printKnown && purgeKnown) ? ((totalPrintG + totalPurgeG).toFixed(1) + " g") : "—";
+
+usageBadge.removeAttribute("title");
+usagePop.innerHTML = `
+<div class="usage-info-pop-title">${escapeHtml(t("ui.map.usage_info_heading"))}</div>
+<div class="usage-info-pop-row"><span>${escapeHtml(t("ui.map.usage_info_print"))}</span><strong>${escapeHtml(printSumStr)}</strong></div>
+<div class="usage-info-pop-row"><span>${escapeHtml(t("ui.map.usage_info_purge"))}</span><strong>${escapeHtml(purgeSumStr)}</strong></div>
+<div class="usage-info-pop-row"><span>${escapeHtml(t("ui.map.usage_info_total"))}</span><strong>${escapeHtml(totalSumStr)}</strong></div>
+<div class="usage-info-pop-sep"></div>
+<div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-weight:700;">${escapeHtml(t("ui.map.usage_info_ext"))}</div>
+${extHtmlParts.join("")}
+`;
+usageWrap.style.display = "inline-flex";
+}
+
+function updateMappingSummaryAndMismatchGate(summaryBar, extBypass, activeFils, errCount, warnCount, summaryIssues, mismatchDescriptions) {
+const issueTip = summaryIssues.join("\\n");
+const sendBtnEl = document.getElementById("btnModalSendPrint");
+const sendWarnEl = (sendBtnEl && sendBtnEl.querySelector) ? sendBtnEl.querySelector(".btn-warn-circle") : null;
+const hasSummaryAlerts = !extBypass && (errCount > 0 || warnCount > 0);
+if (sendWarnEl) sendWarnEl.style.display = hasSummaryAlerts ? "inline-flex" : "none";
+if (sendBtnEl) {
+if (hasSummaryAlerts && issueTip) sendBtnEl.setAttribute("data-tooltip", issueTip);
+else if (sendBtnEl.removeAttribute) sendBtnEl.removeAttribute("data-tooltip");
+}
+if (summaryBar) {
+if (extBypass && activeFils.length > 0) {
+summaryBar.innerHTML = `<span class="badge info">${escapeHtml(t("ui.modal.map.ext_spool_badge"))}</span>`;
+} else if (errCount > 0) {
+const errAttr = issueTip ? ` data-tooltip="${escapeHtml(issueTip)}"` : "";
+summaryBar.innerHTML = `<span class="badge danger sum-warn-badge"${errAttr}>${escapeHtml(t("ui.map.sum_err_badge", { count: errCount }))}</span>`;
+} else if (warnCount > 0) {
+const warnAttr = issueTip ? ` data-tooltip="${escapeHtml(issueTip)}"` : "";
+summaryBar.innerHTML = `<span class="badge warn sum-warn-badge"${warnAttr}>${escapeHtml(t("ui.map.sum_warn_badge", { count: warnCount }))}</span>`;
+} else if (activeFils.length === 0) {
+summaryBar.innerHTML = `<span class="badge warn">0</span>`;
+} else {
+summaryBar.innerHTML = `<span class="badge ok">${escapeHtml(t("ui.map.sum_ok_badge"))}</span>`;
+}
+}
+
+const hasMismatch = mismatchDescriptions.length > 0;
+const ppInfoNoz = (currentState.last_postprocess_info && typeof currentState.last_postprocess_info === "object") ? currentState.last_postprocess_info : {};
+const metaNoz = ppInfoNoz.job_metadata || currentState.last_job_metadata || {};
+const stNoz = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const slicerNoz = Number(metaNoz.nozzle_diameter || 0);
+const printerNoz = Number(stNoz.printer_nozzle_diameter || 0);
+const hasNozzleMismatch = Number.isFinite(slicerNoz) && slicerNoz > 0 && Number.isFinite(printerNoz) && printerNoz > 0 && Math.abs(slicerNoz - printerNoz) > 0.015;
+const hasAnyRiskWarning = hasMismatch || hasNozzleMismatch;
+const requireRiskAck = currentState.require_risk_confirmation !== false;
+
+const gateBox = document.getElementById("modalMismatchGate");
+const gateRow = document.getElementById("modalMismatchRow");
+const gateList = document.getElementById("modalMismatchList");
+const nozRow = document.getElementById("modalNozzleRow");
+const nozDetail = document.getElementById("modalNozzleDetail");
+const riskConfirmLbl = document.getElementById("modalRiskConfirmLabel");
+const gateChk = document.getElementById("chkConfirmMaterialMismatch");
+
+if (gateRow) gateRow.classList.toggle("visible", hasMismatch);
+if (gateList) gateList.textContent = hasMismatch ? mismatchDescriptions.join(" · ") : "";
+if (nozRow) nozRow.classList.toggle("visible", hasNozzleMismatch);
+if (nozDetail) nozDetail.textContent = hasNozzleMismatch ? t("ui.modal.nozzle_gate.detail", { slicer: slicerNoz, printer: printerNoz }) : "";
+if (riskConfirmLbl) riskConfirmLbl.style.display = requireRiskAck ? "inline-flex" : "none";
+if (gateBox) {
+if (hasAnyRiskWarning) {
+gateBox.classList.add("visible");
+if (gateChk) gateChk.checked = !!currentState.material_mismatch_confirmed;
+} else {
+gateBox.classList.remove("visible");
+}
+}
+
+const riskAcked = !requireRiskAck || !!(gateChk && gateChk.checked);
+currentState._modalBlockedByNozzle = hasNozzleMismatch && !riskAcked;
+currentState._modalBlockedByMismatch = hasMismatch && !riskAcked;
+currentState._modalBlockedByErrors = errCount > 0;
+updateModalSendActionUi();
+updateThumbnailMappedColors();
+}
+
 function renderMappingTable() {
 const cardsContainer = document.getElementById("modalMappingCards");
 const summaryBar = document.getElementById("mappingSummaryBar");
@@ -17871,14 +18619,7 @@ const optLabelHtml = renderSlotDropdownLabelHtml(optLines);
 const optRingStyle = optColors.isEmpty ? "" : `style="background:${optColors.bgHex};"`;
 const optStyleAttr = `style="background-color:${optColors.bgHex};color:${optColors.fgHex};"`;
 const optRfidHtml = (slotInfo && slotInfo.rfid) ? `<span class="slot-rfid-tag">RFID</span>` : "";
-precomputedSlotOptions.push({
-tIdx: tIdx,
-optColors: optColors,
-optLabelHtml: optLabelHtml,
-optRingStyle: optRingStyle,
-optStyleAttr: optStyleAttr,
-optRfidHtml: optRfidHtml
-});
+precomputedSlotOptions.push({ tIdx, optColors, optLabelHtml, optRingStyle, optStyleAttr, optRfidHtml });
 }
 
 const predData = (typeof computePreprintFilamentPredictionLocal === "function")
@@ -17923,9 +18664,7 @@ mappedUsedG[m] = (mappedUsedG[m] || 0) + Math.max(0, Number(fil.used_g || 0));
 const klipperOff = isKlipperAceDisabled();
 const extBypass = isExternalSpoolBypassActive();
 const aceActionsEl = document.getElementById("mappingAceActions");
-if (aceActionsEl) {
-aceActionsEl.style.display = extBypass ? "none" : "flex";
-}
+if (aceActionsEl) aceActionsEl.style.display = extBypass ? "none" : "flex";
 const extBanner = document.getElementById("modalExternalSpoolBanner");
 const extText = document.getElementById("modalExternalSpoolText");
 const btnSwitchAce = document.getElementById("btnSwitchBackToAce");
@@ -18014,71 +18753,10 @@ if (spInfo && spInfo.conflict) {
 warnCount++;
 extraLeftBadgesHtml += `<span class="badge warn">${escapeHtml(t("ui.modal.card.conflict_badge", { count: Number(spInfo.conflict_count || 2) }))}</span>`;
 }
-let noBackupWarnText = "";
-if (filUsed && !extBypass && isMoonrakerOnline() && endlessSpoolDraft.enabled && assignedSlot) {
-let bkChain = findEndlessSpoolBackupChain(slots, mapped, endlessSpoolDraft.mode);
-let driverConfirmed = false;
-const stLiveEs = (currentState && currentState.ace_status) ? currentState.ace_status : {};
-const drvNext = (stLiveEs.endless_spool_next_tool !== undefined && stLiveEs.endless_spool_next_tool !== null)
-? Number(stLiveEs.endless_spool_next_tool)
-: -1;
-if (!endlessSpoolDraft.dirty && !!stLiveEs.endless_spool_enabled && Number(stLiveEs.current_index) === mapped && drvNext >= 0 && slotByTool[drvNext]) {
-driverConfirmed = true;
-bkChain = [slotByTool[drvNext]].concat(bkChain.filter(c => Number(c.tool) !== drvNext));
-}
-const modeLbl = endlessSpoolDraft.mode === "material"
-? t("ui.modal.opt.endless_mode_material")
-: (endlessSpoolDraft.mode === "next" ? t("ui.modal.opt.endless_mode_next") : t("ui.modal.opt.endless_mode_exact"));
-const deficitG = (predItem && predItem.status === "insufficient")
-? Math.max(0, Number(predItem.deficit_g || 0))
-: 0;
-if (bkChain.length > 0) {
-const usedChain = [];
-let sumAvail = 0;
-let anyUnknown = false;
-if (deficitG > 0) {
-for (const cand of bkChain) {
-usedChain.push(cand);
-const rawW = (cand.spoolman && cand.spoolman.remaining_weight !== null && cand.spoolman.remaining_weight !== undefined && Number.isFinite(Number(cand.spoolman.remaining_weight)))
-? Number(cand.spoolman.remaining_weight)
-: null;
-if (rawW === null) {
-anyUnknown = true;
-break;
-}
-sumAvail += rawW;
-if (sumAvail >= deficitG - 1e-6) break;
-}
-} else {
-const firstCand = bkChain[0];
-usedChain.push(firstCand);
-const rawW = (firstCand.spoolman && firstCand.spoolman.remaining_weight !== null && firstCand.spoolman.remaining_weight !== undefined && Number.isFinite(Number(firstCand.spoolman.remaining_weight)))
-? Number(firstCand.spoolman.remaining_weight)
-: null;
-if (rawW === null) anyUnknown = true;
-else sumAvail = rawW;
-}
-const slotsLabel = usedChain.map(c => `T${Number(c.tool)}`).join(" → ");
-const firstHex = safeHexColor(resolveSlotColorHex(usedChain[0], "#64748B"), "#64748B");
-const matLabel = usedChain[0].material || "?";
-const bkAvailTotal = anyUnknown ? null : sumAvail;
-const bkRem = bkAvailTotal !== null ? ` · ${bkAvailTotal.toFixed(0)} g` : "";
-const stillShortG = (deficitG > 0 && bkAvailTotal !== null) ? Math.max(0, deficitG - bkAvailTotal) : 0;
-const coversDeficit = deficitG > 0 && bkAvailTotal !== null && bkAvailTotal >= deficitG - 1e-6;
-backupEval = { slotsLabel, availG: bkAvailTotal, coversDeficit, stillShortG, modeLbl };
-const tipKey = stillShortG > 1e-6
-? "ui.modal.card.backup_short_tip"
-: ((driverConfirmed && usedChain.length === 1) ? "ui.modal.card.backup_tip_driver" : "ui.modal.card.backup_tip");
-const bkTip = t(tipKey, { mode: modeLbl, slots: slotsLabel, mat: matLabel, rem: bkRem, still_short: stillShortG.toFixed(1) });
-const bkCls = stillShortG > 1e-6 ? "warn" : "ok";
-extraLeftBadgesHtml += `<span class="badge ${bkCls} backup-spool-badge" data-tooltip="${escapeHtml(bkTip)}" aria-label="${escapeHtml(bkTip)}"><span class="backup-swatch-dot" style="background:${escapeHtml(firstHex)};"></span>${escapeHtml(t("ui.modal.card.backup_badge", { slots: slotsLabel }))}</span>`;
-} else if (isShortSpool || isLowSpool) {
-const noBkTip = t("ui.modal.card.backup_none_tip", { mode: modeLbl });
-noBackupWarnText = noBkTip;
-backupEval = { slotsLabel: "", availG: null, coversDeficit: false, stillShortG: deficitG, modeLbl };
-extraLeftBadgesHtml += `<span class="badge warn backup-spool-badge" data-tooltip="${escapeHtml(noBkTip)}" aria-label="${escapeHtml(noBkTip)}">${escapeHtml(t("ui.modal.card.backup_none"))}</span>`;
-}
-}
+const bkRes = evaluateMappingEndlessBackup(slots, slotByTool, mapped, assignedSlot, predItem, isShortSpool, isLowSpool);
+backupEval = bkRes.backupEval;
+extraLeftBadgesHtml += bkRes.extraBadgeHtml;
+const noBackupWarnText = bkRes.noBackupWarnText;
 
 if (isEmpty) {
 errCount++;
@@ -18134,7 +18812,7 @@ if (cardsContainer && (showUnused || filUsed)) {
 let trigColors;
 let trigLabelHtml;
 let trigRingStyle;
-let trigMismatchClass = cardStateClass === "card-mismatch" ? " is-mismatch" : "";
+const trigMismatchClass = cardStateClass === "card-mismatch" ? " is-mismatch" : "";
 let trigStyleAttr;
 let menuItemsHtml = "";
 let predDividerHtml = "";
@@ -18144,113 +18822,18 @@ let cardLeftBadgeLabel = srcLabel;
 let ariaSelectLabel = t("ui.modal.btn.slot_select_aria", { tool: sTool });
 
 if (extBypass && filUsed) {
-ariaSelectLabel = t("ui.modal.ext.select_aria");
-const allSpools = Array.isArray(currentState.spoolman_spools) ? currentState.spoolman_spools : [];
-const selExtId = (currentState.external_spool_id !== null && currentState.external_spool_id !== undefined && Number(currentState.external_spool_id) > 0)
-? Number(currentState.external_spool_id)
-: null;
-const selSpool = selExtId ? (allSpools.find(sp => Number(sp.spool_id) === selExtId) || null) : null;
-const sFamExt = normalizeMaterialFamily(fil.material || "");
-const sortedSpools = allSpools.slice().sort((a, b) => {
-const aMatch = sFamExt && normalizeMaterialFamily(a.material || "") === sFamExt ? 0 : 1;
-const bMatch = sFamExt && normalizeMaterialFamily(b.material || "") === sFamExt ? 0 : 1;
-if (aMatch !== bMatch) return aMatch - bMatch;
-return Number(a.spool_id || 0) - Number(b.spool_id || 0);
-});
-const noneSel = !selSpool;
-const noneBg = "#475569";
-const noneFg = "#FFFFFF";
-const extMenuParts = [
-`<button type="button" role="option" aria-selected="${noneSel ? "true" : "false"}"
-class="slot-color-option${noneSel ? " is-selected" : ""}"
-style="background-color:${noneBg};color:${noneFg};"
-onclick="selectExternalSpool(null, event)">
-<span class="slot-opt-main">
-<span class="slot-swatch-ring is-empty"></span>
-<span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: t("ui.modal.ext.no_tracking"), line2: t("ui.modal.ext.no_tracking_sub") })}</span>
-</span>
-<span class="slot-opt-meta">${noneSel ? checkSvgHtml : ""}</span>
-</button>`
-];
-sortedSpools.forEach(sp => {
-const spId = Number(sp.spool_id);
-const isSelSp = !!selSpool && Number(selSpool.spool_id) === spId;
-const spHex = safeHexColor(sp.color_hex, "#475569");
-const spFg = computeContrastTextColor(spHex);
-const remTxt = (sp.remaining_weight !== null && sp.remaining_weight !== undefined && Number.isFinite(Number(sp.remaining_weight)))
-? `${Number(sp.remaining_weight).toFixed(0)} g`
-: "";
-const subParts = [`#${spId}`, sp.material || "", remTxt].filter(Boolean);
-extMenuParts.push(`
-<button type="button" role="option" aria-selected="${isSelSp ? "true" : "false"}"
-class="slot-color-option${isSelSp ? " is-selected" : ""}"
-style="background-color:${spHex};color:${spFg};"
-onclick="selectExternalSpool(${spId}, event)">
-<span class="slot-opt-main">
-<span class="slot-swatch-ring" style="background:${spHex};"></span>
-<span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: sp.display_name || ("#" + spId), line2: subParts.join(" · ") })}</span>
-</span>
-<span class="slot-opt-meta">${isSelSp ? checkSvgHtml : ""}</span>
-</button>
-`);
-});
-menuItemsHtml = extMenuParts.join("");
-if (selSpool) {
-const spHex = safeHexColor(selSpool.color_hex, "#475569");
-const spFg = computeContrastTextColor(spHex);
-const remTxt = (selSpool.remaining_weight !== null && selSpool.remaining_weight !== undefined && Number.isFinite(Number(selSpool.remaining_weight)))
-? `${Number(selSpool.remaining_weight).toFixed(0)} g`
-: "";
-const subParts = [`#${selSpool.spool_id}`, selSpool.material || "", remTxt].filter(Boolean);
-trigColors = { bgHex: spHex, fgHex: spFg, isEmpty: false };
-trigLabelHtml = renderSlotDropdownLabelHtml({ line1: selSpool.display_name || ("#" + selSpool.spool_id), line2: subParts.join(" · ") });
-trigRingStyle = `style="background:${spHex};"`;
-trigStyleAttr = `style="background-color:${spHex};color:${spFg};"`;
-cardLeftBadgeClass = "loaded";
-cardLeftBadgeLabel = t("ui.modal.ext.tracking_badge", { id: selSpool.spool_id });
-const availG = (selSpool.remaining_weight !== null && selSpool.remaining_weight !== undefined && Number.isFinite(Number(selSpool.remaining_weight)))
-? Number(selSpool.remaining_weight)
-: null;
-const densExt = resolveFilamentDensityJs(fil, selSpool);
-const printG = resolveFilamentPrintUsageJs(fil, densExt);
-if (availG !== null) {
-const remAfter = printG !== null ? (availG - printG) : null;
-const resG = Number(currentState.prediction_reserve_g !== undefined ? currentState.prediction_reserve_g : 15);
-const capG = (selSpool.capacity_weight && Number(selSpool.capacity_weight) > 0) ? Number(selSpool.capacity_weight) : (availG > 0 ? availG : 1000);
-const beforePct = Math.max(0, Math.min(100, (availG / capG) * 100)).toFixed(1);
-const afterPct = remAfter !== null ? Math.max(0, Math.min(100, (Math.max(0, remAfter) / capG) * 100)).toFixed(1) : beforePct;
-const isShort = remAfter !== null && remAfter < -1e-6;
-const isLow = !isShort && remAfter !== null && remAfter < resG - 1e-6;
-const valCls = isShort ? "is-short" : (isLow ? "is-low" : "");
-const isLightSp = computeRelativeLuminance(spHex) > 0.78;
-const afterCol = isShort ? "var(--danger)" : spHex;
-const beforeBg = isLightSp ? "#1e293b" : spHex;
-const trackStyle = isLightSp ? ' style="background:#cbd5e1;"' : "";
-predDividerHtml = `<div class="fil-pred-divider"><div class="prediction-bar-track${isLightSp ? " is-light-spool" : ""}"${trackStyle}><div class="prediction-bar-before${isLightSp ? " is-light-spool" : ""}" style="width:${beforePct}%;background:${beforeBg};${isLightSp ? "opacity:0.9;" : ""}"></div><div class="prediction-bar-after${isLightSp ? " is-light-spool" : ""}" style="width:${afterPct}%;background:${afterCol};"></div></div></div>`;
-let noteHtml = "";
-if (isShort) {
-noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.warn_short", { deficit: Math.abs(remAfter).toFixed(1) }))}</div>`;
-} else if (isLow) {
-noteHtml = `<div class="prediction-note is-low">${escapeHtml(t("ui.modal.pred.warn_low", { rem: remAfter.toFixed(1), reserve: resG.toFixed(0) }))}</div>`;
-}
-predMetricsHtml = `
-<div class="prediction-metrics">
-<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.avail"))}</div><div class="prediction-metric-val">${fmtG(availG)}</div></div>
-<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.print"))}</div><div class="prediction-metric-val ${valCls}">${fmtG(printG)}</div></div>
-<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.after"))}</div><div class="prediction-metric-val ${valCls}">${fmtG(remAfter)}</div></div>
-</div>
-${noteHtml}
-`;
-}
-} else {
-trigColors = { bgHex: noneBg, fgHex: noneFg, isEmpty: true };
-trigLabelHtml = renderSlotDropdownLabelHtml({ line1: t("ui.modal.ext.no_tracking"), line2: t("ui.modal.ext.no_tracking_sub") });
-trigRingStyle = "";
-trigStyleAttr = `style="background-color:${noneBg};color:${noneFg};"`;
-cardLeftBadgeClass = "info";
-cardLeftBadgeLabel = t("ui.modal.map.ext_spool_badge");
-compactStatusBadgeHtml = "";
-}
+const extCard = buildExternalSpoolCardContent(fil, fmtG, checkSvgHtml);
+ariaSelectLabel = extCard.ariaSelectLabel;
+menuItemsHtml = extCard.menuItemsHtml;
+trigColors = extCard.trigColors;
+trigLabelHtml = extCard.trigLabelHtml;
+trigRingStyle = extCard.trigRingStyle;
+trigStyleAttr = extCard.trigStyleAttr;
+cardLeftBadgeClass = extCard.cardLeftBadgeClass;
+cardLeftBadgeLabel = extCard.cardLeftBadgeLabel;
+predDividerHtml = extCard.predDividerHtml;
+predMetricsHtml = extCard.predMetricsHtml;
+if (extCard.clearCompactStatus) compactStatusBadgeHtml = "";
 } else {
 const assignedDesc = (mapped >= 0 && mapped < maxSlot) ? precomputedSlotOptions[mapped] : null;
 trigColors = assignedDesc ? assignedDesc.optColors : getSlotDropdownColors(assignedSlot);
@@ -18261,7 +18844,6 @@ const menuItemsParts = [];
 for (let tIdx = 0; tIdx < maxSlot; tIdx++) {
 const opt = precomputedSlotOptions[tIdx];
 const isSel = mapped === tIdx;
-const optCheckHtml = isSel ? checkSvgHtml : "";
 menuItemsParts.push(`
 <button type="button" role="option" aria-selected="${isSel ? "true" : "false"}"
 class="slot-color-option${isSel ? " is-selected" : ""}"
@@ -18271,16 +18853,15 @@ onclick="selectSlotFromDropdown(${sTool}, ${tIdx}, event)">
 <span class="slot-swatch-ring${opt.optColors.isEmpty ? " is-empty" : ""}" ${opt.optRingStyle}></span>
 <span class="slot-opt-name">${opt.optLabelHtml}</span>
 </span>
-<span class="slot-opt-meta">${opt.optRfidHtml}${optCheckHtml}</span>
+<span class="slot-opt-meta">${opt.optRfidHtml}${isSel ? checkSvgHtml : ""}</span>
 </button>
 `);
 }
 if (mapped < 0 || mapped >= maxSlot) {
-const oobStyle = `style="background-color:#475569;color:#FFFFFF;"`;
 menuItemsParts.push(`
 <button type="button" role="option" aria-selected="true"
 class="slot-color-option is-selected"
-${oobStyle}
+style="background-color:#475569;color:#FFFFFF;"
 onclick="selectSlotFromDropdown(${sTool}, ${mapped}, event)">
 <span class="slot-opt-main">
 <span class="slot-swatch-ring is-empty"></span>
@@ -18291,68 +18872,9 @@ onclick="selectSlotFromDropdown(${sTool}, ${mapped}, event)">
 `);
 }
 menuItemsHtml = menuItemsParts.join("");
-
-if (filUsed && predItem) {
-const pStatus = predItem.status;
-const valCls = pStatus === "insufficient" ? "is-short" : (pStatus === "low" ? "is-low" : "");
-const beforePct = predItem.remaining_pct_before !== null ? predItem.remaining_pct_before.toFixed(1) : "0";
-const afterPct = predItem.remaining_pct_after !== null ? predItem.remaining_pct_after.toFixed(1) : "0";
-const spoolHex = escapeHtml(predItem.hex_color || (assignedSlot ? resolveSlotColorHex(assignedSlot, filHex) : filHex));
-const isLightSpool = computeRelativeLuminance(spoolHex) > 0.78;
-const afterCol = pStatus === "insufficient" ? "var(--danger)" : spoolHex;
-const trackCls = isLightSpool ? "prediction-bar-track is-light-spool" : "prediction-bar-track";
-const beforeCls = isLightSpool ? "prediction-bar-before is-light-spool" : "prediction-bar-before";
-const afterCls = isLightSpool ? "prediction-bar-after is-light-spool" : "prediction-bar-after";
-const beforeBg = isLightSpool ? "#1e293b" : spoolHex;
-const beforeOpStyle = isLightSpool ? "opacity:0.9;" : "";
-const afterBorderStyle = (isLightSpool && pStatus !== "insufficient" && Number(afterPct) > 0) ? "border:1px solid #64748b;" : "";
-const trackStyle = isLightSpool ? ' style="background:#cbd5e1;"' : "";
-const barHtml = predItem.remaining_pct_before !== null
-? `<div class="${trackCls}"${trackStyle}><div class="${beforeCls}" style="width:${beforePct}%;background:${beforeBg};${beforeOpStyle}"></div><div class="${afterCls}" style="width:${afterPct}%;background:${afterCol};${afterBorderStyle}"></div></div>`
-: `<div class="${trackCls}"${trackStyle}></div>`;
-predDividerHtml = `
-<div class="fil-pred-divider" data-slot="${predItem.slot_tool}" data-pred-status="${escapeHtml(pStatus)}">
-${barHtml}
-</div>
-`;
-let noteHtml = "";
-if (pStatus === "insufficient") {
-const defStr = Number(predItem.deficit_g || 0).toFixed(1);
-if (backupEval && backupEval.slotsLabel) {
-if (backupEval.coversDeficit) {
-noteHtml = `<div class="prediction-note is-ok"><span class="is-short-part">${escapeHtml(t("ui.modal.pred.short_prefix", { deficit: defStr }))}</span> ${escapeHtml(t("ui.modal.pred.backup_ok_tail", { slots: backupEval.slotsLabel, avail: backupEval.availG.toFixed(1) }))}</div>`;
-} else if (backupEval.availG !== null) {
-noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.backup_short", { deficit: defStr, slots: backupEval.slotsLabel, avail: backupEval.availG.toFixed(1), still_short: backupEval.stillShortG.toFixed(1) }))}</div>`;
-} else {
-noteHtml = `<div class="prediction-note is-low">${escapeHtml(t("ui.modal.pred.backup_unknown", { deficit: defStr, slots: backupEval.slotsLabel }))}</div>`;
-}
-} else if (backupEval && !backupEval.slotsLabel) {
-noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.backup_none", { deficit: defStr, mode: backupEval.modeLbl }))}</div>`;
-} else {
-noteHtml = `<div class="prediction-note is-short">${escapeHtml(t("ui.modal.pred.warn_short", { deficit: defStr }))}</div>`;
-}
-} else if (pStatus === "low") {
-noteHtml = `<div class="prediction-note is-low">${escapeHtml(t("ui.modal.pred.warn_low", { rem: Number(predItem.remaining_after_g || 0).toFixed(1), reserve: Number((predData && predData.reserve_g) || 0).toFixed(0) }))}</div>`;
-} else if (pStatus === "unknown") {
-const rKey = reasonMap[predItem.reason] || "ui.modal.pred.reason_unreliable";
-noteHtml = `<div class="prediction-note">${escapeHtml(t(rKey))}</div>`;
-}
-const fullMetricsTip = [
-`${t("ui.modal.pred.avail")}: ${fmtG(predItem.available_weight_g)}`,
-`${t("ui.modal.pred.print")}: ${fmtG(predItem.print_usage_g)}`,
-`${t("ui.modal.pred.purge")}: ${fmtG(predItem.purge_usage_g)}`,
-`${t("ui.modal.pred.total")}: ${fmtG(predItem.total_usage_g)}`,
-`${t("ui.modal.pred.after")}: ${fmtG(predItem.remaining_after_g)}`
-].join(" | ");
-predMetricsHtml = `
-<div class="prediction-metrics" title="${escapeHtml(fullMetricsTip)}">
-<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.avail"))}</div><div class="prediction-metric-val">${fmtG(predItem.available_weight_g)}</div></div>
-<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.purge"))}</div><div class="prediction-metric-val">${fmtG(predItem.purge_usage_g)}</div></div>
-<div class="prediction-metric"><div class="prediction-metric-lbl">${escapeHtml(t("ui.modal.pred.total"))}</div><div class="prediction-metric-val ${valCls}">${fmtG(predItem.total_usage_g)}</div></div>
-</div>
-${noteHtml}
-`;
-}
+const predHtml = buildAceSlotCardPredictionHtml(filUsed, predItem, predData, assignedSlot, filHex, backupEval, fmtG, reasonMap);
+predDividerHtml = predHtml.predDividerHtml;
+predMetricsHtml = predHtml.predMetricsHtml;
 }
 
 const arrowActiveClass = filUsed && cardStateClass !== "card-error" ? " is-mapped" : "";
@@ -18406,152 +18928,8 @@ cardsContainer.appendChild(card);
 }
 });
 
-const issueTip = summaryIssues.join("\\n");
-const sendBtnEl = document.getElementById("btnModalSendPrint");
-const sendWarnEl = (sendBtnEl && sendBtnEl.querySelector) ? sendBtnEl.querySelector(".btn-warn-circle") : null;
-const hasSummaryAlerts = !extBypass && (errCount > 0 || warnCount > 0);
-if (sendWarnEl) sendWarnEl.style.display = hasSummaryAlerts ? "inline-flex" : "none";
-if (sendBtnEl) {
-if (hasSummaryAlerts && issueTip) sendBtnEl.setAttribute("data-tooltip", issueTip);
-else if (sendBtnEl.removeAttribute) sendBtnEl.removeAttribute("data-tooltip");
-}
-if (summaryBar) {
-if (extBypass && activeFils.length > 0) {
-summaryBar.innerHTML = `<span class="badge info">${escapeHtml(t("ui.modal.map.ext_spool_badge"))}</span>`;
-} else if (errCount > 0) {
-const errAttr = issueTip ? ` data-tooltip="${escapeHtml(issueTip)}"` : "";
-summaryBar.innerHTML = `<span class="badge danger sum-warn-badge"${errAttr}>${escapeHtml(t("ui.map.sum_err_badge", { count: errCount }))}</span>`;
-} else if (warnCount > 0) {
-const warnAttr = issueTip ? ` data-tooltip="${escapeHtml(issueTip)}"` : "";
-summaryBar.innerHTML = `<span class="badge warn sum-warn-badge"${warnAttr}>${escapeHtml(t("ui.map.sum_warn_badge", { count: warnCount }))}</span>`;
-} else if (activeFils.length === 0) {
-summaryBar.innerHTML = `<span class="badge warn">0</span>`;
-} else {
-summaryBar.innerHTML = `<span class="badge ok">${escapeHtml(t("ui.map.sum_ok_badge"))}</span>`;
-}
-}
-
-// Green Usage Info Icon & Hover Breakdown Popover in Mapping Header
-const usageWrap = document.getElementById("mappingUsageInfoWrap");
-const usageBadge = document.getElementById("mappingUsageInfoBadge");
-const usagePop = document.getElementById("mappingUsagePopover");
-if (usageWrap && usageBadge && usagePop) {
-const hasGcode = !!String(currentState.last_gcode_path || "").trim();
-if (!hasGcode || activeFils.length === 0) {
-usageWrap.style.display = "none";
-usageBadge.setAttribute("title", "");
-usagePop.innerHTML = "";
-} else {
-const ppInfo = (currentState.last_postprocess_info && typeof currentState.last_postprocess_info === "object")
-? currentState.last_postprocess_info
-: {};
-const evs = Array.isArray(ppInfo.events) ? ppInfo.events : [];
-const purgeVolBySlicerTool = {};
-evs.forEach(ev => {
-if (!ev || typeof ev !== "object") return;
-const nt = Number(ev.new_slicer_tool);
-const vm = Number(ev.volume_mm3 || 0);
-if (Number.isFinite(nt) && Number.isFinite(vm) && vm > 0) {
-purgeVolBySlicerTool[nt] = (purgeVolBySlicerTool[nt] || 0) + vm;
-}
-});
-const stEst = (predData && predData.startup_purge_estimate && typeof predData.startup_purge_estimate === "object")
-? predData.startup_purge_estimate
-: null;
-const g9111STool = (ppInfo.g9111StartSlicerTool !== null && ppInfo.g9111StartSlicerTool !== undefined)
-? Number(ppInfo.g9111StartSlicerTool)
-: null;
-let totalPrintG = 0;
-let printKnown = true;
-let totalPurgeG = 0;
-let purgeKnown = true;
-const extLines = [];
-const extHtmlParts = [];
-
-activeFils.forEach(fil => {
-const sTool = Number(fil.slicer_tool);
-const mapped = (currentState.tool_map && currentState.tool_map[sTool] !== undefined)
-? Number(currentState.tool_map[sTool])
-: sTool;
-const slObj = slotByTool[mapped];
-const spObj = (slObj && slObj.spoolman && typeof slObj.spoolman === "object") ? slObj.spoolman : null;
-const dens = resolveFilamentDensityJs(fil, spObj);
-const pG = resolveFilamentPrintUsageJs(fil, dens);
-if (pG === null) {
-printKnown = false;
-} else {
-totalPrintG += pG;
-}
-let purG = null;
-const pVol = purgeVolBySlicerTool[sTool] || 0;
-if (dens !== null) {
-purG = (pVol / 1000.0) * dens;
-} else if (pVol === 0) {
-purG = 0;
-} else {
-purgeKnown = false;
-}
-if (stEst && stEst.active && g9111STool === sTool && stEst.grams !== null && stEst.grams !== undefined) {
-purG = (purG !== null ? purG : 0) + Number(stEst.grams);
-} else if (stEst && stEst.active && g9111STool === sTool && (stEst.grams === null || stEst.grams === undefined)) {
-purgeKnown = false;
-}
-if (purG !== null) {
-totalPurgeG += purG;
-}
-const totG = (pG !== null && purG !== null) ? (pG + purG) : null;
-const matTxt = String(fil.material || "—");
-const pTxt = pG !== null ? (pG.toFixed(1) + " g") : "—";
-const purTxt = purG !== null ? (purG.toFixed(1) + " g") : "—";
-const totTxt = totG !== null ? (totG.toFixed(1) + " g") : "—";
-extLines.push(`T${sTool} (${matTxt}): ${t("ui.modal.pred.print")} ${pTxt} · ${t("ui.modal.pred.purge")} ${purTxt} · ${t("ui.modal.pred.total")} ${totTxt}`);
-extHtmlParts.push(
-`<div class="usage-info-pop-ext"><span>${filamentColorDot(sTool)} T${sTool} (${escapeHtml(matTxt)})</span><span>${escapeHtml(pTxt)} + ${escapeHtml(purTxt)} = <strong>${escapeHtml(totTxt)}</strong></span></div>`
-);
-});
-
-const printSumStr = printKnown ? (totalPrintG.toFixed(1) + " g") : "—";
-const purgeSumBase = purgeKnown ? (totalPurgeG.toFixed(1) + " g") : "—";
-const purgeNote = (stEst && stEst.active && Number(stEst.length_mm || 0) > 0)
-? (" (" + t("ui.modal.job.purge_startup_added", { len: Math.round(Number(stEst.length_mm)) }) + ")")
-: ((stEst && stEst.skipped) ? (" (" + t("ui.modal.job.purge_startup_skipped") + ")") : "");
-const purgeSumStr = purgeSumBase + purgeNote;
-const totalSumStr = (printKnown && purgeKnown) ? ((totalPrintG + totalPurgeG).toFixed(1) + " g") : "—";
-
-usageBadge.removeAttribute("title");
-usagePop.innerHTML = `
-<div class="usage-info-pop-title">${escapeHtml(t("ui.map.usage_info_heading"))}</div>
-<div class="usage-info-pop-row"><span>${escapeHtml(t("ui.map.usage_info_print"))}</span><strong>${escapeHtml(printSumStr)}</strong></div>
-<div class="usage-info-pop-row"><span>${escapeHtml(t("ui.map.usage_info_purge"))}</span><strong>${escapeHtml(purgeSumStr)}</strong></div>
-<div class="usage-info-pop-row"><span>${escapeHtml(t("ui.map.usage_info_total"))}</span><strong>${escapeHtml(totalSumStr)}</strong></div>
-<div class="usage-info-pop-sep"></div>
-<div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-weight:700;">${escapeHtml(t("ui.map.usage_info_ext"))}</div>
-${extHtmlParts.join("")}
-`;
-usageWrap.style.display = "inline-flex";
-}
-}
-
-// Material Mismatch Confirmation Gate
-const hasMismatch = mismatchDescriptions.length > 0;
-const gateBox = document.getElementById("modalMismatchGate");
-const gateList = document.getElementById("modalMismatchList");
-const gateChk = document.getElementById("chkConfirmMaterialMismatch");
-
-if (gateBox) {
-if (hasMismatch) {
-gateBox.classList.add("visible");
-if (gateList) gateList.textContent = mismatchDescriptions.join(" · ");
-if (gateChk) gateChk.checked = !!currentState.material_mismatch_confirmed;
-} else {
-gateBox.classList.remove("visible");
-}
-}
-
-currentState._modalBlockedByMismatch = hasMismatch && !(gateChk && gateChk.checked);
-currentState._modalBlockedByErrors = errCount > 0;
-updateModalSendActionUi();
-updateThumbnailMappedColors();
+renderMappingUsagePopover(activeFils, slotByTool, predData);
+updateMappingSummaryAndMismatchGate(summaryBar, extBypass, activeFils, errCount, warnCount, summaryIssues, mismatchDescriptions);
 }
 
 function resolveFilamentDensityJs(fil, spInfo) {
@@ -18889,6 +19267,8 @@ const predReserve = (Number.isFinite(parsedRes) && parsedRes >= 0) ? Math.min(50
 const spLenEl = document.getElementById("startupPurgeLengthInput");
 const parsedSpLen = spLenEl ? parseFloat(spLenEl.value) : Number(currentState.startup_purge_length_mm);
 const startupPurgeLen = (Number.isFinite(parsedSpLen) && parsedSpLen >= 0) ? Math.min(1000, parsedSpLen) : 200;
+const autoMatchEl = document.getElementById("chkAutoMatchOnLoad");
+const reqRiskEl = document.getElementById("chkRequireRiskConfirmation");
 const cfgAceEl = document.getElementById("configuredAceCount");
 const cfgAceVal = (cfgAceEl && cfgAceEl.dataset && cfgAceEl.dataset.value)
 ? String(cfgAceEl.dataset.value).trim().toLowerCase()
@@ -18905,6 +19285,8 @@ diag_load_logging: diagLogEl ? !!diagLogEl.checked : !!currentState.diag_load_lo
 configured_ace_count: ["auto", "1", "2", "3", "4"].includes(cfgAceVal) ? cfgAceVal : "auto",
 prediction_reserve_g: predReserve,
 startup_purge_length_mm: startupPurgeLen,
+auto_match_on_load: autoMatchEl ? !!autoMatchEl.checked : !!currentState.auto_match_on_load,
+require_risk_confirmation: reqRiskEl ? !!reqRiskEl.checked : (currentState.require_risk_confirmation !== false),
 theme_mode: currentState.theme_mode || "auto",
 color_scheme: currentState.color_scheme || "teal",
 enable_port80_fallback: document.getElementById("port80Fallback").checked,
@@ -18977,7 +19359,10 @@ settingsModalDirty = false;
 const settings = collectSettingsFromUI();
 currentState.prediction_reserve_g = settings.prediction_reserve_g;
 currentState.startup_purge_length_mm = settings.startup_purge_length_mm;
+currentState.auto_match_on_load = !!settings.auto_match_on_load;
+currentState.require_risk_confirmation = settings.require_risk_confirmation !== false;
 renderPreprintPrediction();
+renderMappingTable();
 sendToHost({ type: "save_settings", settings: settings });
 }
 
@@ -19109,13 +19494,11 @@ slotAction("full_unload", tool);
 }
 
 function slotAction(action, tool) {
-const lenEl = document.getElementById("feedLength");
-const len = lenEl ? (parseInt(lenEl.value, 10) || 50) : 50;
 sendToHost({
 type: "slot_action",
 action: action,
 tool: tool,
-length: len,
+length: 50,
 unlock_override: !!hardwareUnlocked
 });
 }
@@ -19824,9 +20207,11 @@ if (navigator.clipboard && navigator.clipboard.writeText) {
 navigator.clipboard.writeText(val).catch(() => {});
 }
 if (btnEl) {
-const orig = btnEl.textContent;
-btnEl.textContent = "✓";
-setTimeout(() => { btnEl.textContent = orig; }, 1100);
+const targetEl = (btnEl.querySelector && (btnEl.querySelector("[data-i18n]") || btnEl.querySelector("span"))) || btnEl;
+const i18nKey = targetEl.getAttribute ? targetEl.getAttribute("data-i18n") : "";
+const orig = targetEl.textContent;
+targetEl.textContent = "✓";
+setTimeout(() => { targetEl.textContent = i18nKey ? t(i18nKey) : orig; }, 1100);
 }
 }
 function openSpoolManagerUrl(btnEl) {
@@ -20142,6 +20527,125 @@ function runSpoolmanMacro(macroName) {
 sendToHost({ type: "spoolman_macro", macro: String(macroName || "") });
 }
 
+const SLOT_EDIT_COLOR_PRESETS = ["#FF0000", "#00FF00", "#0000FF", "#FF9900", "#FFFF00", "#FF00FF", "#00FFFF", "#FFFFFF", "#808080", "#000000"];
+const SLOT_EDIT_MATERIAL_PRESETS = [
+{ mat: "PLA", temp: 200 },
+{ mat: "PLA+", temp: 210 },
+{ mat: "PETG", temp: 235 },
+{ mat: "ABS", temp: 240 },
+{ mat: "ASA", temp: 245 },
+{ mat: "TPU", temp: 220 },
+{ mat: "PVA", temp: 185 },
+{ mat: "HIPS", temp: 230 },
+{ mat: "PC", temp: 260 },
+{ mat: "PA", temp: 265 }
+];
+let _slotEditTool = 0;
+
+function openSlotEditModal(toolNum, evt) {
+if (evt) evt.stopPropagation();
+const tIdx = Number(toolNum);
+if (!Number.isFinite(tIdx) || tIdx < 0) return;
+_slotEditTool = Math.trunc(tIdx);
+const slots = currentState.ace_slots || [];
+const slot = slots.find(s => Number(s.tool) === _slotEditTool) || {};
+const isEmpty = String(slot.status || "").toLowerCase() === "empty";
+const curHex = isEmpty ? "#FFFFFF" : safeHexColor(resolveSlotColorHex(slot, "#FFFFFF"), "#FFFFFF");
+const curMat = isEmpty ? "PLA" : (String(slot.material || "").trim() || "PLA");
+const curTempRaw = Number(slot.temp || 0);
+const presetObj = SLOT_EDIT_MATERIAL_PRESETS.find(p => p.mat.toUpperCase() === curMat.toUpperCase());
+const curTemp = (Number.isFinite(curTempRaw) && curTempRaw > 0 && curTempRaw <= 300)
+? Math.round(curTempRaw)
+: (presetObj ? presetObj.temp : 200);
+
+const titleEl = document.getElementById("slotEditTitle");
+if (titleEl) titleEl.textContent = t("ui.slot_edit.title", { slot: _slotEditTool });
+const rfidEl = document.getElementById("slotEditRfidWarn");
+if (rfidEl) rfidEl.classList.toggle("visible", !!slot.rfid);
+const matEl = document.getElementById("slotEditMaterialInput");
+if (matEl) matEl.value = curMat;
+const tempEl = document.getElementById("slotEditTempInput");
+if (tempEl) tempEl.value = String(curTemp);
+
+const swWrap = document.getElementById("slotEditSwatches");
+if (swWrap) {
+swWrap.innerHTML = SLOT_EDIT_COLOR_PRESETS.map(hex => (
+`<button type="button" class="slot-edit-swatch" data-hex="${hex}" style="background:${hex};" title="${hex}" onclick="syncSlotEditColor('${hex}', 'preset')"></button>`
+)).join("");
+}
+const chipWrap = document.getElementById("slotEditMaterialChips");
+if (chipWrap) {
+chipWrap.innerHTML = SLOT_EDIT_MATERIAL_PRESETS.map(p => (
+`<button type="button" class="slot-edit-chip" data-mat="${escapeHtml(p.mat)}" onclick="pickSlotEditMaterial('${escapeHtml(p.mat)}', ${p.temp})">${escapeHtml(p.mat)} · ${p.temp}°C</button>`
+)).join("");
+}
+syncSlotEditColor(curHex, "init");
+updateSlotEditChipHighlight();
+openDrawer("slotEditModal");
+}
+
+function syncSlotEditColor(rawVal, source) {
+const norm = safeHexColor(rawVal, "");
+const picker = document.getElementById("slotEditColorPicker");
+const hexIn = document.getElementById("slotEditColorHex");
+const dot = document.getElementById("slotEditPreviewDot");
+if (norm) {
+const up = norm.toUpperCase();
+if (picker && source !== "picker") picker.value = norm.toLowerCase();
+if (hexIn && source !== "hex") hexIn.value = up;
+if (dot) dot.style.background = up;
+document.querySelectorAll("#slotEditSwatches .slot-edit-swatch").forEach(btn => {
+btn.classList.toggle("is-active", String(btn.dataset.hex || "").toUpperCase() === up);
+});
+}
+}
+
+function updateSlotEditChipHighlight() {
+const matIn = document.getElementById("slotEditMaterialInput");
+const cur = String((matIn && matIn.value) || "").trim().toUpperCase();
+document.querySelectorAll("#slotEditMaterialChips .slot-edit-chip").forEach(btn => {
+btn.classList.toggle("is-active", String(btn.dataset.mat || "").toUpperCase() === cur);
+});
+}
+
+function pickSlotEditMaterial(mat, defaultTemp) {
+const matIn = document.getElementById("slotEditMaterialInput");
+const tempIn = document.getElementById("slotEditTempInput");
+if (matIn) matIn.value = mat;
+if (tempIn && Number.isFinite(Number(defaultTemp))) tempIn.value = String(Math.round(Number(defaultTemp)));
+updateSlotEditChipHighlight();
+}
+
+function submitSlotEdit() {
+const hexIn = document.getElementById("slotEditColorHex");
+const picker = document.getElementById("slotEditColorPicker");
+const matIn = document.getElementById("slotEditMaterialInput");
+const tempIn = document.getElementById("slotEditTempInput");
+const colorHex = safeHexColor((hexIn && hexIn.value) || (picker && picker.value) || "#FFFFFF", "#FFFFFF");
+const material = String((matIn && matIn.value) || "").trim() || "PLA";
+const tempRaw = parseInt((tempIn && tempIn.value) || "200", 10);
+const temp = Number.isFinite(tempRaw) ? Math.max(1, Math.min(300, tempRaw)) : 200;
+sendToHost({
+type: "set_slot",
+tool: _slotEditTool,
+color_hex: colorHex,
+material: material,
+temp: temp,
+empty: false
+});
+closeDrawer("slotEditModal");
+}
+
+function submitSlotMarkEmpty() {
+sendToHost({
+type: "set_slot",
+tool: _slotEditTool,
+empty: true
+});
+closeDrawer("slotEditModal");
+}
+
+bindSafeBackdropClose("slotEditModal", () => closeDrawer("slotEditModal"));
 bindSafeBackdropClose("spoolmanSkuModal", () => closeDrawer("spoolmanSkuModal"));
 bindSafeBackdropClose("settingsModal", () => closeDrawer("settingsModal"));
 bindSafeBackdropClose("diagnosticsModal", () => closeDrawer("diagnosticsModal"));
@@ -20616,7 +21120,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
 
     DRYER_START_REFRESH_DELAYS_SEC = (0.5,)
     DRYER_STOP_REFRESH_DELAYS_SEC = (0.5, 1.5)
-    UPLOAD_REFRESH_DELAYS_SEC = (0.5, 1.5)
+    UPLOAD_REFRESH_DELAYS_SEC = (1.0, 4.0, 10.0)
 
     def get_name(self) -> str:
         return PLUGIN_TAB_NAME
@@ -21643,6 +22147,44 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 self._send_state_and_live_status(client, t("host.status_updated", lang=GLOBAL_STATE.language))
         threading.Thread(target=_follow_up, daemon=True).start()
 
+    def _msg_set_slot(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        tool = int(data.get("tool", 0))
+        empty = bool(data.get("empty", False))
+        color_hex = str(data.get("color_hex") or "#FFFFFF").strip()
+        material = str(data.get("material") or "PLA").strip()
+        try:
+            temp = max(1, min(300, int(round(float(data.get("temp", 200))))))
+        except (ValueError, TypeError):
+            temp = 200
+        cur_lang = GLOBAL_STATE.language
+        client.set_slot(
+            tool=tool,
+            color_hex=color_hex,
+            material=material,
+            temp=temp,
+            empty=empty,
+            allow_while_printing=True,
+        )
+        if empty:
+            log_text = t("host.slot_marked_empty", lang=cur_lang, slot=tool)
+        else:
+            log_text = t(
+                "host.slot_edited",
+                lang=cur_lang,
+                slot=tool,
+                material=material,
+                color=rgb_to_hex(color_hex),
+                temp=temp,
+            )
+        self._send_state_and_live_status(client, log_text)
+        def _follow_up_slot_edit() -> None:
+            time.sleep(0.6)
+            try:
+                self._send_state_and_live_status(client, t("host.status_updated", lang=GLOBAL_STATE.language))
+            except Exception:
+                pass
+        threading.Thread(target=_follow_up_slot_edit, daemon=True).start()
+
     def _msg_slot_action(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         action = str(data.get("action") or "")
         tool = int(data.get("tool", 0))
@@ -22167,6 +22709,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             "dryer_start": lambda c, d: self._msg_dryer(c, d, active=True),
             "dryer_stop": lambda c, d: self._msg_dryer(c, d, active=False),
             "set_ace_pro_enabled": self._msg_set_ace_pro_enabled,
+            "set_slot": self._msg_set_slot,
             "slot_action": self._msg_slot_action,
             "parse_gcode": self._msg_parse_gcode,
             "clear_gcode": self._msg_clear_gcode,
@@ -22203,7 +22746,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
     def _msg_spoolman_macro(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         """Execute exact `spoolman_logic.cfg` Klipper macros (MAP_SKU, UNMAP_SKU, SPOOLMAN_MANUAL_SLOT, CLEAR_ACTIVE_SPOOL, SET_ACTIVE_SPOOL)."""
         macro = str(data.get("macro") or "").strip().lower()
-        clean_sku = lambda raw: re.sub(r"[\r\n\"']", "", str(raw or "")).strip()
+        clean_sku = lambda raw: re.sub(r"[\r\n\"'\\;{}]", "", str(raw or "")).strip()
         cmd = ""
         if macro == "map_sku":
             sku = clean_sku(data.get("sku"))
