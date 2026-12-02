@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.2.3"
+# version = "1.2.4"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -838,6 +838,25 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.purge.auto_match_hint": "When off (default), pre-configured 1:1 slicer slots are kept until you click Auto-Match.",
         "ui.settings.purge.require_risk_label": "Require 'I accept the risk' confirmation for warnings",
         "ui.settings.purge.require_risk_hint": "When off, nozzle and material mismatch warnings are still shown but no longer block uploading or printing.",
+        "ui.sec3.btn_sync_orca": "Sync → Orca",
+        "ui.sec3.btn_sync_orca_tip": "Sync ACE Pro slots into OrcaSlicer's filament slots using: 1. Spoolman 'orca_preset' → 2. Preset Rules → 3. Generic default preset.",
+        "ui.sec3.btn_preset_rules": "Preset Rules",
+        "ui.sec3.btn_preset_rules_tip": "Configure translation rules mapping Vendor / Material / SKU to your OrcaSlicer filament presets.",
+        "ui.preset_rules.title": "OrcaSlicer Filament Preset Rules",
+        "ui.preset_rules.intro": "Priority when clicking 'Sync → Orca': 1. Spoolman extra field 'orca_preset' → 2. Rules below → 3. Generic default preset for the material.",
+        "ui.preset_rules.vendor_ph": "Vendor (optional, e.g. Anycubic)",
+        "ui.preset_rules.mat_ph": "Material (e.g. PLA, PETG)",
+        "ui.preset_rules.sku_ph": "SKU (optional)",
+        "ui.preset_rules.nozzle_ph": "Nozzle (e.g. 0.4)",
+        "ui.preset_rules.preset_ph": "Search or select OrcaSlicer preset…",
+        "ui.preset_rules.btn_add": "Add Rule",
+        "ui.preset_rules.empty": "No custom preset rules yet. Smart Auto-Match and Spoolman 'orca_preset' already work automatically.",
+        "ui.preset_rules.col_match": "Match Criteria",
+        "ui.preset_rules.col_preset": "OrcaSlicer Preset",
+        "host.sync_orca_done": "Synced {count} ACE slot(s) to OrcaSlicer: {summary}",
+        "host.sync_orca_none": "No non-empty ACE slots found to sync to OrcaSlicer.",
+        "host.sync_orca_err": "Sync to OrcaSlicer completed with errors: {errors}",
+        "host.preset_rules_saved": "Saved {count} OrcaSlicer filament preset rule(s).",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Off",
         "ui.header.endless_mode_exact": "Exact",
@@ -1424,6 +1443,25 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.purge.auto_match_hint": "Wenn aus (Standard), bleiben die vorkonfigurierten 1:1-Slicer-Slots erhalten, bis du auf Auto-Match klickst.",
         "ui.settings.purge.require_risk_label": "‚Risiko akzeptieren‘-Bestätigung bei Warnungen erzwingen",
         "ui.settings.purge.require_risk_hint": "Wenn aus, werden Düsen- und Material-Warnungen weiterhin angezeigt, blockieren aber Upload & Druckstart nicht mehr.",
+        "ui.sec3.btn_sync_orca": "Sync → Orca",
+        "ui.sec3.btn_sync_orca_tip": "Synchronisiert ACE-Pro-Slots in OrcaSlicers Filament-Slots: 1. Spoolman 'orca_preset' → 2. Preset-Regeln → 3. Generic-Standard-Preset.",
+        "ui.sec3.btn_preset_rules": "Preset-Regeln",
+        "ui.sec3.btn_preset_rules_tip": "Zuordnungsregeln konfigurieren, die Hersteller / Material / SKU auf deine OrcaSlicer-Filament-Presets mappen.",
+        "ui.preset_rules.title": "OrcaSlicer Filament-Preset-Regeln",
+        "ui.preset_rules.intro": "Priorität bei ‚Sync → Orca‘: 1. Spoolman Extra-Feld ‚orca_preset‘ → 2. Regeln unten → 3. Generic-Standard-Preset für das Material.",
+        "ui.preset_rules.vendor_ph": "Hersteller (opt., z. B. Anycubic)",
+        "ui.preset_rules.mat_ph": "Material (z. B. PLA, PETG)",
+        "ui.preset_rules.sku_ph": "SKU (optional)",
+        "ui.preset_rules.nozzle_ph": "Düse (z. B. 0.4)",
+        "ui.preset_rules.preset_ph": "OrcaSlicer-Preset suchen oder wählen…",
+        "ui.preset_rules.btn_add": "Regel hinzufügen",
+        "ui.preset_rules.empty": "Noch keine eigenen Preset-Regeln. Smart Auto-Match und Spoolman ‚orca_preset‘ funktionieren bereits automatisch.",
+        "ui.preset_rules.col_match": "Kriterium",
+        "ui.preset_rules.col_preset": "OrcaSlicer-Preset",
+        "host.sync_orca_done": "{count} ACE-Slot(s) nach OrcaSlicer synchronisiert: {summary}",
+        "host.sync_orca_none": "Keine belegten ACE-Slots zum Synchronisieren nach OrcaSlicer gefunden.",
+        "host.sync_orca_err": "Sync nach OrcaSlicer mit Fehlern abgeschlossen: {errors}",
+        "host.preset_rules_saved": "{count} OrcaSlicer Filament-Preset-Regel(n) gespeichert.",
         "ui.header.endless_spool": "Endless Spool: {mode}",
         "ui.header.endless_mode_off": "Aus",
         "ui.header.endless_mode_exact": "Exakt",
@@ -2523,6 +2561,350 @@ def auto_match_filaments_to_slots(
         used_physical_tools.add(best_tool)
 
     return mapping
+
+
+def _as_preset_str_list(val: Any) -> List[str]:
+    """Normalize an OrcaSlicer preset `config_value(...)` result into a list of non-empty strings."""
+    if val is None:
+        return []
+    if isinstance(val, (list, tuple)):
+        return [str(v).strip() for v in val if v is not None and str(v).strip()]
+    s = str(val).strip()
+    return [s] if s else []
+
+
+def list_orca_filament_presets() -> List[Dict[str, Any]]:
+    """
+    Read installed OrcaSlicer filament presets via `orca.host.preset_bundle().filaments`.
+    Returns user presets first, followed by system presets (sorted alphabetically).
+    Safe no-op returning `[]` outside the OrcaSlicer host runtime.
+    """
+    if not HAS_ORCA_RUNTIME:
+        return []
+    try:
+        host_mod = getattr(orca, "host", None)
+        bundle_fn = getattr(host_mod, "preset_bundle", None) if host_mod is not None else None
+        if not callable(bundle_fn):
+            return []
+        bundle = bundle_fn()
+        collection = getattr(bundle, "filaments", None)
+        if collection is None:
+            return []
+        size_fn = getattr(collection, "size", None)
+        preset_fn = getattr(collection, "preset", None)
+        if not callable(size_fn) or not callable(preset_fn):
+            return []
+
+        active_printer_keys: set = set()
+        try:
+            cur_pr_fn = getattr(bundle, "current_printer_preset", None)
+            cur_pr = cur_pr_fn() if callable(cur_pr_fn) else None
+            if cur_pr is not None:
+                pr_name = str(getattr(cur_pr, "name", "") or "").strip()
+                if pr_name:
+                    active_printer_keys.add(pr_name.lower())
+                pr_cfg_fn = getattr(cur_pr, "config_value", None)
+                if callable(pr_cfg_fn):
+                    for k in ("inherits", "printer_model"):
+                        for v in _as_preset_str_list(pr_cfg_fn(k)):
+                            active_printer_keys.add(v.lower())
+        except Exception:
+            pass
+
+        out: List[Dict[str, Any]] = []
+        seen: set = set()
+        for idx in range(int(size_fn())):
+            try:
+                p = preset_fn(idx)
+                name = str(getattr(p, "name", "") or "").strip()
+                if not name or name in seen:
+                    continue
+                seen.add(name)
+                is_system = bool(getattr(p, "is_system", False))
+                is_custom = bool(getattr(p, "is_custom_defined", False))
+                is_user = is_custom or (not is_system)
+                cfg_fn = getattr(p, "config_value", None)
+                vendors = _as_preset_str_list(cfg_fn("filament_vendor")) if callable(cfg_fn) else []
+                ftypes = _as_preset_str_list(cfg_fn("filament_type")) if callable(cfg_fn) else []
+                compat_printers = _as_preset_str_list(cfg_fn("compatible_printers")) if callable(cfg_fn) else []
+                host_compat = getattr(p, "is_compatible", None)
+                if isinstance(host_compat, bool):
+                    is_compat = host_compat
+                else:
+                    is_compat = (
+                        (not compat_printers)
+                        or (not active_printer_keys)
+                        or any(cp.lower() in active_printer_keys for cp in compat_printers)
+                    )
+                out.append(
+                    {
+                        "name": name,
+                        "is_user": is_user,
+                        "compatible": is_compat,
+                        "vendor": vendors[0] if vendors else "",
+                        "material": ftypes[0] if ftypes else "",
+                    }
+                )
+            except Exception:
+                continue
+        out.sort(key=lambda item: (0 if item["compatible"] else 1, 0 if item["is_user"] else 1, item["name"].lower()))
+        return out
+    except Exception:
+        return []
+
+
+def _nozzle_tokens(nozzle: Any) -> List[str]:
+    """Return both dot and comma variants for a nozzle diameter (e.g. `0.4` -> `['0.4', '0,4']`)."""
+    if nozzle is None or isinstance(nozzle, bool):
+        return []
+    raw = str(nozzle).strip().replace(",", ".")
+    if not raw:
+        return []
+    try:
+        val = float(raw)
+        if not math.isfinite(val) or val <= 0:
+            return []
+        norm = f"{val:g}"
+    except (ValueError, TypeError):
+        return []
+    return [norm, norm.replace(".", ",")]
+
+
+def resolve_orca_filament_preset(
+    slot: Dict[str, Any],
+    available_presets: List[Dict[str, Any]],
+    rules: Optional[List[Dict[str, str]]] = None,
+    active_nozzle: Optional[float] = None,
+) -> Tuple[str, str]:
+    """
+    3-tier OrcaSlicer filament preset resolver for a single ACE slot:
+      1. Spoolman extra field (`orca_preset` / `orca_filament_preset` / `orca_profile` / `slicer_preset`)
+      2. User-configured plugin translation rules (`preset_mapping_rules`, highest specificity wins)
+      3. Smart Auto-Match across installed OrcaSlicer presets (user presets + vendor + nozzle + material)
+    Returns `(preset_name, tier)` where `tier` is `"spoolman"`, `"rule"`, `"smart"`, or `""`.
+    """
+    if not available_presets:
+        return "", ""
+
+    preset_by_lower = {
+        str(p.get("name") or "").strip().lower(): str(p.get("name") or "").strip()
+        for p in available_presets
+        if isinstance(p, dict) and str(p.get("name") or "").strip()
+    }
+    sp_info = slot.get("spoolman") if isinstance(slot.get("spoolman"), dict) else {}
+    slot_sku = str(sp_info.get("sku") or slot.get("sku") or "").strip().lower()
+    slot_vendor = str(sp_info.get("vendor") or slot.get("brand") or "").strip()
+    slot_mat = str(slot.get("material") or sp_info.get("material") or "").strip()
+    slot_mat_up = slot_mat.upper()
+    slot_fam = _normalize_material_family(slot_mat_up)
+    noz_toks = _nozzle_tokens(active_nozzle)
+
+    # Tier 1: Spoolman explicit extra field
+    sp_preset = str(sp_info.get("orca_preset") or "").strip()
+    if sp_preset:
+        exact_name = preset_by_lower.get(sp_preset.lower())
+        if exact_name:
+            return exact_name, "spoolman"
+        # Allow substring fallback if user wrote a slightly abbreviated name
+        for low_name, orig_name in preset_by_lower.items():
+            if sp_preset.lower() in low_name:
+                return orig_name, "spoolman"
+
+    # Tier 2: Plugin translation layer rules (highest specificity wins)
+    best_rule_preset = ""
+    best_rule_score = -1
+    for rule in rules or []:
+        if not isinstance(rule, dict):
+            continue
+        r_preset_raw = str(rule.get("preset") or "").strip()
+        r_preset = preset_by_lower.get(r_preset_raw.lower())
+        if not r_preset:
+            continue
+        r_sku = str(rule.get("sku") or "").strip().lower()
+        r_vendor = str(rule.get("vendor") or "").strip().lower()
+        r_mat = str(rule.get("material") or "").strip().upper()
+        r_noz = str(rule.get("nozzle") or "").strip()
+
+        if r_sku and r_sku != slot_sku:
+            continue
+        if r_vendor and (not slot_vendor or r_vendor not in slot_vendor.lower()):
+            continue
+        if r_mat:
+            r_fam = _normalize_material_family(r_mat)
+            mat_ok = (
+                slot_mat_up == r_mat
+                or (slot_mat_up and r_mat in slot_mat_up)
+                or (bool(slot_fam) and bool(r_fam) and slot_fam == r_fam)
+            )
+            if not mat_ok:
+                continue
+        if r_noz and noz_toks:
+            r_noz_toks = _nozzle_tokens(r_noz)
+            if r_noz_toks and not any(t_n in noz_toks for t_n in r_noz_toks):
+                continue
+
+        spec = (100 if r_sku else 0) + (40 if r_vendor else 0) + (20 if r_mat else 0) + (10 if r_noz else 0)
+        if spec > best_rule_score and spec > 0:
+            best_rule_score = spec
+            best_rule_preset = r_preset
+    if best_rule_preset:
+        return best_rule_preset, "rule"
+
+    # Tier 3: Safe Default Fallback — only compatible Generic/System presets for the slot material
+    # (never guesses arbitrary user presets unless explicitly matched by Tier 1 Spoolman or Tier 2 Rules).
+    if not slot_mat_up:
+        return "", ""
+    best_name = ""
+    best_score = -1000
+    for p in available_presets:
+        if not isinstance(p, dict):
+            continue
+        if p.get("is_user"):
+            continue
+        p_name = str(p.get("name") or "").strip()
+        if not p_name:
+            continue
+        p_name_up = p_name.upper()
+        p_name_low = p_name.lower()
+        p_mat = str(p.get("material") or "").strip().upper()
+        p_fam = _normalize_material_family(p_mat) or _normalize_material_family(p_name_up)
+        mat_match = (
+            (p_mat and (p_mat == slot_mat_up or slot_mat_up in p_mat or p_mat in slot_mat_up))
+            or (bool(slot_fam) and bool(p_fam) and slot_fam == p_fam)
+            or (slot_mat_up in p_name_up)
+        )
+        if not mat_match:
+            continue
+
+        score = 10
+        if p.get("compatible", True):
+            score += 200
+        if "generic" in p_name_low:
+            score += 60
+        if p_mat == slot_mat_up or re.search(rf"(?:^|[^A-Z0-9]){re.escape(slot_mat_up)}(?:[^A-Z0-9]|$)", p_name_up):
+            score += 20
+        if score > best_score:
+            best_score = score
+            best_name = p_name
+    return (best_name, "default") if best_name else ("", "")
+
+
+def sync_ace_slots_to_orca_project(
+    slots: List[Dict[str, Any]],
+    rules: Optional[List[Dict[str, str]]] = None,
+    active_nozzle: Optional[float] = None,
+    available_presets: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """
+    Sync non-empty ACE Pro slots (`T0..T15`) to OrcaSlicer's project filament slots (`1..16`)
+    using `orca.host.preset.filament.begin_update(slot, preset_name)` and setting `filament_colour`.
+    """
+    presets = available_presets if available_presets is not None else list_orca_filament_presets()
+    synced: List[Dict[str, Any]] = []
+    skipped_empty = 0
+    errors: List[str] = []
+
+    host_mod = getattr(orca, "host", None) if HAS_ORCA_RUNTIME else None
+    preset_ns = getattr(host_mod, "preset", None) if host_mod is not None else None
+    fil_ns = getattr(preset_ns, "filament", None) if preset_ns is not None else None
+    begin_fn = getattr(fil_ns, "begin_update", None) if fil_ns is not None else None
+
+    for slot in slots or []:
+        if not isinstance(slot, dict):
+            continue
+        status = str(slot.get("status") or "empty").strip().lower()
+        if status == "empty":
+            skipped_empty += 1
+            continue
+        tool_idx = int(slot.get("tool", slot.get("index", 0)))
+        orca_slot = tool_idx + 1
+        preset_name, tier = resolve_orca_filament_preset(
+            slot, presets, rules=rules, active_nozzle=active_nozzle
+        )
+        sp_info = slot.get("spoolman") if isinstance(slot.get("spoolman"), dict) else {}
+        color_hex = rgb_to_hex(sp_info.get("color_hex") or slot.get("hex_color") or slot.get("color") or "")
+        if not preset_name and not color_hex:
+            continue
+        if callable(begin_fn):
+            try:
+                if not preset_name:
+                    continue
+                # Select the filament preset cleanly. Try project-level `filament_colour`
+                # (supported in newer OrcaSlicer 2.5 builds); because `tx.set()` is buffered
+                # and validated on `tx.commit()`, retry cleanly without `filament_colour`
+                # if `commit()` rejects it (never touch `default_filament_colour`).
+                color_applied = False
+                if color_hex:
+                    try:
+                        tx = begin_fn(orca_slot, preset_name)
+                        tx.set("filament_colour", color_hex)
+                        tx.commit()
+                        color_applied = True
+                    except Exception:
+                        color_applied = False
+                if not color_applied:
+                    tx = begin_fn(orca_slot, preset_name)
+                    tx.commit()
+                synced.append(
+                    {
+                        "tool": tool_idx,
+                        "orca_slot": orca_slot,
+                        "preset": preset_name,
+                        "tier": tier,
+                        "color": color_hex,
+                        "color_applied": color_applied,
+                    }
+                )
+            except Exception as exc:
+                errors.append(f"T{tool_idx} (Slot {orca_slot}): {exc}")
+        else:
+            errors.append(f"T{tool_idx}: OrcaSlicer filament preset API unavailable")
+            break
+
+    # Fallback: if `preset.filament.begin_update` did not accept `filament_colour`,
+    # try setting the project/printer `filament_colour` vector (if exposed by this OrcaSlicer build).
+    if synced and any(item.get("color") and not item.get("color_applied") for item in synced) and preset_ns is not None:
+        max_slot = max(int(item["orca_slot"]) for item in synced)
+        cur_colors: List[str] = []
+        try:
+            bundle_fn = getattr(host_mod, "preset_bundle", None)
+            if callable(bundle_fn):
+                b = bundle_fn()
+                fc_fn = getattr(b, "full_config_value", None)
+                if callable(fc_fn):
+                    cur_colors = _as_preset_str_list(fc_fn("filament_colour"))
+        except Exception:
+            cur_colors = []
+        while len(cur_colors) < max_slot:
+            cur_colors.append("#FFFFFF")
+        for item in synced:
+            if item.get("color"):
+                cur_colors[int(item["orca_slot"]) - 1] = str(item["color"])
+        for ns_name in ("project", "printer"):
+            ns_obj = getattr(preset_ns, ns_name, None)
+            ns_begin = getattr(ns_obj, "begin_update", None) if ns_obj is not None else None
+            if not callable(ns_begin):
+                continue
+            try:
+                try:
+                    ptx = ns_begin("")
+                except TypeError:
+                    ptx = ns_begin()
+                ptx.set("filament_colour", cur_colors)
+                ptx.commit()
+                for item in synced:
+                    if item.get("color"):
+                        item["color_applied"] = True
+                break
+            except Exception:
+                continue
+
+    return {
+        "synced": synced,
+        "skipped_empty": skipped_empty,
+        "errors": errors,
+        "presets_count": len(presets),
+    }
 
 
 class SlotBoundsError(ValueError):
@@ -5280,6 +5662,27 @@ def _extract_spoolman_color_text(spool: Dict[str, Any]) -> str:
     return ""
 
 
+def _extract_spoolman_orca_preset(spool: Dict[str, Any]) -> str:
+    """
+    Extract an optional explicit OrcaSlicer filament preset name from Spoolman
+    `extra` fields (checks spool-level override first, then filament-level default).
+    Supported keys: `orca_preset`, `orca_filament_preset`, `orca_profile`, `slicer_preset`.
+    """
+    if not isinstance(spool, dict):
+        return ""
+    filament = spool.get("filament") if isinstance(spool.get("filament"), dict) else {}
+    for extra_dict in (spool.get("extra"), filament.get("extra")):
+        if not isinstance(extra_dict, dict):
+            continue
+        lowered_map = {str(k).strip().lower(): v for k, v in extra_dict.items()}
+        for key in ("orca_preset", "orca_filament_preset", "orca_profile", "slicer_preset"):
+            if key in lowered_map:
+                cand = _clean_spoolman_str(lowered_map[key])
+                if cand:
+                    return cand
+    return ""
+
+
 _COLOR_NAME_TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "schwarz": {"de": "Schwarz", "en": "Black"},
     "black": {"de": "Schwarz", "en": "Black"},
@@ -5594,6 +5997,7 @@ def _build_spoolman_slot_info(
         color_raw = first_hex if _HEX_COLOR_RE.match(first_hex) else ""
     color_hex = rgb_to_hex(color_raw) if (color_raw and _HEX_COLOR_RE.match(color_raw)) else ""
     explicit_color = _extract_spoolman_color_text(spool)
+    orca_preset = _extract_spoolman_orca_preset(spool)
     color_name = classify_german_color_name(color_hex, explicit_color)
     w = _compute_spool_weights(spool)
     cand_list = list(candidates or [])
@@ -5622,6 +6026,7 @@ def _build_spoolman_slot_info(
         "color_hex": color_hex,
         "color_name": color_name,
         "color_text": explicit_color,
+        "orca_preset": orca_preset,
         "location": _clean_spoolman_str(spool.get("location")),
         "last_used": _clean_spoolman_str(spool.get("last_used")),
         "last_used_display": _format_spoolman_last_used(spool.get("last_used")),
@@ -6889,6 +7294,7 @@ class PluginState:
         "startup_purge_length_mm",
         "auto_match_on_load",
         "require_risk_confirmation",
+        "preset_mapping_rules",
         "tool_map",
         "tool_map_sources",
     )
@@ -6988,6 +7394,8 @@ class PluginState:
         self.startup_purge_length_mm: float = DEFAULT_STARTUP_PURGE_LENGTH_MM
         self.auto_match_on_load: bool = False
         self.require_risk_confirmation: bool = True
+        self.preset_mapping_rules: List[Dict[str, str]] = []
+        self.orca_filament_presets: List[Dict[str, Any]] = []
         self.diag_load_logging: bool = False
         self.tool_map: Dict[int, int] = {i: i for i in range(MAX_ACE_SLOTS)}
         self.tool_map_sources: Dict[int, str] = {i: "default" for i in range(MAX_ACE_SLOTS)}
@@ -8111,6 +8519,24 @@ class PluginState:
                 self.auto_match_on_load = bool(data["auto_match_on_load"])
             if "require_risk_confirmation" in data:
                 self.require_risk_confirmation = bool(data["require_risk_confirmation"])
+            if "preset_mapping_rules" in data and isinstance(data["preset_mapping_rules"], list):
+                cleaned_rules: List[Dict[str, str]] = []
+                for item in data["preset_mapping_rules"]:
+                    if not isinstance(item, dict):
+                        continue
+                    preset_val = str(item.get("preset") or "").strip()
+                    if not preset_val:
+                        continue
+                    cleaned_rules.append(
+                        {
+                            "vendor": str(item.get("vendor") or "").strip(),
+                            "material": str(item.get("material") or "").strip(),
+                            "sku": str(item.get("sku") or "").strip(),
+                            "nozzle": str(item.get("nozzle") or "").strip(),
+                            "preset": preset_val,
+                        }
+                    )
+                self.preset_mapping_rules = cleaned_rules
             explicit_sources = "tool_map_sources" in data and isinstance(data["tool_map_sources"], dict)
             map_changed = False
             if "tool_map" in data and isinstance(data["tool_map"], dict):
@@ -8383,6 +8809,8 @@ class PluginState:
                 "startup_purge_length_mm": startup_purge_snap,
                 "auto_match_on_load": bool(getattr(self, "auto_match_on_load", False)),
                 "require_risk_confirmation": bool(getattr(self, "require_risk_confirmation", True)),
+                "preset_mapping_rules": [dict(r) for r in getattr(self, "preset_mapping_rules", []) if isinstance(r, dict)],
+                "orca_filament_presets": [dict(p) for p in getattr(self, "orca_filament_presets", []) if isinstance(p, dict)],
                 "tool_map": {str(k): v for k, v in sorted(self.tool_map.items())},
                 "tool_map_sources": {str(k): v for k, v in sorted(self.tool_map_sources.items())},
                 "material_mismatch_confirmed": self.material_mismatch_confirmed,
@@ -14417,8 +14845,15 @@ box-shadow: none;
 </div>
 </div>
 <section class="card slots-main-card">
-<div class="card-head">
+<div class="card-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
 <h2 id="slotBayTitle" class="card-title" data-i18n="ui.sec3.title">3. ACE Pro Live Slot Bay (T0–T7)</h2>
+<span id="syncOrcaFeedback" class="badge info" style="display:none;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+</div>
+<div class="row" style="margin:0;gap:6px;">
+<button type="button" id="btnOpenPresetRules" class="subtle" onclick="openPresetRulesModal()" title="Configure translation rules mapping Vendor / Material / SKU to your OrcaSlicer filament presets." data-i18n-title="ui.sec3.btn_preset_rules_tip"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span data-i18n="ui.sec3.btn_preset_rules">Preset Rules</span></button>
+<button type="button" id="btnSyncAceToOrca" class="primary" onclick="syncAceToOrca()" title="Sync ACE Pro slots (preset + color) into OrcaSlicer's filament slots using: 1. Spoolman 'orca_preset' → 2. Preset Rules → 3. Smart Auto-Match." data-i18n-title="ui.sec3.btn_sync_orca_tip"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="ui.sec3.btn_sync_orca">Sync → Orca</span></button>
+</div>
 </div>
 <div id="slotsContainer" class="slots-grid"></div>
 </section>
@@ -14958,6 +15393,36 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </div>
+<div id="presetMappingModal" class="modal-backdrop" role="dialog" aria-modal="true">
+<div class="modal-dialog modal-lg" style="max-width:720px;" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
+<div class="modal-header">
+<h2 class="modal-title" data-i18n="ui.preset_rules.title">OrcaSlicer Filament Preset Rules</h2>
+<div class="row" style="margin:0;">
+<button type="button" onclick="closeDrawer('presetMappingModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.close">Close</span></button>
+</div>
+</div>
+<div class="modal-body" style="padding:14px 16px;">
+<div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;line-height:1.4;" data-i18n="ui.preset_rules.intro">Priority when clicking 'Sync → Orca': 1. Spoolman extra field 'orca_preset' → 2. Rules below → 3. Smart Auto-Match (User Presets + Vendor + Nozzle + Material).</div>
+<div class="settings-section-card" style="margin-bottom:12px;">
+<div class="row" style="gap:6px;flex-wrap:wrap;margin:0 0 6px 0;">
+<input type="text" id="prRuleVendorInput" placeholder="Vendor (optional, e.g. Anycubic)" data-i18n-placeholder="ui.preset_rules.vendor_ph" style="flex:1;min-width:140px;" />
+<input type="text" id="prRuleMaterialInput" placeholder="Material (e.g. PLA, PETG)" data-i18n-placeholder="ui.preset_rules.mat_ph" style="width:130px;" />
+<input type="text" id="prRuleSkuInput" placeholder="SKU (optional)" data-i18n-placeholder="ui.preset_rules.sku_ph" style="width:115px;" />
+<input type="text" id="prRuleNozzleInput" placeholder="Nozzle (e.g. 0.4)" data-i18n-placeholder="ui.preset_rules.nozzle_ph" style="width:92px;" />
+</div>
+<div class="row" style="gap:6px;margin:0 0 6px 0;align-items:center;">
+<input type="text" id="prRulePresetSearch" placeholder="Filter presets…" oninput="renderPrPresetMenuOptions()" style="flex:1;min-width:180px;font-size:12px;" />
+<span id="prRuleSelectedPreview" class="badge info" style="display:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+<button type="button" class="primary" id="btnAddPresetRule" onclick="addPresetMappingRule()" data-i18n="ui.preset_rules.btn_add">Add Rule</button>
+</div>
+<div id="prRulePresetDropdown" data-value="" style="border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);height:190px;overflow-y:auto;">
+<div id="prRulePresetOptions" role="listbox"></div>
+</div>
+</div>
+<div id="presetRulesList" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;"></div>
+</div>
+</div>
+</div>
 <div id="slotEditModal" class="modal-backdrop" role="dialog" aria-modal="true">
 <div class="modal-dialog" style="max-width:440px;" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
 <div class="modal-header">
@@ -15223,6 +15688,16 @@ renderSpoolmanLogicBar();
 const smOpenForI18n = document.getElementById("spoolmanSkuModal");
 if (smOpenForI18n && smOpenForI18n.classList && smOpenForI18n.classList.contains("open") && typeof renderSpoolmanSkuModal === "function") {
 renderSpoolmanSkuModal();
+if (typeof renderPresetRulesModal === "function") {
+const prModEl = document.getElementById("presetMappingModal");
+if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+renderPresetRulesModal();
+}
+}
+}
+const prOpenForI18n = document.getElementById("presetMappingModal");
+if (prOpenForI18n && prOpenForI18n.classList && prOpenForI18n.classList.contains("open") && typeof renderPresetRulesModal === "function") {
+renderPresetRulesModal();
 }
 renderSlots();
 renderMappingTable();
@@ -15272,6 +15747,8 @@ prediction_reserve_g: 15,
 startup_purge_length_mm: 200,
 auto_match_on_load: false,
 require_risk_confirmation: true,
+preset_mapping_rules: [],
+orca_filament_presets: [],
 material_mismatch_confirmed: false,
 last_job_metadata: {},
 tool_map: {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7},
@@ -16468,6 +16945,12 @@ renderSpoolmanLogicBar();
 const smModalOpen = document.getElementById("spoolmanSkuModal");
 if (smModalOpen && smModalOpen.classList && smModalOpen.classList.contains("open")) {
 renderSpoolmanSkuModal();
+if (typeof renderPresetRulesModal === "function") {
+const prModEl = document.getElementById("presetMappingModal");
+if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+renderPresetRulesModal();
+}
+}
 }
 
 const banner = document.getElementById("printSafetyBanner");
@@ -20043,6 +20526,12 @@ renderSpoolmanLogicBar();
 const smModalOpen = document.getElementById("spoolmanSkuModal");
 if (smModalOpen && smModalOpen.classList && smModalOpen.classList.contains("open")) {
 renderSpoolmanSkuModal();
+if (typeof renderPresetRulesModal === "function") {
+const prModEl = document.getElementById("presetMappingModal");
+if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+renderPresetRulesModal();
+}
+}
 }
 const unitEl = document.getElementById("dryerUnit");
 if (unitEl && !unitEl.classList.contains("open") && msg.state.dryer_unit !== undefined && unitEl.dataset) {
@@ -20159,6 +20648,9 @@ logMsg(errTxt);
 const okMsg = t("host.export_done_ui", { file: expName, tc: (currentState.last_postprocess_info && currentState.last_postprocess_info.toolchanges) || 0, len: Number((currentState.last_postprocess_info && currentState.last_postprocess_info.total_purge_length_mm) || 0).toFixed(2) });
 showModalFeedback("ok", okMsg);
 }
+}
+if (msg.sync_orca_feedback && typeof msg.sync_orca_feedback === "object") {
+showSyncOrcaFeedback(msg.sync_orca_feedback);
 }
 if (msg.modal_feedback && typeof msg.modal_feedback === "object") {
 if (msg.modal_feedback.level === "error") {
@@ -20297,6 +20789,12 @@ actBadge.title = "";
 }
 function openSpoolmanSkuModal(focusSection) {
 renderSpoolmanSkuModal();
+if (typeof renderPresetRulesModal === "function") {
+const prModEl = document.getElementById("presetMappingModal");
+if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+renderPresetRulesModal();
+}
+}
 openDrawer("spoolmanSkuModal");
 const det = document.getElementById("smSetupDetails");
 if (det) det.open = (focusSection === "setup");
@@ -20645,6 +21143,135 @@ empty: true
 closeDrawer("slotEditModal");
 }
 
+function syncAceToOrca() {
+const fbEl = document.getElementById("syncOrcaFeedback");
+if (fbEl) {
+fbEl.className = "badge info";
+fbEl.textContent = "Syncing…";
+fbEl.style.display = "inline-flex";
+}
+sendToHost({ type: "sync_to_orca" });
+}
+
+function showSyncOrcaFeedback(fb) {
+const fbEl = document.getElementById("syncOrcaFeedback");
+if (!fbEl || !fb || !fb.text) return;
+fbEl.className = "badge " + (fb.level === "err" ? "danger" : (fb.level === "warn" ? "warn" : "ok"));
+fbEl.textContent = String(fb.text);
+fbEl.title = String(fb.text);
+fbEl.style.display = "inline-flex";
+}
+
+function openPresetRulesModal() {
+renderPresetRulesModal();
+openDrawer("presetMappingModal");
+sendToHost({ type: "list_orca_presets" });
+}
+
+function renderPrPresetMenuOptions() {
+const wrap = document.getElementById("prRulePresetOptions");
+if (!wrap) return;
+const searchEl = document.getElementById("prRulePresetSearch");
+const q = String((searchEl && searchEl.value) || "").trim().toLowerCase();
+const dd = document.getElementById("prRulePresetDropdown");
+const curVal = String((dd && dd.dataset && dd.dataset.value) || "");
+const presets = Array.isArray(currentState.orca_filament_presets) ? currentState.orca_filament_presets : [];
+const hasCompat = presets.some(p => p && p.compatible !== false);
+const filtered = presets.filter(p => {
+if (!p || !p.name) return false;
+if (q) return String(p.name).toLowerCase().includes(q);
+return !hasCompat || p.compatible !== false;
+});
+if (filtered.length === 0) {
+wrap.innerHTML = `<div style="padding:10px;font-size:11.5px;color:var(--muted);text-align:center;">—</div>`;
+return;
+}
+wrap.innerHTML = filtered.slice(0, 150).map(p => {
+const nm = String(p.name || "");
+const isSel = nm === curVal;
+const tags = [];
+if (p.is_user) tags.push("User");
+if (p.compatible === false) tags.push("Other printer");
+const suffix = tags.length ? ` [${tags.join(" · ")}]` : "";
+const nmArg = escapeHtml(JSON.stringify(nm));
+return `<button type="button" role="option" aria-selected="${isSel ? "true" : "false"}" class="custom-select-option${isSel ? " is-selected" : ""}" style="width:100%;text-align:left;" onclick="pickPrPresetOption(${nmArg}, event)">${escapeHtml(nm + suffix)}</button>`;
+}).join("");
+}
+
+function pickPrPresetOption(presetName, evt) {
+if (evt) evt.stopPropagation();
+const dd = document.getElementById("prRulePresetDropdown");
+const prev = document.getElementById("prRuleSelectedPreview");
+const nm = String(presetName || "");
+if (dd) dd.dataset.value = nm;
+if (prev) {
+if (nm) {
+prev.textContent = nm;
+prev.title = nm;
+prev.style.display = "inline-flex";
+} else {
+prev.style.display = "none";
+}
+}
+renderPrPresetMenuOptions();
+}
+
+function renderPresetRulesModal() {
+renderPrPresetMenuOptions();
+const listEl = document.getElementById("presetRulesList");
+if (!listEl) return;
+const rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules : [];
+if (rules.length === 0) {
+listEl.innerHTML = `<div style="padding:10px;font-size:11.5px;color:var(--muted);text-align:center;border:1px dashed var(--border);border-radius:var(--radius-sm);">${escapeHtml(t("ui.preset_rules.empty"))}</div>`;
+return;
+}
+listEl.innerHTML = rules.map((r, idx) => {
+const parts = [];
+if (r.sku) parts.push(`SKU: ${r.sku}`);
+if (r.vendor) parts.push(r.vendor);
+if (r.material) parts.push(r.material);
+if (r.nozzle) parts.push(`${r.nozzle}mm`);
+const crit = parts.join(" · ") || "*";
+return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-sub);font-size:12px;">
+<div style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>${escapeHtml(crit)}</strong> <span style="color:var(--muted);">→</span> <span>${escapeHtml(r.preset || "")}</span></div>
+<button type="button" class="slot-edit-btn" onclick="deletePresetMappingRule(${idx})" title="Remove">✕</button>
+</div>`;
+}).join("");
+}
+
+function addPresetMappingRule() {
+const vEl = document.getElementById("prRuleVendorInput");
+const mEl = document.getElementById("prRuleMaterialInput");
+const sEl = document.getElementById("prRuleSkuInput");
+const nEl = document.getElementById("prRuleNozzleInput");
+const dd = document.getElementById("prRulePresetDropdown");
+const vendor = String((vEl && vEl.value) || "").trim();
+const material = String((mEl && mEl.value) || "").trim();
+const sku = String((sEl && sEl.value) || "").trim();
+const nozzle = String((nEl && nEl.value) || "").trim();
+const preset = String((dd && dd.dataset && dd.dataset.value) || "").trim();
+if (!preset || (!vendor && !material && !sku)) return;
+const rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules.slice() : [];
+rules.push({ vendor, material, sku, nozzle, preset });
+currentState.preset_mapping_rules = rules;
+if (vEl) vEl.value = "";
+if (mEl) mEl.value = "";
+if (sEl) sEl.value = "";
+if (nEl) nEl.value = "";
+renderPresetRulesModal();
+sendToHost({ type: "save_preset_mapping_rules", rules: rules });
+}
+
+function deletePresetMappingRule(idx) {
+const rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules.slice() : [];
+if (idx < 0 || idx >= rules.length) return;
+rules.splice(idx, 1);
+currentState.preset_mapping_rules = rules;
+renderPresetRulesModal();
+sendToHost({ type: "save_preset_mapping_rules", rules: rules });
+}
+
+bindSafeBackdropClose("presetMappingModal", () => closeDrawer("presetMappingModal"));
 bindSafeBackdropClose("slotEditModal", () => closeDrawer("slotEditModal"));
 bindSafeBackdropClose("spoolmanSkuModal", () => closeDrawer("spoolmanSkuModal"));
 bindSafeBackdropClose("settingsModal", () => closeDrawer("settingsModal"));
@@ -22147,6 +22774,71 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 self._send_state_and_live_status(client, t("host.status_updated", lang=GLOBAL_STATE.language))
         threading.Thread(target=_follow_up, daemon=True).start()
 
+    def _msg_list_orca_presets(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        presets = list_orca_filament_presets()
+        with GLOBAL_STATE._lock:
+            if presets:
+                GLOBAL_STATE.orca_filament_presets = presets
+        self.post_message({"state": GLOBAL_STATE.to_dict()})
+
+    def _msg_save_preset_mapping_rules(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        rules = data.get("rules")
+        if not isinstance(rules, list):
+            rules = []
+        GLOBAL_STATE.apply_dict({"preset_mapping_rules": rules}, apply_gcode_state=False, save=True)
+        cur_lang = GLOBAL_STATE.language
+        self.post_message(
+            {
+                "state": GLOBAL_STATE.to_dict(),
+                "log": t("host.preset_rules_saved", lang=cur_lang, count=len(GLOBAL_STATE.preset_mapping_rules)),
+            }
+        )
+
+    def _msg_sync_to_orca(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        presets = list_orca_filament_presets()
+        with GLOBAL_STATE._lock:
+            if presets:
+                GLOBAL_STATE.orca_filament_presets = presets
+            else:
+                presets = list(GLOBAL_STATE.orca_filament_presets)
+            ace_st = dict(GLOBAL_STATE.last_ace_status or {})
+            slots = list(ace_st.get("slots") or [])
+            rules = [dict(r) for r in GLOBAL_STATE.preset_mapping_rules if isinstance(r, dict)]
+            active_nozzle = ace_st.get("printer_nozzle_diameter")
+            cur_lang = GLOBAL_STATE.language
+
+        res = sync_ace_slots_to_orca_project(
+            slots=slots,
+            rules=rules,
+            active_nozzle=active_nozzle,
+            available_presets=presets,
+        )
+        if res["synced"] and res["errors"]:
+            summary = ", ".join(f"T{item['tool']}→{item['preset'] or item['color']}" for item in res["synced"])
+            log_msg = f"{t('host.sync_orca_done', lang=cur_lang, count=len(res['synced']), summary=summary)} | {'; '.join(res['errors'])}"
+            fb_level = "warn"
+        elif res["errors"]:
+            log_msg = t("host.sync_orca_err", lang=cur_lang, errors="; ".join(res["errors"]))
+            fb_level = "err"
+        elif res["synced"]:
+            summary = ", ".join(
+                f"T{item['tool']}→{item['preset'] or item['color']}"
+                + (f" ({item['tier']})" if item.get("tier") else "")
+                for item in res["synced"]
+            )
+            log_msg = t("host.sync_orca_done", lang=cur_lang, count=len(res["synced"]), summary=summary)
+            fb_level = "ok"
+        else:
+            log_msg = t("host.sync_orca_none", lang=cur_lang)
+            fb_level = "warn"
+        self.post_message(
+            {
+                "state": GLOBAL_STATE.to_dict(),
+                "log": log_msg,
+                "sync_orca_feedback": {"level": fb_level, "text": log_msg},
+            }
+        )
+
     def _msg_set_slot(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         tool = int(data.get("tool", 0))
         empty = bool(data.get("empty", False))
@@ -22709,6 +23401,9 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             "dryer_start": lambda c, d: self._msg_dryer(c, d, active=True),
             "dryer_stop": lambda c, d: self._msg_dryer(c, d, active=False),
             "set_ace_pro_enabled": self._msg_set_ace_pro_enabled,
+            "list_orca_presets": self._msg_list_orca_presets,
+            "save_preset_mapping_rules": self._msg_save_preset_mapping_rules,
+            "sync_to_orca": self._msg_sync_to_orca,
             "set_slot": self._msg_set_slot,
             "slot_action": self._msg_slot_action,
             "parse_gcode": self._msg_parse_gcode,

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.4 — OrcaSlicer Filament Preset Sync (`Sync → Orca`) & Preset Rules
+
+### Added
+- **`Sync → Orca` & `Preset Rules` (`Preset-Regeln`):** Syncs non-empty ACE Pro slots (`T0`–`T15`) directly to OrcaSlicer's project filament slots (`1`–`16`) using a 3-tier priority cascade:
+  1. **Spoolman Extra Field (`orca_preset` / `orca_filament_preset` / `orca_profile` / `slicer_preset`)** — spool-level override takes precedence over filament-level default.
+  2. **Plugin Translation Layer (`Preset Rules`)** — searchable modal (`#presetMappingModal`) listing installed OrcaSlicer filament presets (filtered by compatibility with the active printer) to map **Vendor / Material / SKU / Nozzle** to exact presets.
+  3. **Generic Default Fallback** — safely selects the compatible system/generic preset for the slot's material without guessing arbitrary user presets.
+- **Inline Sync Feedback:** Displays a live status badge directly in the Slot Bay header showing synced slots, active tier (`spoolman` / `rule` / `default`), or any host API errors.
+
 ## v1.2.3 — OrcaCloud Release Publisher Fix
 
 ### Fixed

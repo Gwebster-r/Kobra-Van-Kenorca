@@ -11673,6 +11673,92 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
         self.assertEqual(st_am.tool_map[0], 1)
         self.assertEqual(st_am.tool_map_sources[0], "auto")
 
+    def test_sync_ace_slots_to_orca_3tier_preset_matching(self) -> None:
+        """3-tier OrcaSlicer preset sync: Spoolman orca_preset > Plugin Rules > Generic default."""
+        presets = [
+            {"name": "0.4C@ PLA Anycubic", "is_user": True, "compatible": True, "vendor": "Anycubic", "material": "PLA"},
+            {"name": "0.4C @ PETG Kingroon", "is_user": True, "compatible": True, "vendor": "Kingroon", "material": "PETG"},
+            {"name": "0,4C@Silk Eryone", "is_user": True, "compatible": True, "vendor": "Eryone", "material": "PLA"},
+            {"name": "Generic PLA", "is_user": False, "compatible": True, "vendor": "Generic", "material": "PLA"},
+            {"name": "Generic PETG", "is_user": False, "compatible": True, "vendor": "Generic", "material": "PETG"},
+        ]
+
+        sp_preset = plugin._extract_spoolman_orca_preset(
+            {
+                "extra": {"orca_preset": '"0.4C@ PLA Anycubic"'},
+                "filament": {"extra": {"orca_preset": '"Generic PLA"'}},
+            }
+        )
+        self.assertEqual(sp_preset, "0.4C@ PLA Anycubic")
+
+        p1, t1 = plugin.resolve_orca_filament_preset(
+            {"tool": 0, "status": "ready", "material": "PLA", "spoolman": {"orca_preset": "0.4C@ PLA Anycubic", "vendor": "Eryone"}},
+            presets,
+            rules=[{"vendor": "Eryone", "material": "PLA", "sku": "", "nozzle": "", "preset": "0,4C@Silk Eryone"}],
+            active_nozzle=0.4,
+        )
+        self.assertEqual((p1, t1), ("0.4C@ PLA Anycubic", "spoolman"))
+
+        rules = [
+            {"vendor": "", "material": "PLA", "sku": "", "nozzle": "", "preset": "Generic PLA"},
+            {"vendor": "Eryone", "material": "PLA", "sku": "", "nozzle": "0.4", "preset": "0,4C@Silk Eryone"},
+        ]
+        p2, t2 = plugin.resolve_orca_filament_preset(
+            {"tool": 1, "status": "ready", "material": "PLA", "brand": "Eryone"},
+            presets,
+            rules=rules,
+            active_nozzle=0.4,
+        )
+        self.assertEqual((p2, t2), ("0,4C@Silk Eryone", "rule"))
+
+        p3, t3 = plugin.resolve_orca_filament_preset(
+            {"tool": 2, "status": "ready", "material": "PETG", "brand": "Kingroon"},
+            presets,
+            rules=[],
+            active_nozzle=0.4,
+        )
+        self.assertEqual((p3, t3), ("Generic PETG", "default"))
+
+        calls = []
+
+        class _FakeTx:
+            def __init__(self, slot_num, preset_name):
+                self.rec = {"slot": slot_num, "preset": preset_name, "kv": {}, "committed": False}
+                calls.append(self.rec)
+
+            def set(self, k, v):
+                self.rec["kv"][k] = v
+
+            def commit(self):
+                self.rec["committed"] = True
+
+        fake_orca = mock.MagicMock()
+        fake_orca.host.preset.filament.begin_update.side_effect = lambda s, n: _FakeTx(s, n)
+        with mock.patch.object(plugin, "HAS_ORCA_RUNTIME", True), mock.patch.object(plugin, "orca", fake_orca):
+            res = plugin.sync_ace_slots_to_orca_project(
+                slots=[
+                    {"tool": 0, "status": "loaded", "material": "PLA", "hex_color": "#112233", "spoolman": {"orca_preset": "0.4C@ PLA Anycubic", "color_hex": "#AA00FF"}},
+                    {"tool": 1, "status": "empty", "material": "", "hex_color": "#000000"},
+                    {"tool": 2, "status": "ready", "material": "PETG", "brand": "Kingroon", "hex_color": "#00AA55"},
+                ],
+                rules=rules,
+                active_nozzle=0.4,
+                available_presets=presets,
+            )
+        self.assertEqual(res["skipped_empty"], 1)
+        self.assertEqual(res["errors"], [])
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]["slot"], 1)
+        self.assertEqual(calls[0]["preset"], "0.4C@ PLA Anycubic")
+        self.assertEqual(calls[0]["kv"].get("filament_colour"), "#AA00FF")
+        self.assertNotIn("default_filament_colour", calls[0]["kv"])
+        self.assertTrue(calls[0]["committed"])
+        self.assertEqual(calls[1]["slot"], 3)
+        self.assertEqual(calls[1]["preset"], "Generic PETG")
+        self.assertEqual(calls[1]["kv"].get("filament_colour"), "#00AA55")
+        self.assertNotIn("default_filament_colour", calls[1]["kv"])
+        self.assertTrue(calls[1]["committed"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
