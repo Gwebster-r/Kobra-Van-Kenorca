@@ -47,6 +47,7 @@ Features:
 
 import base64
 import hashlib
+import html
 import io
 import json
 import math
@@ -20608,6 +20609,10 @@ if (baseFile) {
 showModalFeedback("ok", t("host.auto_opened_preprint", { file: baseFile }));
 }
 sendToHost({ type: "preprint_modal_opened" });
+} else if (msg.action === "spoolman_window_closed") {
+if (typeof refreshStatus === "function") {
+refreshStatus();
+}
 } else if (msg.action === "slicing_in_progress") {
 setPrepareBtnLoading(false);
 _pendingExportFileHandle = null;
@@ -20707,10 +20712,17 @@ setTimeout(() => { targetEl.textContent = i18nKey ? t(i18nKey) : orig; }, 1100);
 }
 }
 function openSpoolManagerUrl(btnEl) {
-const base = String((currentState && currentState.spoolman_url) || (currentState && currentState.spoolman_status && currentState.spoolman_status.url) || "").trim().replace(/\\/+$/, "");
+const activeProf = (typeof getActivePrinterProfile === "function") ? getActivePrinterProfile() : null;
+const base = String(
+(currentState && currentState.spoolman_url)
+|| (currentState && currentState.spoolman_status && currentState.spoolman_status.url)
+|| (activeProf && activeProf.spoolman_url)
+|| ""
+).trim().replace(/\\/+$/, "");
 if (!base) return;
 const url = `${base}/?group=material`;
 copyTextValue(url, btnEl);
+sendToHost({ type: "open_spoolman_window", url: url });
 logMsg(t("ui.bar.spoolman_url_copied", { url: url }));
 }
 function renderSpoolmanHealthBoxes() {
@@ -21763,6 +21775,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
 
     def on_unload(self) -> None:
         global _ACTIVE_PAGE_CAPABILITY
+        _close_spoolman_popup_window()
         GLOBAL_STATE.flush_user_backup()
         with _ACTIVE_PAGE_LOCK:
             if _ACTIVE_PAGE_CAPABILITY is self:
@@ -22167,6 +22180,16 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                     "log": t("host.appearance_saved", lang=GLOBAL_STATE.language, theme=tm, scheme=cs),
                 }
             )
+            return
+
+        if msg_type == "open_spoolman_window":
+            raw_url = str(data.get("url") or "").strip()
+            if not raw_url:
+                base_sm = str(GLOBAL_STATE.spoolman_url or "").strip().rstrip("/")
+                if base_sm:
+                    raw_url = f"{base_sm}/?group=material"
+            if raw_url:
+                _open_spoolman_popup_window(raw_url, page_cap=self)
             return
 
         if "settings" in data and isinstance(data["settings"], dict):
@@ -24232,6 +24255,88 @@ def export_patched_gcode(
 
 _ACTIVE_MODAL_SESSIONS_LOCK = threading.Lock()
 _ACTIVE_MODAL_SESSIONS: Set[Any] = set()
+_SPOOLMAN_POPUP_LOCK = threading.Lock()
+_SPOOLMAN_POPUP_WINDOW: Any = None
+
+
+def _close_spoolman_popup_window() -> None:
+    global _SPOOLMAN_POPUP_WINDOW
+    with _SPOOLMAN_POPUP_LOCK:
+        win = _SPOOLMAN_POPUP_WINDOW
+        _SPOOLMAN_POPUP_WINDOW = None
+    if win is not None:
+        is_open_fn = getattr(win, "is_open", None)
+        if callable(is_open_fn):
+            try:
+                if not is_open_fn():
+                    return
+            except Exception:
+                pass
+        close_fn = getattr(win, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
+
+
+def _open_spoolman_popup_window(
+    url: str,
+    page_cap: Optional[KobraS1AcePageCapability] = None,
+) -> bool:
+    """Open Spoolman in a dedicated non-modal OrcaSlicer window with its own native title bar & Close button."""
+    global _SPOOLMAN_POPUP_WINDOW
+    target_url = str(url or "").strip()
+    parsed = urllib.parse.urlparse(target_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    ui_mod = getattr(getattr(orca, "host", None), "ui", None)
+    create_fn = getattr(ui_mod, "create_window", None) if ui_mod is not None else None
+    if not callable(create_fn):
+        return False
+    _close_spoolman_popup_window()
+    safe_text = html.escape(target_url, quote=True)
+    js_url = json.dumps(target_url)
+    popup_html = (
+        "<!doctype html><html><head><meta charset=\"utf-8\">"
+        "<title>Spoolman</title></head>"
+        "<body style=\"margin:0;padding:24px;font-family:system-ui,sans-serif;background:#1e1e1e;color:#e5e5e5;\">"
+        f"<p style=\"margin:0 0 8px 0;\">Opening Spoolman…</p>"
+        f"<p style=\"margin:0;font-size:12px;opacity:0.75;\">{safe_text}</p>"
+        f"<script>window.location.replace({js_url});</script>"
+        "</body></html>"
+    )
+
+    def _on_popup_close() -> None:
+        global _SPOOLMAN_POPUP_WINDOW
+        with _SPOOLMAN_POPUP_LOCK:
+            _SPOOLMAN_POPUP_WINDOW = None
+        if page_cap is not None:
+            try:
+                page_cap.post_message({"action": "spoolman_window_closed"})
+            except Exception:
+                pass
+
+    base_kwargs: Dict[str, Any] = {
+        "title": f"Spoolman — {PLUGIN_SHORT_NAME}",
+        "html": popup_html,
+    }
+    full_kwargs: Dict[str, Any] = dict(base_kwargs)
+    full_kwargs["width"] = 1200
+    full_kwargs["height"] = 820
+    full_kwargs["on_close"] = _on_popup_close
+    try:
+        win = create_fn(**full_kwargs)
+    except TypeError:
+        try:
+            win = create_fn(**base_kwargs)
+        except Exception:
+            return False
+    except Exception:
+        return False
+    with _SPOOLMAN_POPUP_LOCK:
+        _SPOOLMAN_POPUP_WINDOW = win
+    return True
 
 
 class _SlicingModalSetupSession:
@@ -24540,6 +24645,7 @@ def _abort_pipeline_result(ctx: Any, message: str) -> Any:
 
 
 def _close_all_active_modal_sessions(reason: str = "unloaded") -> None:
+    _close_spoolman_popup_window()
     with _ACTIVE_MODAL_SESSIONS_LOCK:
         sessions = list(_ACTIVE_MODAL_SESSIONS)
     for sess in sessions:
