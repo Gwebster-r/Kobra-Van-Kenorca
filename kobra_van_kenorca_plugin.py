@@ -15403,7 +15403,7 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 <div class="modal-body" style="padding:14px 16px;">
-<div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;line-height:1.4;" data-i18n="ui.preset_rules.intro">Priority when clicking 'Sync → Orca': 1. Spoolman extra field 'orca_preset' → 2. Rules below → 3. Smart Auto-Match (User Presets + Vendor + Nozzle + Material).</div>
+<div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;line-height:1.4;" data-i18n="ui.preset_rules.intro">Priority when clicking 'Sync → Orca': 1. Spoolman extra field 'orca_preset' → 2. Rules below → 3. Generic default preset for the material.</div>
 <div class="settings-section-card" style="margin-bottom:12px;">
 <div class="row" style="gap:6px;flex-wrap:wrap;margin:0 0 6px 0;">
 <input type="text" id="prRuleVendorInput" placeholder="Vendor (optional, e.g. Anycubic)" data-i18n-placeholder="ui.preset_rules.vendor_ph" style="flex:1;min-width:140px;" />
@@ -22863,7 +22863,12 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
         )
 
     def _msg_set_slot(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
-        tool = int(data.get("tool", 0))
+        try:
+            tool = int(data.get("tool", -1))
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Invalid ACE slot index.") from exc
+        if tool < 0 or tool >= MAX_ACE_SLOTS:
+            raise ValueError(f"ACE slot index out of range (0..{MAX_ACE_SLOTS - 1}): {tool}")
         empty = bool(data.get("empty", False))
         color_hex = str(data.get("color_hex") or "#FFFFFF").strip()
         material = str(data.get("material") or "PLA").strip()
@@ -22902,8 +22907,16 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
 
     def _msg_slot_action(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         action = str(data.get("action") or "")
-        tool = int(data.get("tool", 0))
-        length = int(data.get("length", 50))
+        try:
+            tool = int(data.get("tool", 0))
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Invalid ACE slot index.") from exc
+        if action not in ("unload_active", "cut_tip", "bed_leveling") and (tool < 0 or tool >= MAX_ACE_SLOTS):
+            raise ValueError(f"ACE slot index out of range (0..{MAX_ACE_SLOTS - 1}): {tool}")
+        try:
+            length = max(1, min(1000, int(data.get("length", 50))))
+        except (ValueError, TypeError):
+            length = 50
         unlock_override = bool(data.get("unlock_override", False))
 
         def _execute_slot() -> str:
@@ -24307,10 +24320,13 @@ def _open_spoolman_popup_window(
         "</body></html>"
     )
 
+    win_ref: List[Any] = [None]
+
     def _on_popup_close() -> None:
         global _SPOOLMAN_POPUP_WINDOW
         with _SPOOLMAN_POPUP_LOCK:
-            _SPOOLMAN_POPUP_WINDOW = None
+            if _SPOOLMAN_POPUP_WINDOW is win_ref[0]:
+                _SPOOLMAN_POPUP_WINDOW = None
         if page_cap is not None:
             try:
                 page_cap.post_message({"action": "spoolman_window_closed"})
@@ -24334,6 +24350,7 @@ def _open_spoolman_popup_window(
             return False
     except Exception:
         return False
+    win_ref[0] = win
     with _SPOOLMAN_POPUP_LOCK:
         _SPOOLMAN_POPUP_WINDOW = win
     return True
