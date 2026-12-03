@@ -8113,12 +8113,20 @@ print(JSON.stringify({{ html: _els.slotsContainer.children[0].innerHTML, escSing
             posted = []
             page.post_message = posted.append
 
+            before_tids = {th.ident for th in threading.enumerate()}
             sleep_calls = []
             orig_sleep = time.sleep
+
+            def _guarded_sleep(sec):
+                if threading.get_ident() not in before_tids:
+                    sleep_calls.append(sec)
+                else:
+                    orig_sleep(min(float(sec or 0), 0.01))
+
             with (
                 mock.patch.object(plugin, "GLOBAL_STATE", st),
                 mock.patch.object(page, "UPLOAD_REFRESH_DELAYS_SEC", (0.5, 1.5)),
-                mock.patch.object(plugin.time, "sleep", side_effect=lambda s: sleep_calls.append(s)),
+                mock.patch.object(plugin.time, "sleep", side_effect=_guarded_sleep),
             ):
                 page._handle_async_message(
                     "postprocess_and_upload",
