@@ -3,6 +3,8 @@
 > **Compatibility:** Works with **Vanilla Klipper** or **Tunneled Vanilla Klipper** (via Moonraker) on **Anycubic Kobra S1, Kobra S1 Max, Kobra 3, and Kobra 3 Max** with **ACE Pro** (1–4 units, slots `T0`–`T15`).  
 > Stock Anycubic firmware / Rinkhals without Vanilla/Tunneled Klipper, as well as Kobra X and Kobra 2 Pro, are not supported.
 
+![Kobra-Van-Kenorca Main Tab (Dark Mode)](assets/screenshots/10_mainpage_darkmode.png)
+
 ---
 
 ## Where to Start?
@@ -37,8 +39,8 @@ New to the plugin? **You only need Section 1 to print.** Everything else is opti
 
 ### Step 2: Slice & Print
 1. Slice your model in OrcaSlicer's **Preview** tab as usual.
-2. Click **Print** — the **`Map · Check · Send`** window opens automatically.
-3. Verify which physical ACE slot (`T0`–`T15`) is assigned to each sliced filament, check the live preview colors, and click **Upload & Start Print**.
+2. Click **Print** — **`Map · Check · Send`** opens immediately with a **Calculating…** loading screen while purge volumes are computed (no print is sent yet).
+3. Verify which physical ACE slot (`T0`–`T15`) is assigned to each sliced filament, check the live preview colors, and click **Upload & Start Print** (a live progress bar shows **Calculating → Sending**).
 
 <!-- SCREENSHOT 02: Map · Check · Send window showing Slicer extruders mapped to physical ACE slots + live 3D thumbnail -->
 ![Map · Check · Send Pre-Print Dialog](assets/screenshots/02_map_check_send.png)
@@ -51,7 +53,7 @@ New to the plugin? **You only need Section 1 to print.** Everything else is opti
 
 Instead of manually picking every filament profile in OrcaSlicer before slicing, click **`Sync → Orca`** in the **ACE Pro Live Slot Bay** header to populate OrcaSlicer's project filament slots (**T0–T7**) directly from your loaded ACE slots.
 
-<!-- SCREENSHOT 03: ACE Pro Live Slot Bay header highlighting Preset Rules, Sync -> Orca button, and the inline status badge -->
+<!-- SCREENSHOT 03: Main tab ACE Pro Slot Bay header showing Preset Rules button, Sync -> Orca button, and green Synced status badge (modal closed) -->
 ![ACE Pro Slot Bay — Sync to Orca](assets/screenshots/03_sync_to_orca_bay.png)
 
 ### How Preset Matching Works (3-Tier Priority)
@@ -80,7 +82,8 @@ For each non-empty ACE slot, the plugin selects the OrcaSlicer filament preset s
 ## 3. The `⚕ Kobra` Tab — Slot Bay, Manual Edit & Dryer
 
 ### Top Status Bar
-- **Connection Badge:** Shows live ACE status (`Connected (2xACE2)`, `ACE Pro OFF (External Spool)`, `ACE Disconnected`) plus your active Klipper **Endless Spool** mode.
+- **Connection Badge:** Shows live ACE status (`Connected (2xACE2)`, `ACE Pro OFF (External Spool)`, `ACE Disconnected`).
+- **Endless Spool Dropdown (`Endless Spool: ... ▾`):** Click directly on the Endless Spool badge in the header to switch between **Off / Exact / Material / Next Slot** in Klipper anytime (even during an active print).
 - **ACE Power Switch (`⏻`):** Toggles Klipper's `output_pin ACE_Pro` (`ON` = green, `OFF` = External Spool).
 - **Printer State & Safety Lock:** Displays live `print_stats.state`. While printing, hardware slot buttons are locked to prevent accidental moves — click **Unlock** only for intentional mid-print intervention.
 
@@ -133,8 +136,20 @@ When connected, a **`Spoolman:`** bar appears below the Dryer bar:
 - **Open Spool Manager:** Opens Spoolman in a **dedicated floating OrcaSlicer window** with its own `✕` close button (and copies the URL to your clipboard). Closing the window automatically refreshes Spoolman status in the main tab.
 - **Setup Guide:** Runs a live health check on Moonraker `[spoolman]`, Klipper `[save_variables]`, and all required macros.
 
-<!-- SCREENSHOT 07: Spoolman bar below the dryer + Setup Guide showing green checkmarks -->
-![Spoolman Bar & Live Health Check](assets/screenshots/07_spoolman_bar_health.png)
+<!-- SCREENSHOT 07: Spoolman bar below the dryer showing active spool, SKU count, Change/Eject Spool, SKU Manager, Open Spool Manager, and Setup Guide -->
+![Spoolman Bar](assets/screenshots/07_spoolman_bar.png)
+
+### Spoolman Logic — SKU & Slot Manager
+Click **`SKU Manager (MAP / UNMAP)`** (or **`Manual Slot`** / **`Change Spool`**) on the Spoolman bar to manage spools directly without typing Klipper macros:
+- **Active Spool (`SET_ACTIVE_SPOOL`):** Search and activate a spool by name, vendor, material, or `#ID`.
+- **SKU Mappings (`MAP_SKU` / `UNMAP_SKU`):** Link manufacturer RFID SKUs (e.g. `HPL16-107`) to Spoolman IDs — you can pick directly from loaded ACE RFID SKUs.
+- **Manual Slot Assignment (`SPOOLMAN_MANUAL_SLOT`):** Assign a Spoolman spool to a physical ACE slot (`T0`–`T15`) when the spool has no RFID tag.
+
+<!-- SCREENSHOT 07b: Spoolman Logic — SKU & Slot Manager modal open -->
+![Spoolman Logic — SKU & Slot Manager](assets/screenshots/07b_spoolman_sku_manager.png)
+
+<!-- SCREENSHOT 07c: Setup Guide / Health Check showing green checkmarks for Moonraker [spoolman], [save_variables], and macros -->
+![Spoolman Setup Health Check](assets/screenshots/07c_spoolman_health.png)
 
 ---
 
@@ -152,12 +167,17 @@ Open **`⚕ Kobra` → Settings**:
 - **Connection:** Manage multiple printer profiles (Moonraker URL, API key, Spoolman URL, ACE count) and switch printers anytime from the header dropdown.
 - **Behavior:** Configure `Auto-Match on G-code load`, `Require risk confirmation` (Nozzle/Material mismatch gate), purge calculation parameters, and safety reserve grams.
 - **Appearance & Language:** Switch between **English / Deutsch**, **Auto / Dark / Light / KobraOrca** themes, and 8 accent schemes.
+
+![Map · Check · Send (Dark Mode)](assets/screenshots/09_map_check_send_darkmode.png)
+- **Paths → Resolved Runtime Paths & Automatic Cleanup:**
+  - Displays the resolved paths for `Plugin Config`, `Storage Dir`, `Staged G-Code`, `Diagnostics Log`, and **`Backups`**.
+  - Old temporary files in `staged_gcode/` are cleaned up automatically during staging and wiped completely when closing OrcaSlicer or reloading the plugin so disk space never fills up.
 - **Paths → Backup & Transfer (Export & Import):**
-  - Click **`Export Settings (.json)`** (or **`Copy JSON`**) to back up your **printer profiles**, **OrcaSlicer filament `Preset Rules`**, and **behavior/theme settings** into a single portable `.json` file.
+  - Click **`Export Settings (.json)`** (or **`Copy JSON`**) to back up your **printer profiles**, **OrcaSlicer filament `Preset Rules`**, and **behavior/theme settings** into a dated file (`backup.YYYY-MM-DD.json`) saved in your **`Backups`** folder (listed under *Resolved Runtime Paths*).
   - By default, **Moonraker API keys are stripped** for safe sharing (tick *Include Moonraker API keys in export* only for private backups).
   - Click **`Import Settings (.json)`** on another PC or after reinstalling OrcaSlicer to restore all printers and filament rules in one click.
 
-<!-- SCREENSHOT 08: Settings -> Paths tab showing Backup & Transfer card (Export Settings, Copy JSON, Import Settings) -->
+<!-- SCREENSHOT 08: Settings -> Paths tab showing Resolved Runtime Paths (including Backups) and Backup & Transfer card -->
 ![Settings — Backup & Transfer](assets/screenshots/08_settings_export_import.png)
 
 ---
