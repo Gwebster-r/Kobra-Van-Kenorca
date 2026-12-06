@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.2.3"
+# version = "1.3.0"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -47,6 +47,7 @@ Features:
 
 import base64
 import hashlib
+import html
 import io
 import json
 import math
@@ -697,6 +698,18 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.paths.storage_dir": "Storage Dir:",
         "ui.settings.paths.staged_dir": "Staged G-Code:",
         "ui.settings.paths.diag_file": "Diagnostics Log:",
+        "ui.settings.paths.backups_dir": "Backups:",
+        "ui.settings.transfer.title": "Backup & Transfer (Printers & Preset Rules)",
+        "ui.settings.transfer.hint": "Export or import printer profiles, OrcaSlicer filament preset rules, and behavior settings as JSON.",
+        "ui.settings.transfer.include_api_keys": "Include Moonraker API keys in export",
+        "ui.settings.transfer.btn_export": "Export Settings (.json)",
+        "ui.settings.transfer.btn_copy": "Copy JSON",
+        "ui.settings.transfer.btn_import": "Import Settings (.json)",
+        "ui.settings.transfer.exported": "Settings exported ({printers} printer(s), {rules} preset rule(s)).",
+        "ui.settings.transfer.exported_path": "Backup saved: {path} ({printers} printer(s), {rules} preset rule(s)).",
+        "ui.settings.transfer.copied": "Settings JSON copied ({printers} printer(s), {rules} preset rule(s)).",
+        "ui.settings.transfer.imported": "Settings imported ({printers} printer(s), {rules} preset rule(s)).",
+        "ui.settings.transfer.import_err": "Settings import failed: {error}",
         "ui.settings.paths.unresolved": "(Unavailable outside OrcaSlicer runtime)",
         "ui.settings.diag.anon_title": "Anonymized Diagnostics Summary (Safe for Sharing)",
         "ui.settings.diag.btn_refresh": "Refresh Summary",
@@ -838,7 +851,38 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.purge.auto_match_hint": "When off (default), pre-configured 1:1 slicer slots are kept until you click Auto-Match.",
         "ui.settings.purge.require_risk_label": "Require 'I accept the risk' confirmation for warnings",
         "ui.settings.purge.require_risk_hint": "When off, nozzle and material mismatch warnings are still shown but no longer block uploading or printing.",
+        "ui.sec3.btn_sync_orca": "Sync → Orca",
+        "ui.sec3.btn_sync_orca_tip": "Sync ACE Pro slots into OrcaSlicer's filament slots using: 1. Spoolman 'orca_preset' → 2. Preset Rules → 3. Generic default preset.",
+        "ui.sec3.btn_preset_rules": "Preset Rules",
+        "ui.sec3.btn_preset_rules_tip": "Configure translation rules mapping Vendor / Material / SKU to your OrcaSlicer filament presets.",
+        "ui.preset_rules.title": "OrcaSlicer Filament Preset Rules",
+        "ui.preset_rules.intro": "Priority when clicking 'Sync → Orca': 1. Spoolman extra field 'orca_preset' → 2. Rules below → 3. Generic default preset for the material.",
+        "ui.preset_rules.vendor_ph": "Vendor (optional, e.g. Anycubic)",
+        "ui.preset_rules.mat_ph": "Material (e.g. PLA, PETG)",
+        "ui.preset_rules.sku_ph": "SKU (optional)",
+        "ui.preset_rules.nozzle_ph": "Nozzle (e.g. 0.4)",
+        "ui.preset_rules.preset_ph": "Search or select OrcaSlicer preset…",
+        "ui.preset_rules.btn_add": "Add Rule",
+        "ui.preset_rules.empty": "No custom preset rules yet. Smart Auto-Match and Spoolman 'orca_preset' already work automatically.",
+        "ui.preset_rules.col_match": "Match Criteria",
+        "ui.preset_rules.col_preset": "OrcaSlicer Preset",
+        "host.sync_orca_done": "Synced {count} ACE slot(s) to OrcaSlicer: {summary}",
+        "host.sync_orca_none": "No non-empty ACE slots found to sync to OrcaSlicer.",
+        "host.sync_orca_err": "Sync to OrcaSlicer completed with errors: {errors}",
+        "host.preset_rules_saved": "Saved {count} OrcaSlicer filament preset rule(s).",
         "ui.header.endless_spool": "Endless Spool: {mode}",
+        "ui.header.endless_spool_tip": "Click to change Endless Spool mode in Klipper",
+        "host.endless_spool_updated": "Endless Spool set to {mode}.",
+        "ui.progress.reading_gcode": "Reading & calculating G-code…",
+        "ui.progress.calculating": "Calculating purge & patching G-code…",
+        "ui.progress.sending": "Sending to printer ({mb} MB)…",
+        "ui.progress.starting": "Starting print on printer…",
+        "ui.progress.exporting": "Preparing patched G-code export…",
+        "ui.progress.done": "Done!",
+        "ui.progress.calc_title": "Map · Check · Send — Calculating…",
+        "ui.progress.calc_sub": "No print has been sent yet — reading G-code & calculating purge volumes…",
+        "ui.progress.send_sub": "Please wait — preparing & transmitting G-code…",
+        "ui.progress.handoff": "Finalizing patched G-code for OrcaSlicer upload…",
         "ui.header.endless_mode_off": "Off",
         "ui.header.endless_mode_exact": "Exact",
         "ui.header.endless_mode_material": "Material",
@@ -1283,6 +1327,18 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.paths.storage_dir": "Plugin-Speicher:",
         "ui.settings.paths.staged_dir": "Staged-G-Code-Ordner:",
         "ui.settings.paths.diag_file": "Diagnose-Log:",
+        "ui.settings.paths.backups_dir": "Backups:",
+        "ui.settings.transfer.title": "Backup & Transfer (Drucker & Preset-Regeln)",
+        "ui.settings.transfer.hint": "Druckerprofile, OrcaSlicer Filament-Preset-Regeln und Verhaltens-Einstellungen als JSON exportieren oder importieren.",
+        "ui.settings.transfer.include_api_keys": "Moonraker API-Keys mit exportieren",
+        "ui.settings.transfer.btn_export": "Einstellungen exportieren (.json)",
+        "ui.settings.transfer.btn_copy": "JSON kopieren",
+        "ui.settings.transfer.btn_import": "Einstellungen importieren (.json)",
+        "ui.settings.transfer.exported": "Einstellungen exportiert ({printers} Drucker, {rules} Preset-Regel(n)).",
+        "ui.settings.transfer.exported_path": "Backup gespeichert: {path} ({printers} Drucker, {rules} Preset-Regel(n)).",
+        "ui.settings.transfer.copied": "Einstellungen als JSON kopiert ({printers} Drucker, {rules} Preset-Regel(n)).",
+        "ui.settings.transfer.imported": "Einstellungen importiert ({printers} Drucker, {rules} Preset-Regel(n)).",
+        "ui.settings.transfer.import_err": "Import fehlgeschlagen: {error}",
         "ui.settings.paths.unresolved": "(Außerhalb der OrcaSlicer-Runtime nicht aktiv)",
         "ui.settings.diag.anon_title": "Anonymisierte Diagnose-Zusammenfassung (Weitergabe-sicher)",
         "ui.settings.diag.btn_refresh": "Aktualisieren",
@@ -1424,7 +1480,38 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.purge.auto_match_hint": "Wenn aus (Standard), bleiben die vorkonfigurierten 1:1-Slicer-Slots erhalten, bis du auf Auto-Match klickst.",
         "ui.settings.purge.require_risk_label": "‚Risiko akzeptieren‘-Bestätigung bei Warnungen erzwingen",
         "ui.settings.purge.require_risk_hint": "Wenn aus, werden Düsen- und Material-Warnungen weiterhin angezeigt, blockieren aber Upload & Druckstart nicht mehr.",
+        "ui.sec3.btn_sync_orca": "Sync → Orca",
+        "ui.sec3.btn_sync_orca_tip": "Synchronisiert ACE-Pro-Slots in OrcaSlicers Filament-Slots: 1. Spoolman 'orca_preset' → 2. Preset-Regeln → 3. Generic-Standard-Preset.",
+        "ui.sec3.btn_preset_rules": "Preset-Regeln",
+        "ui.sec3.btn_preset_rules_tip": "Zuordnungsregeln konfigurieren, die Hersteller / Material / SKU auf deine OrcaSlicer-Filament-Presets mappen.",
+        "ui.preset_rules.title": "OrcaSlicer Filament-Preset-Regeln",
+        "ui.preset_rules.intro": "Priorität bei ‚Sync → Orca‘: 1. Spoolman Extra-Feld ‚orca_preset‘ → 2. Regeln unten → 3. Generic-Standard-Preset für das Material.",
+        "ui.preset_rules.vendor_ph": "Hersteller (opt., z. B. Anycubic)",
+        "ui.preset_rules.mat_ph": "Material (z. B. PLA, PETG)",
+        "ui.preset_rules.sku_ph": "SKU (optional)",
+        "ui.preset_rules.nozzle_ph": "Düse (z. B. 0.4)",
+        "ui.preset_rules.preset_ph": "OrcaSlicer-Preset suchen oder wählen…",
+        "ui.preset_rules.btn_add": "Regel hinzufügen",
+        "ui.preset_rules.empty": "Noch keine eigenen Preset-Regeln. Smart Auto-Match und Spoolman ‚orca_preset‘ funktionieren bereits automatisch.",
+        "ui.preset_rules.col_match": "Kriterium",
+        "ui.preset_rules.col_preset": "OrcaSlicer-Preset",
+        "host.sync_orca_done": "{count} ACE-Slot(s) nach OrcaSlicer synchronisiert: {summary}",
+        "host.sync_orca_none": "Keine belegten ACE-Slots zum Synchronisieren nach OrcaSlicer gefunden.",
+        "host.sync_orca_err": "Sync nach OrcaSlicer mit Fehlern abgeschlossen: {errors}",
+        "host.preset_rules_saved": "{count} OrcaSlicer Filament-Preset-Regel(n) gespeichert.",
         "ui.header.endless_spool": "Endless Spool: {mode}",
+        "ui.header.endless_spool_tip": "Klicken, um den Endless-Spool-Modus in Klipper zu ändern",
+        "host.endless_spool_updated": "Endless Spool auf {mode} gestellt.",
+        "ui.progress.reading_gcode": "G-Code wird gelesen & berechnet…",
+        "ui.progress.calculating": "Berechne Purge & patche G-Code…",
+        "ui.progress.sending": "Sende an Drucker ({mb} MB)…",
+        "ui.progress.starting": "Starte Druck am Drucker…",
+        "ui.progress.exporting": "Bereite gepatchten G-Code-Export vor…",
+        "ui.progress.done": "Fertig!",
+        "ui.progress.calc_title": "Map · Check · Send — G-Code wird berechnet…",
+        "ui.progress.calc_sub": "Noch kein Druck gestartet — G-Code & Purge-Volumen werden berechnet…",
+        "ui.progress.send_sub": "Bitte warten — G-Code wird vorbereitet & übertragen…",
+        "ui.progress.handoff": "Gepatchter G-Code wird für OrcaSlicer vorbereitet…",
         "ui.header.endless_mode_off": "Aus",
         "ui.header.endless_mode_exact": "Exakt",
         "ui.header.endless_mode_material": "Material",
@@ -2523,6 +2610,350 @@ def auto_match_filaments_to_slots(
         used_physical_tools.add(best_tool)
 
     return mapping
+
+
+def _as_preset_str_list(val: Any) -> List[str]:
+    """Normalize an OrcaSlicer preset `config_value(...)` result into a list of non-empty strings."""
+    if val is None:
+        return []
+    if isinstance(val, (list, tuple)):
+        return [str(v).strip() for v in val if v is not None and str(v).strip()]
+    s = str(val).strip()
+    return [s] if s else []
+
+
+def list_orca_filament_presets() -> List[Dict[str, Any]]:
+    """
+    Read installed OrcaSlicer filament presets via `orca.host.preset_bundle().filaments`.
+    Returns user presets first, followed by system presets (sorted alphabetically).
+    Safe no-op returning `[]` outside the OrcaSlicer host runtime.
+    """
+    if not HAS_ORCA_RUNTIME:
+        return []
+    try:
+        host_mod = getattr(orca, "host", None)
+        bundle_fn = getattr(host_mod, "preset_bundle", None) if host_mod is not None else None
+        if not callable(bundle_fn):
+            return []
+        bundle = bundle_fn()
+        collection = getattr(bundle, "filaments", None)
+        if collection is None:
+            return []
+        size_fn = getattr(collection, "size", None)
+        preset_fn = getattr(collection, "preset", None)
+        if not callable(size_fn) or not callable(preset_fn):
+            return []
+
+        active_printer_keys: set = set()
+        try:
+            cur_pr_fn = getattr(bundle, "current_printer_preset", None)
+            cur_pr = cur_pr_fn() if callable(cur_pr_fn) else None
+            if cur_pr is not None:
+                pr_name = str(getattr(cur_pr, "name", "") or "").strip()
+                if pr_name:
+                    active_printer_keys.add(pr_name.lower())
+                pr_cfg_fn = getattr(cur_pr, "config_value", None)
+                if callable(pr_cfg_fn):
+                    for k in ("inherits", "printer_model"):
+                        for v in _as_preset_str_list(pr_cfg_fn(k)):
+                            active_printer_keys.add(v.lower())
+        except Exception:
+            pass
+
+        out: List[Dict[str, Any]] = []
+        seen: set = set()
+        for idx in range(int(size_fn())):
+            try:
+                p = preset_fn(idx)
+                name = str(getattr(p, "name", "") or "").strip()
+                if not name or name in seen:
+                    continue
+                seen.add(name)
+                is_system = bool(getattr(p, "is_system", False))
+                is_custom = bool(getattr(p, "is_custom_defined", False))
+                is_user = is_custom or (not is_system)
+                cfg_fn = getattr(p, "config_value", None)
+                vendors = _as_preset_str_list(cfg_fn("filament_vendor")) if callable(cfg_fn) else []
+                ftypes = _as_preset_str_list(cfg_fn("filament_type")) if callable(cfg_fn) else []
+                compat_printers = _as_preset_str_list(cfg_fn("compatible_printers")) if callable(cfg_fn) else []
+                host_compat = getattr(p, "is_compatible", None)
+                if isinstance(host_compat, bool):
+                    is_compat = host_compat
+                else:
+                    is_compat = (
+                        (not compat_printers)
+                        or (not active_printer_keys)
+                        or any(cp.lower() in active_printer_keys for cp in compat_printers)
+                    )
+                out.append(
+                    {
+                        "name": name,
+                        "is_user": is_user,
+                        "compatible": is_compat,
+                        "vendor": vendors[0] if vendors else "",
+                        "material": ftypes[0] if ftypes else "",
+                    }
+                )
+            except Exception:
+                continue
+        out.sort(key=lambda item: (0 if item["compatible"] else 1, 0 if item["is_user"] else 1, item["name"].lower()))
+        return out
+    except Exception:
+        return []
+
+
+def _nozzle_tokens(nozzle: Any) -> List[str]:
+    """Return both dot and comma variants for a nozzle diameter (e.g. `0.4` -> `['0.4', '0,4']`)."""
+    if nozzle is None or isinstance(nozzle, bool):
+        return []
+    raw = str(nozzle).strip().replace(",", ".")
+    if not raw:
+        return []
+    try:
+        val = float(raw)
+        if not math.isfinite(val) or val <= 0:
+            return []
+        norm = f"{val:g}"
+    except (ValueError, TypeError):
+        return []
+    return [norm, norm.replace(".", ",")]
+
+
+def resolve_orca_filament_preset(
+    slot: Dict[str, Any],
+    available_presets: List[Dict[str, Any]],
+    rules: Optional[List[Dict[str, str]]] = None,
+    active_nozzle: Optional[float] = None,
+) -> Tuple[str, str]:
+    """
+    3-tier OrcaSlicer filament preset resolver for a single ACE slot:
+      1. Spoolman extra field (`orca_preset` / `orca_filament_preset` / `orca_profile` / `slicer_preset`)
+      2. User-configured plugin translation rules (`preset_mapping_rules`, highest specificity wins)
+      3. Smart Auto-Match across installed OrcaSlicer presets (user presets + vendor + nozzle + material)
+    Returns `(preset_name, tier)` where `tier` is `"spoolman"`, `"rule"`, `"smart"`, or `""`.
+    """
+    if not available_presets:
+        return "", ""
+
+    preset_by_lower = {
+        str(p.get("name") or "").strip().lower(): str(p.get("name") or "").strip()
+        for p in available_presets
+        if isinstance(p, dict) and str(p.get("name") or "").strip()
+    }
+    sp_info = slot.get("spoolman") if isinstance(slot.get("spoolman"), dict) else {}
+    slot_sku = str(sp_info.get("sku") or slot.get("sku") or "").strip().lower()
+    slot_vendor = str(sp_info.get("vendor") or slot.get("brand") or "").strip()
+    slot_mat = str(slot.get("material") or sp_info.get("material") or "").strip()
+    slot_mat_up = slot_mat.upper()
+    slot_fam = _normalize_material_family(slot_mat_up)
+    noz_toks = _nozzle_tokens(active_nozzle)
+
+    # Tier 1: Spoolman explicit extra field
+    sp_preset = str(sp_info.get("orca_preset") or "").strip()
+    if sp_preset:
+        exact_name = preset_by_lower.get(sp_preset.lower())
+        if exact_name:
+            return exact_name, "spoolman"
+        # Allow substring fallback if user wrote a slightly abbreviated name
+        for low_name, orig_name in preset_by_lower.items():
+            if sp_preset.lower() in low_name:
+                return orig_name, "spoolman"
+
+    # Tier 2: Plugin translation layer rules (highest specificity wins)
+    best_rule_preset = ""
+    best_rule_score = -1
+    for rule in rules or []:
+        if not isinstance(rule, dict):
+            continue
+        r_preset_raw = str(rule.get("preset") or "").strip()
+        r_preset = preset_by_lower.get(r_preset_raw.lower())
+        if not r_preset:
+            continue
+        r_sku = str(rule.get("sku") or "").strip().lower()
+        r_vendor = str(rule.get("vendor") or "").strip().lower()
+        r_mat = str(rule.get("material") or "").strip().upper()
+        r_noz = str(rule.get("nozzle") or "").strip()
+
+        if r_sku and r_sku != slot_sku:
+            continue
+        if r_vendor and (not slot_vendor or r_vendor not in slot_vendor.lower()):
+            continue
+        if r_mat:
+            r_fam = _normalize_material_family(r_mat)
+            mat_ok = (
+                slot_mat_up == r_mat
+                or (slot_mat_up and r_mat in slot_mat_up)
+                or (bool(slot_fam) and bool(r_fam) and slot_fam == r_fam)
+            )
+            if not mat_ok:
+                continue
+        if r_noz and noz_toks:
+            r_noz_toks = _nozzle_tokens(r_noz)
+            if r_noz_toks and not any(t_n in noz_toks for t_n in r_noz_toks):
+                continue
+
+        spec = (100 if r_sku else 0) + (40 if r_vendor else 0) + (20 if r_mat else 0) + (10 if r_noz else 0)
+        if spec > best_rule_score and spec > 0:
+            best_rule_score = spec
+            best_rule_preset = r_preset
+    if best_rule_preset:
+        return best_rule_preset, "rule"
+
+    # Tier 3: Safe Default Fallback — only compatible Generic/System presets for the slot material
+    # (never guesses arbitrary user presets unless explicitly matched by Tier 1 Spoolman or Tier 2 Rules).
+    if not slot_mat_up:
+        return "", ""
+    best_name = ""
+    best_score = -1000
+    for p in available_presets:
+        if not isinstance(p, dict):
+            continue
+        if p.get("is_user"):
+            continue
+        p_name = str(p.get("name") or "").strip()
+        if not p_name:
+            continue
+        p_name_up = p_name.upper()
+        p_name_low = p_name.lower()
+        p_mat = str(p.get("material") or "").strip().upper()
+        p_fam = _normalize_material_family(p_mat) or _normalize_material_family(p_name_up)
+        mat_match = (
+            (p_mat and (p_mat == slot_mat_up or slot_mat_up in p_mat or p_mat in slot_mat_up))
+            or (bool(slot_fam) and bool(p_fam) and slot_fam == p_fam)
+            or (slot_mat_up in p_name_up)
+        )
+        if not mat_match:
+            continue
+
+        score = 10
+        if p.get("compatible", True):
+            score += 200
+        if "generic" in p_name_low:
+            score += 60
+        if p_mat == slot_mat_up or re.search(rf"(?:^|[^A-Z0-9]){re.escape(slot_mat_up)}(?:[^A-Z0-9]|$)", p_name_up):
+            score += 20
+        if score > best_score:
+            best_score = score
+            best_name = p_name
+    return (best_name, "default") if best_name else ("", "")
+
+
+def sync_ace_slots_to_orca_project(
+    slots: List[Dict[str, Any]],
+    rules: Optional[List[Dict[str, str]]] = None,
+    active_nozzle: Optional[float] = None,
+    available_presets: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """
+    Sync non-empty ACE Pro slots (`T0..T15`) to OrcaSlicer's project filament slots (`1..16`)
+    using `orca.host.preset.filament.begin_update(slot, preset_name)` and setting `filament_colour`.
+    """
+    presets = available_presets if available_presets is not None else list_orca_filament_presets()
+    synced: List[Dict[str, Any]] = []
+    skipped_empty = 0
+    errors: List[str] = []
+
+    host_mod = getattr(orca, "host", None) if HAS_ORCA_RUNTIME else None
+    preset_ns = getattr(host_mod, "preset", None) if host_mod is not None else None
+    fil_ns = getattr(preset_ns, "filament", None) if preset_ns is not None else None
+    begin_fn = getattr(fil_ns, "begin_update", None) if fil_ns is not None else None
+
+    for slot in slots or []:
+        if not isinstance(slot, dict):
+            continue
+        status = str(slot.get("status") or "empty").strip().lower()
+        if status == "empty":
+            skipped_empty += 1
+            continue
+        tool_idx = int(slot.get("tool", slot.get("index", 0)))
+        orca_slot = tool_idx + 1
+        preset_name, tier = resolve_orca_filament_preset(
+            slot, presets, rules=rules, active_nozzle=active_nozzle
+        )
+        sp_info = slot.get("spoolman") if isinstance(slot.get("spoolman"), dict) else {}
+        color_hex = rgb_to_hex(sp_info.get("color_hex") or slot.get("hex_color") or slot.get("color") or "")
+        if not preset_name and not color_hex:
+            continue
+        if callable(begin_fn):
+            try:
+                if not preset_name:
+                    continue
+                # Select the filament preset cleanly. Try project-level `filament_colour`
+                # (supported in newer OrcaSlicer 2.5 builds); because `tx.set()` is buffered
+                # and validated on `tx.commit()`, retry cleanly without `filament_colour`
+                # if `commit()` rejects it (never touch `default_filament_colour`).
+                color_applied = False
+                if color_hex:
+                    try:
+                        tx = begin_fn(orca_slot, preset_name)
+                        tx.set("filament_colour", color_hex)
+                        tx.commit()
+                        color_applied = True
+                    except Exception:
+                        color_applied = False
+                if not color_applied:
+                    tx = begin_fn(orca_slot, preset_name)
+                    tx.commit()
+                synced.append(
+                    {
+                        "tool": tool_idx,
+                        "orca_slot": orca_slot,
+                        "preset": preset_name,
+                        "tier": tier,
+                        "color": color_hex,
+                        "color_applied": color_applied,
+                    }
+                )
+            except Exception as exc:
+                errors.append(f"T{tool_idx} (Slot {orca_slot}): {exc}")
+        else:
+            errors.append(f"T{tool_idx}: OrcaSlicer filament preset API unavailable")
+            break
+
+    # Fallback: if `preset.filament.begin_update` did not accept `filament_colour`,
+    # try setting the project/printer `filament_colour` vector (if exposed by this OrcaSlicer build).
+    if synced and any(item.get("color") and not item.get("color_applied") for item in synced) and preset_ns is not None:
+        max_slot = max(int(item["orca_slot"]) for item in synced)
+        cur_colors: List[str] = []
+        try:
+            bundle_fn = getattr(host_mod, "preset_bundle", None)
+            if callable(bundle_fn):
+                b = bundle_fn()
+                fc_fn = getattr(b, "full_config_value", None)
+                if callable(fc_fn):
+                    cur_colors = _as_preset_str_list(fc_fn("filament_colour"))
+        except Exception:
+            cur_colors = []
+        while len(cur_colors) < max_slot:
+            cur_colors.append("#FFFFFF")
+        for item in synced:
+            if item.get("color"):
+                cur_colors[int(item["orca_slot"]) - 1] = str(item["color"])
+        for ns_name in ("project", "printer"):
+            ns_obj = getattr(preset_ns, ns_name, None)
+            ns_begin = getattr(ns_obj, "begin_update", None) if ns_obj is not None else None
+            if not callable(ns_begin):
+                continue
+            try:
+                try:
+                    ptx = ns_begin("")
+                except TypeError:
+                    ptx = ns_begin()
+                ptx.set("filament_colour", cur_colors)
+                ptx.commit()
+                for item in synced:
+                    if item.get("color"):
+                        item["color_applied"] = True
+                break
+            except Exception:
+                continue
+
+    return {
+        "synced": synced,
+        "skipped_empty": skipped_empty,
+        "errors": errors,
+        "presets_count": len(presets),
+    }
 
 
 class SlotBoundsError(ValueError):
@@ -5280,6 +5711,27 @@ def _extract_spoolman_color_text(spool: Dict[str, Any]) -> str:
     return ""
 
 
+def _extract_spoolman_orca_preset(spool: Dict[str, Any]) -> str:
+    """
+    Extract an optional explicit OrcaSlicer filament preset name from Spoolman
+    `extra` fields (checks spool-level override first, then filament-level default).
+    Supported keys: `orca_preset`, `orca_filament_preset`, `orca_profile`, `slicer_preset`.
+    """
+    if not isinstance(spool, dict):
+        return ""
+    filament = spool.get("filament") if isinstance(spool.get("filament"), dict) else {}
+    for extra_dict in (spool.get("extra"), filament.get("extra")):
+        if not isinstance(extra_dict, dict):
+            continue
+        lowered_map = {str(k).strip().lower(): v for k, v in extra_dict.items()}
+        for key in ("orca_preset", "orca_filament_preset", "orca_profile", "slicer_preset"):
+            if key in lowered_map:
+                cand = _clean_spoolman_str(lowered_map[key])
+                if cand:
+                    return cand
+    return ""
+
+
 _COLOR_NAME_TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "schwarz": {"de": "Schwarz", "en": "Black"},
     "black": {"de": "Schwarz", "en": "Black"},
@@ -5594,6 +6046,7 @@ def _build_spoolman_slot_info(
         color_raw = first_hex if _HEX_COLOR_RE.match(first_hex) else ""
     color_hex = rgb_to_hex(color_raw) if (color_raw and _HEX_COLOR_RE.match(color_raw)) else ""
     explicit_color = _extract_spoolman_color_text(spool)
+    orca_preset = _extract_spoolman_orca_preset(spool)
     color_name = classify_german_color_name(color_hex, explicit_color)
     w = _compute_spool_weights(spool)
     cand_list = list(candidates or [])
@@ -5622,6 +6075,7 @@ def _build_spoolman_slot_info(
         "color_hex": color_hex,
         "color_name": color_name,
         "color_text": explicit_color,
+        "orca_preset": orca_preset,
         "location": _clean_spoolman_str(spool.get("location")),
         "last_used": _clean_spoolman_str(spool.get("last_used")),
         "last_used_display": _format_spoolman_last_used(spool.get("last_used")),
@@ -6889,6 +7343,7 @@ class PluginState:
         "startup_purge_length_mm",
         "auto_match_on_load",
         "require_risk_confirmation",
+        "preset_mapping_rules",
         "tool_map",
         "tool_map_sources",
     )
@@ -6988,6 +7443,8 @@ class PluginState:
         self.startup_purge_length_mm: float = DEFAULT_STARTUP_PURGE_LENGTH_MM
         self.auto_match_on_load: bool = False
         self.require_risk_confirmation: bool = True
+        self.preset_mapping_rules: List[Dict[str, str]] = []
+        self.orca_filament_presets: List[Dict[str, Any]] = []
         self.diag_load_logging: bool = False
         self.tool_map: Dict[int, int] = {i: i for i in range(MAX_ACE_SLOTS)}
         self.tool_map_sources: Dict[int, str] = {i: "default" for i in range(MAX_ACE_SLOTS)}
@@ -7084,6 +7541,7 @@ class PluginState:
         cfg_path = self.resolve_config_path() or ""
         staged_dir = os.path.join(storage_dir, "staged_gcode") if storage_dir else ""
         exported_dir = os.path.join(storage_dir, "exported_gcode") if storage_dir else ""
+        backups_dir = os.path.join(storage_dir, "backups") if storage_dir else ""
         diag_path = os.path.join(storage_dir, "diagnostics_gcode_load.jsonl") if storage_dir else ""
         try:
             home_dir = os.path.expanduser("~")
@@ -7095,6 +7553,7 @@ class PluginState:
             "storage_dir": storage_dir,
             "staged_dir": staged_dir,
             "exported_dir": exported_dir,
+            "backups_dir": backups_dir,
             "downloads_dir": downloads_dir,
             "diagnostics_log_path": diag_path,
         }
@@ -8111,6 +8570,24 @@ class PluginState:
                 self.auto_match_on_load = bool(data["auto_match_on_load"])
             if "require_risk_confirmation" in data:
                 self.require_risk_confirmation = bool(data["require_risk_confirmation"])
+            if "preset_mapping_rules" in data and isinstance(data["preset_mapping_rules"], list):
+                cleaned_rules: List[Dict[str, str]] = []
+                for item in data["preset_mapping_rules"]:
+                    if not isinstance(item, dict):
+                        continue
+                    preset_val = str(item.get("preset") or "").strip()
+                    if not preset_val:
+                        continue
+                    cleaned_rules.append(
+                        {
+                            "vendor": str(item.get("vendor") or "").strip(),
+                            "material": str(item.get("material") or "").strip(),
+                            "sku": str(item.get("sku") or "").strip(),
+                            "nozzle": str(item.get("nozzle") or "").strip(),
+                            "preset": preset_val,
+                        }
+                    )
+                self.preset_mapping_rules = cleaned_rules
             explicit_sources = "tool_map_sources" in data and isinstance(data["tool_map_sources"], dict)
             map_changed = False
             if "tool_map" in data and isinstance(data["tool_map"], dict):
@@ -8383,6 +8860,8 @@ class PluginState:
                 "startup_purge_length_mm": startup_purge_snap,
                 "auto_match_on_load": bool(getattr(self, "auto_match_on_load", False)),
                 "require_risk_confirmation": bool(getattr(self, "require_risk_confirmation", True)),
+                "preset_mapping_rules": [dict(r) for r in getattr(self, "preset_mapping_rules", []) if isinstance(r, dict)],
+                "orca_filament_presets": [dict(p) for p in getattr(self, "orca_filament_presets", []) if isinstance(p, dict)],
                 "tool_map": {str(k): v for k, v in sorted(self.tool_map.items())},
                 "tool_map_sources": {str(k): v for k, v in sorted(self.tool_map_sources.items())},
                 "material_mismatch_confirmed": self.material_mismatch_confirmed,
@@ -8445,6 +8924,127 @@ class PluginState:
             has_gcode=bool(gcode_path),
         )
         return payload
+
+    EXPORT_BEHAVIOR_KEYS = (
+        "language",
+        "theme_mode",
+        "color_scheme",
+        "enable_port80_fallback",
+        "auto_register_pipeline",
+        "bed_leveling",
+        "skip_purge_for_already_loaded_tool",
+        "cut_tip_after_print",
+        "force_initial_purge",
+        "start_print_immediately",
+        "dryer_temp",
+        "dryer_duration",
+        "filament_diameter",
+        "prediction_reserve_g",
+        "startup_purge_length_mm",
+        "auto_match_on_load",
+        "require_risk_confirmation",
+    )
+
+    def export_settings_bundle(self, *, include_api_keys: bool = False) -> Dict[str, Any]:
+        """Return a portable JSON-serializable bundle of printer profiles, filament preset rules, and behavior settings."""
+        with self._lock:
+            self._ensure_printer_profiles_unlocked()
+            profiles: List[Dict[str, Any]] = []
+            for p in self.printer_profiles:
+                item = dict(p)
+                if not include_api_keys:
+                    item["api_key"] = ""
+                profiles.append(item)
+            rules = [dict(r) for r in getattr(self, "preset_mapping_rules", []) if isinstance(r, dict)]
+            behavior = {k: getattr(self, k) for k in self.EXPORT_BEHAVIOR_KEYS if hasattr(self, k)}
+            return {
+                "format": "kobra_van_kenorca_settings",
+                "schema_version": 1,
+                "plugin": PLUGIN_SHORT_NAME,
+                "exported_at": datetime.now(timezone.utc).isoformat(),
+                "active_printer_id": str(self.active_printer_id or "default"),
+                "printer_profiles": profiles,
+                "preset_mapping_rules": rules,
+                "behavior": behavior,
+            }
+
+    def import_settings_bundle(
+        self,
+        bundle: Any,
+        *,
+        import_printers: bool = True,
+        import_rules: bool = True,
+        import_behavior: bool = True,
+    ) -> Dict[str, Any]:
+        """Validate and import a settings bundle (JSON string or dict) into PluginState."""
+        if isinstance(bundle, (bytes, bytearray)):
+            bundle = bundle.decode("utf-8", errors="replace")
+        if isinstance(bundle, str):
+            raw_txt = bundle.strip()
+            if not raw_txt:
+                raise ValueError("Empty settings JSON.")
+            try:
+                bundle = json.loads(raw_txt)
+            except Exception as exc:
+                raise ValueError(f"Invalid JSON: {exc}") from exc
+        if not isinstance(bundle, dict):
+            raise ValueError("Settings file must contain a JSON object.")
+
+        has_printers = isinstance(bundle.get("printer_profiles"), list) and len(bundle["printer_profiles"]) > 0
+        has_rules = isinstance(bundle.get("preset_mapping_rules"), list)
+        has_behavior = isinstance(bundle.get("behavior"), dict)
+        if not (has_printers or has_rules or has_behavior):
+            raise ValueError("No recognized settings sections (printer_profiles, preset_mapping_rules, behavior) found.")
+
+        patch: Dict[str, Any] = {}
+        printers_count = 0
+        rules_count = 0
+        behavior_applied = False
+
+        with self._lock:
+            existing_keys_by_id = {
+                str(p.get("id") or "").strip(): str(p.get("api_key") or "")
+                for p in getattr(self, "printer_profiles", [])
+                if isinstance(p, dict)
+            }
+
+        if import_printers and has_printers:
+            cleaned_profiles: List[Dict[str, Any]] = []
+            for p in bundle["printer_profiles"]:
+                if not isinstance(p, dict):
+                    continue
+                item = dict(p)
+                pid = str(item.get("id") or "").strip()
+                if not str(item.get("api_key") or "").strip() and pid and existing_keys_by_id.get(pid):
+                    item["api_key"] = existing_keys_by_id[pid]
+                cleaned_profiles.append(item)
+            if cleaned_profiles:
+                patch["printer_profiles"] = cleaned_profiles
+                if bundle.get("active_printer_id"):
+                    patch["active_printer_id"] = str(bundle.get("active_printer_id") or "").strip()
+                printers_count = len(cleaned_profiles)
+
+        if import_rules and has_rules:
+            patch["preset_mapping_rules"] = list(bundle["preset_mapping_rules"])
+
+        if import_behavior and has_behavior:
+            beh = bundle["behavior"]
+            for k in self.EXPORT_BEHAVIOR_KEYS:
+                if k in beh:
+                    patch[k] = beh[k]
+                    behavior_applied = True
+
+        self.apply_dict(patch, apply_gcode_state=False, save=True)
+        self.save_config(flush_backup=True)
+        with self._lock:
+            rules_count = len(getattr(self, "preset_mapping_rules", []) or [])
+            if import_printers and has_printers:
+                printers_count = len(getattr(self, "printer_profiles", []) or [])
+        return {
+            "printers_count": printers_count,
+            "rules_count": rules_count,
+            "behavior_applied": behavior_applied,
+        }
 
     def get_client(self) -> MoonrakerClient:
         with self._lock:
@@ -9592,6 +10192,7 @@ def _stage_gcode_file_to_storage(
             sidecar=prov,
             compute_sha=False,
         )
+        _cleanup_staged_gcode_dir(st, keep_paths=(staged_path,), max_keep=2)
         return staged_path
     except Exception as exc:
         _record_diagnostic_load_event(
@@ -9605,6 +10206,90 @@ def _stage_gcode_file_to_storage(
             compute_sha=False,
         )
         return None
+
+
+def _cleanup_staged_gcode_dir(
+    state: Optional[PluginState] = None,
+    *,
+    keep_paths: Tuple[str, ...] = (),
+    max_keep: int = 0,
+) -> int:
+    """
+    Remove stale staged G-code files and orphaned `.meta.json` sidecars inside `<storage>/staged_gcode/`
+    so old prints never accumulate on disk.
+    - `keep_paths`: absolute paths that must never be deleted during this pass.
+    - `max_keep`: maximum number of additional newest G-code files to retain (`0` = remove all except `keep_paths`).
+    """
+    st = state or GLOBAL_STATE
+    storage_dir = st.resolve_storage_dir()
+    if not storage_dir:
+        return 0
+    staged_dir = os.path.join(storage_dir, "staged_gcode")
+    if not os.path.isdir(staged_dir):
+        return 0
+
+    keep_reals: Set[str] = set()
+    for kp in keep_paths:
+        if kp:
+            try:
+                keep_reals.add(os.path.realpath(str(kp)))
+            except OSError:
+                pass
+
+    gcode_entries: List[Tuple[int, str, str]] = []
+    meta_entries: List[str] = []
+    try:
+        for entry in os.scandir(staged_dir):
+            if not entry.is_file():
+                continue
+            name_low = entry.name.lower()
+            if name_low.endswith(".meta.json"):
+                meta_entries.append(entry.path)
+            elif name_low.endswith((".gcode", ".gco", ".gc", ".gcode.3mf")):
+                try:
+                    mtime_ns = entry.stat().st_mtime_ns
+                    real_p = os.path.realpath(entry.path)
+                except OSError:
+                    mtime_ns = 0
+                    real_p = entry.path
+                gcode_entries.append((mtime_ns, entry.path, real_p))
+    except OSError:
+        return 0
+
+    gcode_entries.sort(key=lambda item: item[0], reverse=True)
+    retained_reals: Set[str] = set(keep_reals)
+    kept_extra = 0
+    removed = 0
+    for _mtime, fpath, real_p in gcode_entries:
+        if real_p in keep_reals:
+            continue
+        if kept_extra < max(0, int(max_keep)):
+            kept_extra += 1
+            retained_reals.add(real_p)
+            continue
+        for target in (fpath, fpath + ".meta.json"):
+            if os.path.exists(target):
+                try:
+                    os.unlink(target)
+                    removed += 1
+                except OSError:
+                    pass
+
+    for mpath in meta_entries:
+        if not os.path.exists(mpath):
+            continue
+        base_g = mpath[:-len(".meta.json")]
+        try:
+            base_real = os.path.realpath(base_g)
+        except OSError:
+            base_real = base_g
+        if not os.path.exists(base_g) or (base_real not in retained_reals and max_keep == 0 and not keep_reals):
+            try:
+                os.unlink(mpath)
+                removed += 1
+            except OSError:
+                pass
+    return removed
 
 
 def _evaluate_staged_candidate(
@@ -12842,6 +13527,7 @@ flex-direction: column;
 overflow: hidden;
 }
 .modal-dialog.modal-preprint {
+position: relative;
 max-width: 1060px;
 max-height: 94vh;
 }
@@ -14349,6 +15035,28 @@ box-shadow: none;
 .slot-edit-chip.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--accent); font-weight: 700; }
 .slot-edit-rfid-warn { display: none; padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); font-size: 11.5px; color: var(--fg); margin-bottom: 10px; }
 .slot-edit-rfid-warn.visible { display: block; }
+.header-es-dropdown { position: relative; display: inline-flex; align-items: center; }
+.header-es-trigger { cursor: pointer; gap: 4px; padding-right: 7px; border-width: 1px; font-weight: 700; transition: border-color 0.14s ease, filter 0.14s ease; }
+.header-es-trigger:hover:not(:disabled) { filter: brightness(1.06); border-color: var(--accent); }
+.header-es-menu { min-width: 185px; left: 0; right: auto; }
+.main-busy-bar { display: none; position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 950; align-items: center; gap: 12px; padding: 9px 16px; border-radius: var(--radius-sm); border: 1.5px solid var(--accent); background: var(--surface-card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28); font-size: 12.5px; font-weight: 700; color: var(--fg); min-width: 280px; max-width: 90%; }
+.main-busy-bar.visible { display: flex; }
+.main-busy-track { flex: 1; height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--border) 65%, transparent); overflow: hidden; min-width: 110px; max-width: 220px; }
+.main-busy-fill { height: 100%; width: 42%; border-radius: 999px; background: var(--accent); animation: kobraIndeterminate 1.15s ease-in-out infinite; }
+@keyframes kobraIndeterminate { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+.modal-progress-wrap { display: none; flex-direction: column; gap: 4px; margin-top: 6px; padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); background: color-mix(in srgb, var(--accent) 9%, var(--surface-sub)); }
+.modal-progress-wrap.visible { display: flex; }
+.modal-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; font-weight: 600; color: var(--fg); }
+.modal-progress-pct { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
+.modal-progress-track { width: 100%; height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--border) 65%, transparent); overflow: hidden; }
+.modal-progress-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 68%, #ffffff)); transition: width 0.28s ease; }
+.modal-progress-fill.is-active { background-size: 200% 100%; animation: kobraProgressPulse 1.3s linear infinite; }
+@keyframes kobraProgressPulse { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+.preprint-loading-overlay { display: none; position: absolute; top: 52px; left: 0; right: 0; bottom: 0; z-index: 60; align-items: center; justify-content: center; padding: 24px; background: color-mix(in srgb, var(--surface-card) 88%, transparent); backdrop-filter: blur(2px); }
+.preprint-loading-overlay.visible { display: flex; }
+.preprint-loading-card { width: 100%; max-width: 440px; padding: 22px 24px; border-radius: var(--radius); border: 1.5px solid var(--accent); background: var(--surface-card); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32); text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.preprint-loading-title { font-size: 15px; font-weight: 700; color: var(--fg); }
+.preprint-loading-sub { font-size: 12px; color: var(--muted); line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -14365,7 +15073,10 @@ box-shadow: none;
 <div class="exec-tile" id="execConnTile">
 <span id="connBadge" class="badge empty" data-i18n="ui.conn.unconfigured">Not configured</span>
 <button type="button" id="btnToggleAceProPin" class="ace-pin-toggle-btn" style="display:none;" onclick="toggleKlipperAceProPin()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></button>
-<span id="headerEndlessSpoolBadge" class="badge empty" style="display:none;">Endless Spool: Off</span>
+<div id="headerEndlessSpoolDropdown" class="custom-select header-es-dropdown" data-value="off" style="display:none;">
+<button type="button" id="headerEndlessSpoolBadge" class="badge empty header-es-trigger" onclick="toggleHeaderEndlessSpoolDropdown(event)" aria-haspopup="listbox" aria-expanded="false" title="Click to change Endless Spool mode in Klipper" data-i18n-title="ui.header.endless_spool_tip">Endless Spool: Off ▾</button>
+<div id="headerEndlessSpoolMenu" class="custom-select-menu header-es-menu" role="listbox"></div>
+</div>
 <span class="exec-value" id="execConnVal" data-i18n="ui.exec.conn.unconfigured">Setup required</span>
 <span class="exec-sub" id="execConnSub" style="display:none;" data-i18n="ui.exec.conn.unconfigured_sub">Open Settings → Connection</span>
 </div>
@@ -14404,6 +15115,10 @@ box-shadow: none;
 <button id="btnNavRefresh" onclick="requestStatus()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="ui.header.refresh">Refresh</span></button>
 </div>
 </header>
+<div id="mainBusyBar" class="main-busy-bar" role="status" aria-live="polite">
+<span id="mainBusyText" data-i18n="ui.progress.reading_gcode">Reading &amp; calculating G-code…</span>
+<div class="main-busy-track"><div class="main-busy-fill"></div></div>
+</div>
 <div id="connectionNoticeBanner" class="connection-banner" role="status" aria-live="polite">
 <div class="connection-banner-inner">
 <span class="banner-msg-row">
@@ -14417,8 +15132,15 @@ box-shadow: none;
 </div>
 </div>
 <section class="card slots-main-card">
-<div class="card-head">
+<div class="card-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
 <h2 id="slotBayTitle" class="card-title" data-i18n="ui.sec3.title">3. ACE Pro Live Slot Bay (T0–T7)</h2>
+<span id="syncOrcaFeedback" class="badge info" style="display:none;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+</div>
+<div class="row" style="margin:0;gap:6px;">
+<button type="button" id="btnOpenPresetRules" class="subtle" onclick="openPresetRulesModal()" title="Configure translation rules mapping Vendor / Material / SKU to your OrcaSlicer filament presets." data-i18n-title="ui.sec3.btn_preset_rules_tip"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span data-i18n="ui.sec3.btn_preset_rules">Preset Rules</span></button>
+<button type="button" id="btnSyncAceToOrca" class="primary" onclick="syncAceToOrca()" title="Sync ACE Pro slots (preset + color) into OrcaSlicer's filament slots using: 1. Spoolman 'orca_preset' → 2. Preset Rules → 3. Smart Auto-Match." data-i18n-title="ui.sec3.btn_sync_orca_tip"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="ui.sec3.btn_sync_orca">Sync → Orca</span></button>
+</div>
 </div>
 <div id="slotsContainer" class="slots-grid"></div>
 </section>
@@ -14496,6 +15218,14 @@ box-shadow: none;
 <button type="button" onclick="closePrePrintModal()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.close">Close</span></button>
 </div>
 </div>
+<div id="preprintLoadingOverlay" class="preprint-loading-overlay" role="status" aria-live="polite">
+<div class="preprint-loading-card">
+<div id="preprintLoadingTitle" class="preprint-loading-title" data-i18n="ui.progress.calc_title">Map · Check · Send — Calculating…</div>
+<div id="preprintLoadingSub" class="preprint-loading-sub" data-i18n="ui.progress.calc_sub">No print has been sent yet — reading G-code &amp; calculating purge volumes…</div>
+<div class="modal-progress-track" style="margin-top:6px;"><div id="preprintLoadingFill" class="modal-progress-fill is-active" style="width:30%;"></div></div>
+<div id="preprintLoadingPct" class="modal-progress-pct" style="font-size:12px;"></div>
+</div>
+</div>
 <div class="modal-body">
 <div class="modal-job-hero">
 <div id="modalThumbBox" class="modal-thumb-box" onclick="onModalThumbBoxClick(event)" title="No embedded G-code thumbnail found" data-i18n-title="ui.modal.thumb.fallback_title">
@@ -14512,6 +15242,13 @@ box-shadow: none;
 <button type="button" id="btnClearModalGcode" class="btn-clear-inline" style="display:none;" onclick="clearModalGcode()" title="Clear loaded G-code" data-i18n-title="ui.modal.btn.clear_gcode_title" aria-label="Clear loaded G-code" data-i18n-aria-label="ui.modal.btn.clear_gcode_title"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
 </div>
 <div id="modalFeedbackBanner" class="modal-feedback-banner" role="status"></div>
+<div id="modalProgressWrap" class="modal-progress-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+<div class="modal-progress-head">
+<span id="modalProgressLabel">Calculating…</span>
+<span id="modalProgressPct" class="modal-progress-pct">0%</span>
+</div>
+<div class="modal-progress-track"><div id="modalProgressFill" class="modal-progress-fill"></div></div>
+</div>
 </div>
 <div class="job-meta-box">
 <div class="kpi-label" data-i18n="ui.modal.kpi.time_layers">Est. Time &amp; Layers</div>
@@ -14815,7 +15552,23 @@ ACE Status: — | Active Tool: — | Temp: —
 <span style="color:var(--muted);" data-i18n="ui.settings.paths.storage_dir">Storage Dir:</span><span class="paths-kv-val" id="pathStorageVal">—</span>
 <span style="color:var(--muted);" data-i18n="ui.settings.paths.staged_dir">Staged G-Code:</span><span class="paths-kv-val" id="pathStagedVal">—</span>
 <span style="color:var(--muted);" data-i18n="ui.settings.paths.diag_file">Diagnostics Log:</span><span class="paths-kv-val" id="pathDiagVal">—</span>
+<span style="color:var(--muted);" data-i18n="ui.settings.paths.backups_dir">Backups:</span><span class="paths-kv-val" id="pathBackupsVal">—</span>
 </div>
+</div>
+<div class="settings-section-card" style="margin-top:10px;">
+<div class="settings-section-title" data-i18n="ui.settings.transfer.title">Backup &amp; Transfer (Printers &amp; Preset Rules)</div>
+<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.4;" data-i18n="ui.settings.transfer.hint">Export or import printer profiles, OrcaSlicer filament preset rules, and behavior settings as JSON.</div>
+<label class="row" style="gap:6px;margin:0 0 8px 0;cursor:pointer;font-size:11.5px;">
+<input type="checkbox" id="chkExportIncludeApiKeys" />
+<span data-i18n="ui.settings.transfer.include_api_keys">Include Moonraker API keys in export</span>
+</label>
+<div class="row" style="gap:6px;flex-wrap:wrap;margin:0;">
+<button type="button" id="btnExportSettingsJson" class="primary" onclick="exportSettingsJson(false)" data-i18n="ui.settings.transfer.btn_export">Export Settings (.json)</button>
+<button type="button" id="btnCopySettingsJson" onclick="exportSettingsJson(true)" data-i18n="ui.settings.transfer.btn_copy">Copy JSON</button>
+<button type="button" id="btnImportSettingsJson" onclick="triggerSettingsImportFile()" data-i18n="ui.settings.transfer.btn_import">Import Settings (.json)</button>
+<input type="file" id="settingsImportFileInput" accept=".json,application/json" style="display:none;" onchange="handleSettingsImportFile(event)" />
+</div>
+<div id="settingsTransferFeedback" class="badge" style="display:none;margin-top:8px;white-space:normal;word-break:break-all;user-select:text;line-height:1.35;"></div>
 </div>
 </div>
 <div id="settingsPanel_diagnostics" class="settings-panel" role="tabpanel">
@@ -14955,6 +15708,36 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </details>
 </div>
+</div>
+</div>
+</div>
+<div id="presetMappingModal" class="modal-backdrop" role="dialog" aria-modal="true">
+<div class="modal-dialog modal-lg" style="max-width:720px;" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
+<div class="modal-header">
+<h2 class="modal-title" data-i18n="ui.preset_rules.title">OrcaSlicer Filament Preset Rules</h2>
+<div class="row" style="margin:0;">
+<button type="button" onclick="closeDrawer('presetMappingModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.close">Close</span></button>
+</div>
+</div>
+<div class="modal-body" style="padding:14px 16px;">
+<div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;line-height:1.4;" data-i18n="ui.preset_rules.intro">Priority when clicking 'Sync → Orca': 1. Spoolman extra field 'orca_preset' → 2. Rules below → 3. Generic default preset for the material.</div>
+<div class="settings-section-card" style="margin-bottom:12px;">
+<div class="row" style="gap:6px;flex-wrap:wrap;margin:0 0 6px 0;">
+<input type="text" id="prRuleVendorInput" placeholder="Vendor (optional, e.g. Anycubic)" data-i18n-placeholder="ui.preset_rules.vendor_ph" style="flex:1;min-width:140px;" />
+<input type="text" id="prRuleMaterialInput" placeholder="Material (e.g. PLA, PETG)" data-i18n-placeholder="ui.preset_rules.mat_ph" style="width:130px;" />
+<input type="text" id="prRuleSkuInput" placeholder="SKU (optional)" data-i18n-placeholder="ui.preset_rules.sku_ph" style="width:115px;" />
+<input type="text" id="prRuleNozzleInput" placeholder="Nozzle (e.g. 0.4)" data-i18n-placeholder="ui.preset_rules.nozzle_ph" style="width:92px;" />
+</div>
+<div class="row" style="gap:6px;margin:0 0 6px 0;align-items:center;">
+<input type="text" id="prRulePresetSearch" placeholder="Filter presets…" oninput="renderPrPresetMenuOptions()" style="flex:1;min-width:180px;font-size:12px;" />
+<span id="prRuleSelectedPreview" class="badge info" style="display:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+<button type="button" class="primary" id="btnAddPresetRule" onclick="addPresetMappingRule()" data-i18n="ui.preset_rules.btn_add">Add Rule</button>
+</div>
+<div id="prRulePresetDropdown" data-value="" style="border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);height:190px;overflow-y:auto;">
+<div id="prRulePresetOptions" role="listbox"></div>
+</div>
+</div>
+<div id="presetRulesList" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;"></div>
 </div>
 </div>
 </div>
@@ -15223,6 +16006,16 @@ renderSpoolmanLogicBar();
 const smOpenForI18n = document.getElementById("spoolmanSkuModal");
 if (smOpenForI18n && smOpenForI18n.classList && smOpenForI18n.classList.contains("open") && typeof renderSpoolmanSkuModal === "function") {
 renderSpoolmanSkuModal();
+if (typeof renderPresetRulesModal === "function") {
+const prModEl = document.getElementById("presetMappingModal");
+if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+renderPresetRulesModal();
+}
+}
+}
+const prOpenForI18n = document.getElementById("presetMappingModal");
+if (prOpenForI18n && prOpenForI18n.classList && prOpenForI18n.classList.contains("open") && typeof renderPresetRulesModal === "function") {
+renderPresetRulesModal();
 }
 renderSlots();
 renderMappingTable();
@@ -15272,6 +16065,8 @@ prediction_reserve_g: 15,
 startup_purge_length_mm: 200,
 auto_match_on_load: false,
 require_risk_confirmation: true,
+preset_mapping_rules: [],
+orca_filament_presets: [],
 material_mismatch_confirmed: false,
 last_job_metadata: {},
 tool_map: {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7},
@@ -15563,7 +16358,8 @@ const pairs = [
 ["pathCfgVal", paths.config_path],
 ["pathStorageVal", paths.storage_dir],
 ["pathStagedVal", paths.staged_dir],
-["pathDiagVal", paths.diagnostics_log_path]
+["pathDiagVal", paths.diagnostics_log_path],
+["pathBackupsVal", paths.backups_dir]
 ];
 pairs.forEach(pair => {
 const el = document.getElementById(pair[0]);
@@ -15710,6 +16506,48 @@ currentState.active_printer_id = String(profileId || "default");
 sendToHost({ type: "switch_printer", profile_id: currentState.active_printer_id });
 }
 
+function renderHeaderEndlessSpoolMenu(esOn, esModeKey) {
+const menu = document.getElementById("headerEndlessSpoolMenu");
+if (!menu) return;
+const curVal = esOn ? esModeKey : "off";
+const items = [
+{ val: "off", label: t("ui.header.endless_mode_off") },
+{ val: "exact", label: t("ui.modal.opt.endless_mode_exact") },
+{ val: "material", label: t("ui.modal.opt.endless_mode_material") },
+{ val: "next", label: t("ui.modal.opt.endless_mode_next") },
+];
+menu.innerHTML = items.map(it => {
+const isSel = it.val === curVal;
+return `<button type="button" role="option" aria-selected="${isSel ? "true" : "false"}" class="custom-select-option${isSel ? " is-selected" : ""}" data-value="${escapeHtml(it.val)}" onclick="selectHeaderEndlessSpool('${escapeHtml(it.val)}', event)">${escapeHtml(it.label)}</button>`;
+}).join("");
+const dd = document.getElementById("headerEndlessSpoolDropdown");
+if (dd) dd.dataset.value = curVal;
+}
+
+function toggleHeaderEndlessSpoolDropdown(event) {
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+renderHeaderEndlessSpoolMenu(!!st.endless_spool_enabled, normalizeEndlessMode(st.endless_spool_mode));
+toggleCustomSelectDropdown(
+document.getElementById("headerEndlessSpoolDropdown"),
+document.getElementById("headerEndlessSpoolBadge"),
+document.getElementById("headerEndlessSpoolMenu"),
+event
+);
+}
+
+function selectHeaderEndlessSpool(val, event) {
+if (event) event.stopPropagation();
+closeAllSlotDropdowns();
+const enabled = val !== "off";
+const mode = enabled ? normalizeEndlessMode(val) : normalizeEndlessMode((currentState && currentState.ace_status && currentState.ace_status.endless_spool_mode) || "exact");
+if (currentState && currentState.ace_status) {
+currentState.ace_status.endless_spool_enabled = enabled;
+if (enabled) currentState.ace_status.endless_spool_mode = mode;
+}
+renderHeaderEndlessSpoolMenu(enabled, mode);
+sendToHost({ type: "set_endless_spool", enabled: enabled, mode: mode });
+}
+
 function createPrinterProfile() {
 settingsModalDirty = false;
 const list = getPrinterProfilesList();
@@ -15848,6 +16686,9 @@ if (el) el.classList.remove("open");
 if (modalId === "settingsModal") {
 settingsModalDirty = false;
 }
+if (modalId === "prePrintModal") {
+clearModalProgress();
+}
 }
 
 function showModalFeedback(level, text) {
@@ -15858,6 +16699,7 @@ banner.className = "modal-feedback-banner";
 banner.textContent = "";
 return;
 }
+clearModalProgress();
 const safeLevel = ["ok", "info", "warn", "error"].includes(level) ? level : "info";
 banner.className = `modal-feedback-banner visible ${safeLevel}`;
 banner.textContent = String(text);
@@ -15902,15 +16744,80 @@ const gPath = String((currentState && currentState.last_gcode_path) || "").trim(
 return Boolean(gPath);
 }
 
-function setPrepareBtnLoading(loading) {
+function setPrepareBtnLoading(loading, text) {
 const btn = document.getElementById("btnOpenPrePrintModal");
-if (!btn) return;
 const isBusy = Boolean(loading);
+if (btn) {
 btn.classList.toggle("is-loading", isBusy);
 btn.setAttribute("aria-busy", isBusy ? "true" : "false");
 const lbl = document.getElementById("btnOpenPrePrintLabel") || btn.querySelector("[data-i18n]");
 if (lbl) {
 lbl.textContent = t(isBusy ? "ui.bar.btn_preparing" : "ui.bar.btn_prepare");
+}
+}
+const busyBar = document.getElementById("mainBusyBar");
+const busyText = document.getElementById("mainBusyText");
+if (busyBar) {
+busyBar.classList.toggle("visible", isBusy);
+if (busyText && isBusy) {
+busyText.textContent = String(text || t("ui.progress.reading_gcode"));
+}
+}
+}
+
+function setModalProgress(percent, text, subText) {
+const wrap = document.getElementById("modalProgressWrap");
+const lbl = document.getElementById("modalProgressLabel");
+const pctEl = document.getElementById("modalProgressPct");
+const fill = document.getElementById("modalProgressFill");
+const p = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+if (wrap) {
+wrap.classList.add("visible");
+wrap.setAttribute("aria-valuenow", String(p));
+}
+if (lbl) lbl.textContent = String(text || t("ui.progress.calculating"));
+if (pctEl) pctEl.textContent = p + "%";
+if (fill) {
+fill.style.width = p + "%";
+fill.classList.toggle("is-active", p > 0 && p < 100);
+}
+const ov = document.getElementById("preprintLoadingOverlay");
+if (ov) {
+ov.classList.add("visible");
+const ovTitle = document.getElementById("preprintLoadingTitle");
+const ovSub = document.getElementById("preprintLoadingSub");
+const ovFill = document.getElementById("preprintLoadingFill");
+const ovPct = document.getElementById("preprintLoadingPct");
+if (ovTitle) ovTitle.textContent = String(text || t("ui.progress.calc_title"));
+if (ovSub) ovSub.textContent = String(subText !== undefined ? subText : t("ui.progress.send_sub"));
+if (ovFill) {
+const visPct = p > 0 ? Math.max(18, p) : 18;
+ovFill.style.width = visPct + "%";
+ovFill.classList.toggle("is-active", p < 100);
+}
+if (ovPct) ovPct.textContent = p > 0 ? (p + "%") : "";
+}
+["btnModalUpload", "btnModalUploadPrint", "btnModalExport", "btnModalPatch"].forEach(id => {
+const b = document.getElementById(id);
+if (b) b.disabled = true;
+});
+}
+
+function clearModalProgress() {
+const wrap = document.getElementById("modalProgressWrap");
+const fill = document.getElementById("modalProgressFill");
+if (wrap) {
+wrap.classList.remove("visible");
+wrap.setAttribute("aria-valuenow", "0");
+}
+if (fill) {
+fill.style.width = "0%";
+fill.classList.remove("is-active");
+}
+const ov = document.getElementById("preprintLoadingOverlay");
+if (ov) ov.classList.remove("visible");
+if (typeof updateActionStates === "function") {
+updateActionStates();
 }
 }
 
@@ -15925,12 +16832,13 @@ hasValidLoadedGcode()
 && !(currentState.stale_model_info && currentState.stale_model_info.is_stale)
 );
 if (typeof orca !== "undefined" && typeof orca.postMessage === "function") {
-if (canInstantOpen) {
 hideNoGcodeNotice();
 openDrawer("prePrintModal");
+if (canInstantOpen) {
 renderModalJobSummary();
 renderMappingTable();
 }
+setModalProgress(25, t("ui.progress.calc_title"), t("ui.progress.calc_sub"));
 requestStatus();
 sendToHost({
 type: "acquire_slicer_gcode",
@@ -16442,6 +17350,8 @@ if (acePinBtn.setAttribute) acePinBtn.setAttribute("aria-label", tipTxt);
 if (acePinBtn.classList) acePinBtn.classList.toggle("is-on", !klipperOff);
 acePinBtn.disabled = !onlineNow || (isPrinting && !hardwareUnlocked);
 }
+
+const headerEsDropdown = document.getElementById("headerEndlessSpoolDropdown");
 const headerEsBadge = document.getElementById("headerEndlessSpoolBadge");
 if (headerEsBadge) {
 const onlineEs = (cState === "connected_standby" || cState === "connected_active") && !klipperOff;
@@ -16451,11 +17361,14 @@ const esModeKey = normalizeEndlessMode(st.endless_spool_mode);
 const esModeTxt = esOn
 ? (esModeKey === "material" ? t("ui.header.endless_mode_material") : (esModeKey === "next" ? t("ui.header.endless_mode_next") : t("ui.header.endless_mode_exact")))
 : t("ui.header.endless_mode_off");
-headerEsBadge.textContent = t("ui.header.endless_spool", { mode: esModeTxt });
-headerEsBadge.className = "badge " + (esOn ? "ready" : "empty");
+headerEsBadge.textContent = t("ui.header.endless_spool", { mode: esModeTxt }) + " ▾";
+headerEsBadge.className = "badge " + (esOn ? "ready" : "empty") + " header-es-trigger";
 headerEsBadge.style.display = "inline-flex";
+if (headerEsDropdown) headerEsDropdown.style.display = "inline-flex";
+renderHeaderEndlessSpoolMenu(esOn, esModeKey);
 } else {
 headerEsBadge.style.display = "none";
+if (headerEsDropdown) headerEsDropdown.style.display = "none";
 }
 }
 const dryerStripEl = document.querySelector ? document.querySelector(".bottom-control-strip") : null;
@@ -16468,6 +17381,12 @@ renderSpoolmanLogicBar();
 const smModalOpen = document.getElementById("spoolmanSkuModal");
 if (smModalOpen && smModalOpen.classList && smModalOpen.classList.contains("open")) {
 renderSpoolmanSkuModal();
+if (typeof renderPresetRulesModal === "function") {
+const prModEl = document.getElementById("presetMappingModal");
+if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+renderPresetRulesModal();
+}
+}
 }
 
 const banner = document.getElementById("printSafetyBanner");
@@ -19700,12 +20619,15 @@ gcode_path: gcodePath,
 require_mismatch_gate: true,
 mismatch_confirmed: settings.material_mismatch_confirmed,
 start_print: shouldStartPrint,
+report_progress: true,
 settings: settings
 };
 if (upload && isMoonrakerOnline() && !isExternalSpoolBypassActive() && !isKlipperAceDisabled()) {
 payload.endless_spool_enabled = !!endlessSpoolDraft.enabled;
 payload.endless_spool_mode = normalizeEndlessMode(endlessSpoolDraft.mode);
 }
+clearModalFeedback();
+setModalProgress(12, t("ui.progress.calculating"));
 sendToHost(payload);
 }
 
@@ -20043,6 +20965,12 @@ renderSpoolmanLogicBar();
 const smModalOpen = document.getElementById("spoolmanSkuModal");
 if (smModalOpen && smModalOpen.classList && smModalOpen.classList.contains("open")) {
 renderSpoolmanSkuModal();
+if (typeof renderPresetRulesModal === "function") {
+const prModEl = document.getElementById("presetMappingModal");
+if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+renderPresetRulesModal();
+}
+}
 }
 const unitEl = document.getElementById("dryerUnit");
 if (unitEl && !unitEl.classList.contains("open") && msg.state.dryer_unit !== undefined && unitEl.dataset) {
@@ -20093,6 +21021,7 @@ closePrePrintModal();
 }
 if (msg.action === "open_preprint_modal") {
 setPrepareBtnLoading(false);
+clearModalProgress();
 syncEndlessSpoolUi(true);
 if (msg.standalone_modal === true) {
 isStandaloneModal = true;
@@ -20119,6 +21048,28 @@ if (baseFile) {
 showModalFeedback("ok", t("host.auto_opened_preprint", { file: baseFile }));
 }
 sendToHost({ type: "preprint_modal_opened" });
+} else if (msg.action === "modal_progress") {
+setModalProgress(msg.percent, msg.text, msg.sub_text);
+} else if (msg.action === "main_busy") {
+setPrepareBtnLoading(Boolean(msg.busy), msg.text);
+} else if (msg.action === "spoolman_window_closed") {
+if (typeof refreshStatus === "function") {
+refreshStatus();
+}
+} else if (msg.action === "settings_exported") {
+handleSettingsExportReady(msg);
+} else if (msg.action === "settings_imported") {
+const sum = msg.import_summary || {};
+const okText = t("ui.settings.transfer.imported", {
+printers: Number(sum.printers_count || 0),
+rules: Number(sum.rules_count || 0),
+});
+showSettingsTransferFeedback("ok", okText);
+if (typeof renderPrinterProfileControls === "function") renderPrinterProfileControls();
+if (typeof renderPresetRulesList === "function") renderPresetRulesList();
+if (typeof refreshStatus === "function") refreshStatus();
+} else if (msg.action === "settings_import_error") {
+showSettingsTransferFeedback("err", t("ui.settings.transfer.import_err", { error: String(msg.error || "Unknown error") }));
 } else if (msg.action === "slicing_in_progress") {
 setPrepareBtnLoading(false);
 _pendingExportFileHandle = null;
@@ -20126,6 +21077,7 @@ closePrePrintModal();
 showNoGcodeNotice((msg.notice && msg.notice.text) || t("ui.notice.slicing_in_progress"), "info");
 } else if (msg.action === "close_preprint_modal") {
 setPrepareBtnLoading(false);
+clearModalProgress();
 _pendingExportFileHandle = null;
 closePrePrintModal(true);
 if (msg.notice && msg.notice.text) {
@@ -20133,6 +21085,7 @@ showNoGcodeNotice(msg.notice.text, msg.notice.level || "warn");
 }
 } else if (msg.action === "no_gcode_notice") {
 setPrepareBtnLoading(false);
+clearModalProgress();
 _pendingExportFileHandle = null;
 closePrePrintModal();
 showNoGcodeNotice((msg.notice && msg.notice.text) || "", (msg.notice && msg.notice.level) || "warn");
@@ -20159,6 +21112,9 @@ logMsg(errTxt);
 const okMsg = t("host.export_done_ui", { file: expName, tc: (currentState.last_postprocess_info && currentState.last_postprocess_info.toolchanges) || 0, len: Number((currentState.last_postprocess_info && currentState.last_postprocess_info.total_purge_length_mm) || 0).toFixed(2) });
 showModalFeedback("ok", okMsg);
 }
+}
+if (msg.sync_orca_feedback && typeof msg.sync_orca_feedback === "object") {
+showSyncOrcaFeedback(msg.sync_orca_feedback);
 }
 if (msg.modal_feedback && typeof msg.modal_feedback === "object") {
 if (msg.modal_feedback.level === "error") {
@@ -20214,11 +21170,126 @@ targetEl.textContent = "✓";
 setTimeout(() => { targetEl.textContent = i18nKey ? t(i18nKey) : orig; }, 1100);
 }
 }
+function showSettingsTransferFeedback(level, text) {
+const el = document.getElementById("settingsTransferFeedback");
+if (!el) return;
+el.textContent = String(text || "");
+el.className = "badge " + (level === "err" ? "err" : (level === "warn" ? "warn" : "ok"));
+el.style.display = text ? "inline-flex" : "none";
+}
+
+function defaultSettingsBackupFilename() {
+const d = new Date();
+const yyyy = d.getFullYear();
+const mm = String(d.getMonth() + 1).padStart(2, "0");
+const dd = String(d.getDate()).padStart(2, "0");
+return `backup.${yyyy}-${mm}-${dd}.json`;
+}
+
+function triggerBlobJsonDownload(filename, content) {
+if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+return false;
+}
+const blob = new Blob([String(content || "")], { type: "application/json;charset=utf-8" });
+const url = URL.createObjectURL(blob);
+const a = document.createElement("a");
+a.href = url;
+a.download = filename || defaultSettingsBackupFilename();
+a.style.display = "none";
+document.body.appendChild(a);
+a.click();
+setTimeout(() => {
+try { document.body.removeChild(a); } catch (_e) {}
+try { URL.revokeObjectURL(url); } catch (_e) {}
+}, 1000);
+return true;
+}
+
+function exportSettingsJson(copyOnly) {
+const incEl = document.getElementById("chkExportIncludeApiKeys");
+const includeApiKeys = !!(incEl && incEl.checked);
+sendToHost({
+type: "export_settings",
+include_api_keys: includeApiKeys,
+copy_only: !!copyOnly,
+});
+}
+
+async function handleSettingsExportReady(msg) {
+const content = String(msg.content || "");
+const filename = String(msg.filename || defaultSettingsBackupFilename());
+const savedPath = String(msg.saved_path || "").trim();
+const sum = msg.export_summary || {};
+const printersCnt = Number(sum.printers_count || 0);
+const rulesCnt = Number(sum.rules_count || 0);
+if (msg.copy_only) {
+copyTextValue(content, document.getElementById("btnCopySettingsJson"));
+showSettingsTransferFeedback("ok", t("ui.settings.transfer.copied", { printers: printersCnt, rules: rulesCnt }));
+return;
+}
+if (typeof window !== "undefined" && typeof window.showSaveFilePicker === "function") {
+try {
+const handle = await window.showSaveFilePicker({
+suggestedName: filename,
+types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
+});
+const writable = await handle.createWritable();
+await writable.write(content);
+await writable.close();
+showSettingsTransferFeedback("ok", t("ui.settings.transfer.exported", { printers: printersCnt, rules: rulesCnt }));
+return;
+} catch (err) {
+if (err && err.name === "AbortError") return;
+}
+}
+if (savedPath) {
+showSettingsTransferFeedback("ok", t("ui.settings.transfer.exported_path", { path: filename, printers: printersCnt, rules: rulesCnt }));
+const fbEl = document.getElementById("settingsTransferFeedback");
+if (fbEl) fbEl.title = savedPath;
+return;
+}
+if (triggerBlobJsonDownload(filename, content)) {
+showSettingsTransferFeedback("ok", t("ui.settings.transfer.exported", { printers: printersCnt, rules: rulesCnt }));
+return;
+}
+copyTextValue(content, document.getElementById("btnExportSettingsJson"));
+showSettingsTransferFeedback("ok", t("ui.settings.transfer.copied", { printers: printersCnt, rules: rulesCnt }));
+}
+
+function triggerSettingsImportFile() {
+const inp = document.getElementById("settingsImportFileInput");
+if (!inp) return;
+inp.value = "";
+inp.click();
+}
+
+function handleSettingsImportFile(ev) {
+const files = ev && ev.target && ev.target.files;
+const file = files && files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = () => {
+const text = String(reader.result || "");
+sendToHost({ type: "import_settings", content: text });
+};
+reader.onerror = () => {
+showSettingsTransferFeedback("err", t("ui.settings.transfer.import_err", { error: "Could not read file" }));
+};
+reader.readAsText(file, "utf-8");
+}
+
 function openSpoolManagerUrl(btnEl) {
-const base = String((currentState && currentState.spoolman_url) || (currentState && currentState.spoolman_status && currentState.spoolman_status.url) || "").trim().replace(/\\/+$/, "");
+const activeProf = (typeof getActivePrinterProfile === "function") ? getActivePrinterProfile() : null;
+const base = String(
+(currentState && currentState.spoolman_url)
+|| (currentState && currentState.spoolman_status && currentState.spoolman_status.url)
+|| (activeProf && activeProf.spoolman_url)
+|| ""
+).trim().replace(/\\/+$/, "");
 if (!base) return;
 const url = `${base}/?group=material`;
 copyTextValue(url, btnEl);
+sendToHost({ type: "open_spoolman_window", url: url });
 logMsg(t("ui.bar.spoolman_url_copied", { url: url }));
 }
 function renderSpoolmanHealthBoxes() {
@@ -20297,6 +21368,12 @@ actBadge.title = "";
 }
 function openSpoolmanSkuModal(focusSection) {
 renderSpoolmanSkuModal();
+if (typeof renderPresetRulesModal === "function") {
+const prModEl = document.getElementById("presetMappingModal");
+if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+renderPresetRulesModal();
+}
+}
 openDrawer("spoolmanSkuModal");
 const det = document.getElementById("smSetupDetails");
 if (det) det.open = (focusSection === "setup");
@@ -20645,6 +21722,135 @@ empty: true
 closeDrawer("slotEditModal");
 }
 
+function syncAceToOrca() {
+const fbEl = document.getElementById("syncOrcaFeedback");
+if (fbEl) {
+fbEl.className = "badge info";
+fbEl.textContent = "Syncing…";
+fbEl.style.display = "inline-flex";
+}
+sendToHost({ type: "sync_to_orca" });
+}
+
+function showSyncOrcaFeedback(fb) {
+const fbEl = document.getElementById("syncOrcaFeedback");
+if (!fbEl || !fb || !fb.text) return;
+fbEl.className = "badge " + (fb.level === "err" ? "danger" : (fb.level === "warn" ? "warn" : "ok"));
+fbEl.textContent = String(fb.text);
+fbEl.title = String(fb.text);
+fbEl.style.display = "inline-flex";
+}
+
+function openPresetRulesModal() {
+renderPresetRulesModal();
+openDrawer("presetMappingModal");
+sendToHost({ type: "list_orca_presets" });
+}
+
+function renderPrPresetMenuOptions() {
+const wrap = document.getElementById("prRulePresetOptions");
+if (!wrap) return;
+const searchEl = document.getElementById("prRulePresetSearch");
+const q = String((searchEl && searchEl.value) || "").trim().toLowerCase();
+const dd = document.getElementById("prRulePresetDropdown");
+const curVal = String((dd && dd.dataset && dd.dataset.value) || "");
+const presets = Array.isArray(currentState.orca_filament_presets) ? currentState.orca_filament_presets : [];
+const hasCompat = presets.some(p => p && p.compatible !== false);
+const filtered = presets.filter(p => {
+if (!p || !p.name) return false;
+if (q) return String(p.name).toLowerCase().includes(q);
+return !hasCompat || p.compatible !== false;
+});
+if (filtered.length === 0) {
+wrap.innerHTML = `<div style="padding:10px;font-size:11.5px;color:var(--muted);text-align:center;">—</div>`;
+return;
+}
+wrap.innerHTML = filtered.slice(0, 150).map(p => {
+const nm = String(p.name || "");
+const isSel = nm === curVal;
+const tags = [];
+if (p.is_user) tags.push("User");
+if (p.compatible === false) tags.push("Other printer");
+const suffix = tags.length ? ` [${tags.join(" · ")}]` : "";
+const nmArg = escapeHtml(JSON.stringify(nm));
+return `<button type="button" role="option" aria-selected="${isSel ? "true" : "false"}" class="custom-select-option${isSel ? " is-selected" : ""}" style="width:100%;text-align:left;" onclick="pickPrPresetOption(${nmArg}, event)">${escapeHtml(nm + suffix)}</button>`;
+}).join("");
+}
+
+function pickPrPresetOption(presetName, evt) {
+if (evt) evt.stopPropagation();
+const dd = document.getElementById("prRulePresetDropdown");
+const prev = document.getElementById("prRuleSelectedPreview");
+const nm = String(presetName || "");
+if (dd) dd.dataset.value = nm;
+if (prev) {
+if (nm) {
+prev.textContent = nm;
+prev.title = nm;
+prev.style.display = "inline-flex";
+} else {
+prev.style.display = "none";
+}
+}
+renderPrPresetMenuOptions();
+}
+
+function renderPresetRulesModal() {
+renderPrPresetMenuOptions();
+const listEl = document.getElementById("presetRulesList");
+if (!listEl) return;
+const rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules : [];
+if (rules.length === 0) {
+listEl.innerHTML = `<div style="padding:10px;font-size:11.5px;color:var(--muted);text-align:center;border:1px dashed var(--border);border-radius:var(--radius-sm);">${escapeHtml(t("ui.preset_rules.empty"))}</div>`;
+return;
+}
+listEl.innerHTML = rules.map((r, idx) => {
+const parts = [];
+if (r.sku) parts.push(`SKU: ${r.sku}`);
+if (r.vendor) parts.push(r.vendor);
+if (r.material) parts.push(r.material);
+if (r.nozzle) parts.push(`${r.nozzle}mm`);
+const crit = parts.join(" · ") || "*";
+return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-sub);font-size:12px;">
+<div style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>${escapeHtml(crit)}</strong> <span style="color:var(--muted);">→</span> <span>${escapeHtml(r.preset || "")}</span></div>
+<button type="button" class="slot-edit-btn" onclick="deletePresetMappingRule(${idx})" title="Remove">✕</button>
+</div>`;
+}).join("");
+}
+
+function addPresetMappingRule() {
+const vEl = document.getElementById("prRuleVendorInput");
+const mEl = document.getElementById("prRuleMaterialInput");
+const sEl = document.getElementById("prRuleSkuInput");
+const nEl = document.getElementById("prRuleNozzleInput");
+const dd = document.getElementById("prRulePresetDropdown");
+const vendor = String((vEl && vEl.value) || "").trim();
+const material = String((mEl && mEl.value) || "").trim();
+const sku = String((sEl && sEl.value) || "").trim();
+const nozzle = String((nEl && nEl.value) || "").trim();
+const preset = String((dd && dd.dataset && dd.dataset.value) || "").trim();
+if (!preset || (!vendor && !material && !sku)) return;
+const rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules.slice() : [];
+rules.push({ vendor, material, sku, nozzle, preset });
+currentState.preset_mapping_rules = rules;
+if (vEl) vEl.value = "";
+if (mEl) mEl.value = "";
+if (sEl) sEl.value = "";
+if (nEl) nEl.value = "";
+renderPresetRulesModal();
+sendToHost({ type: "save_preset_mapping_rules", rules: rules });
+}
+
+function deletePresetMappingRule(idx) {
+const rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules.slice() : [];
+if (idx < 0 || idx >= rules.length) return;
+rules.splice(idx, 1);
+currentState.preset_mapping_rules = rules;
+renderPresetRulesModal();
+sendToHost({ type: "save_preset_mapping_rules", rules: rules });
+}
+
+bindSafeBackdropClose("presetMappingModal", () => closeDrawer("presetMappingModal"));
 bindSafeBackdropClose("slotEditModal", () => closeDrawer("slotEditModal"));
 bindSafeBackdropClose("spoolmanSkuModal", () => closeDrawer("spoolmanSkuModal"));
 bindSafeBackdropClose("settingsModal", () => closeDrawer("settingsModal"));
@@ -21118,8 +22324,8 @@ def _record_slicing_completed_for_staged(
 class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
     """Interactive HTML Control & Color Mapping UI Tab inside OrcaSlicer 2.5.x."""
 
-    DRYER_START_REFRESH_DELAYS_SEC = (0.5,)
-    DRYER_STOP_REFRESH_DELAYS_SEC = (0.5, 1.5)
+    DRYER_START_REFRESH_DELAYS_SEC = (0.8, 2.2, 4.5)
+    DRYER_STOP_REFRESH_DELAYS_SEC = (0.8, 2.2, 4.5)
     UPLOAD_REFRESH_DELAYS_SEC = (1.0, 4.0, 10.0)
 
     def get_name(self) -> str:
@@ -21132,10 +22338,15 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
         GLOBAL_STATE.cache_orca_storage_dir()
         GLOBAL_STATE.refresh_host_ui_snapshot()
         GLOBAL_STATE.load_config(cap=self)
+        with GLOBAL_STATE._lock:
+            cur_g = str(GLOBAL_STATE.last_gcode_path or "").strip()
+        _cleanup_staged_gcode_dir(GLOBAL_STATE, keep_paths=(cur_g,) if cur_g else (), max_keep=1)
         _schedule_pipeline_registration(GLOBAL_STATE, use_thread=True)
 
     def on_unload(self) -> None:
         global _ACTIVE_PAGE_CAPABILITY
+        _close_spoolman_popup_window()
+        _cleanup_staged_gcode_dir(GLOBAL_STATE, keep_paths=(), max_keep=0)
         GLOBAL_STATE.flush_user_backup()
         with _ACTIVE_PAGE_LOCK:
             if _ACTIVE_PAGE_CAPABILITY is self:
@@ -21540,6 +22751,16 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                     "log": t("host.appearance_saved", lang=GLOBAL_STATE.language, theme=tm, scheme=cs),
                 }
             )
+            return
+
+        if msg_type == "open_spoolman_window":
+            raw_url = str(data.get("url") or "").strip()
+            if not raw_url:
+                base_sm = str(GLOBAL_STATE.spoolman_url or "").strip().rstrip("/")
+                if base_sm:
+                    raw_url = f"{base_sm}/?group=material"
+            if raw_url:
+                _open_spoolman_popup_window(raw_url, page_cap=self)
             return
 
         if "settings" in data and isinstance(data["settings"], dict):
@@ -22123,6 +23344,38 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             delays = tuple(self.DRYER_STOP_REFRESH_DELAYS_SEC)
         self._refresh_dryer_status_sequence(client, log_msg, delays, action_seq)
 
+    def _msg_set_endless_spool(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        enabled = bool(data.get("enabled", False))
+        raw_mode = str(data.get("mode") or "exact").strip().lower()
+        mode = raw_mode if raw_mode in ("exact", "material", "next") else "exact"
+        cur_lang = GLOBAL_STATE.language
+        client.set_endless_spool(enabled=enabled, mode=mode)
+        with GLOBAL_STATE._lock:
+            if isinstance(GLOBAL_STATE.last_ace_status, dict):
+                GLOBAL_STATE.last_ace_status["endless_spool_enabled"] = enabled
+                GLOBAL_STATE.last_ace_status["endless_spool_mode"] = mode
+        mode_key = (
+            "ui.header.endless_mode_off"
+            if not enabled
+            else (
+                "ui.header.endless_mode_material"
+                if mode == "material"
+                else ("ui.header.endless_mode_next" if mode == "next" else "ui.header.endless_mode_exact")
+            )
+        )
+        mode_txt = t(mode_key, lang=cur_lang)
+        log_msg = t("host.endless_spool_updated", lang=cur_lang, mode=mode_txt)
+        self._send_state_and_live_status(client, log_msg)
+
+        def _follow_up_es() -> None:
+            time.sleep(0.6)
+            try:
+                self._send_state_and_live_status(client, t("host.status_updated", lang=GLOBAL_STATE.language))
+            except Exception:
+                pass
+
+        threading.Thread(target=_follow_up_es, daemon=True).start()
+
     def _msg_set_ace_pro_enabled(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         enabled = bool(data.get("enabled", True))
         allow_printing = bool(data.get("allow_while_printing", False))
@@ -22147,8 +23400,164 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 self._send_state_and_live_status(client, t("host.status_updated", lang=GLOBAL_STATE.language))
         threading.Thread(target=_follow_up, daemon=True).start()
 
+    def _msg_list_orca_presets(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        presets = list_orca_filament_presets()
+        with GLOBAL_STATE._lock:
+            if presets:
+                GLOBAL_STATE.orca_filament_presets = presets
+        self.post_message({"state": GLOBAL_STATE.to_dict()})
+
+    def _msg_save_preset_mapping_rules(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        rules = data.get("rules")
+        if not isinstance(rules, list):
+            rules = []
+        GLOBAL_STATE.apply_dict({"preset_mapping_rules": rules}, apply_gcode_state=False, save=True)
+        cur_lang = GLOBAL_STATE.language
+        self.post_message(
+            {
+                "state": GLOBAL_STATE.to_dict(),
+                "log": t("host.preset_rules_saved", lang=cur_lang, count=len(GLOBAL_STATE.preset_mapping_rules)),
+            }
+        )
+
+    def _msg_export_settings(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        include_api_keys = bool(data.get("include_api_keys", False))
+        copy_only = bool(data.get("copy_only", False))
+        bundle = GLOBAL_STATE.export_settings_bundle(include_api_keys=include_api_keys)
+        printers_count = len(bundle.get("printer_profiles") or [])
+        rules_count = len(bundle.get("preset_mapping_rules") or [])
+        cur_lang = GLOBAL_STATE.language
+        backup_filename = f"backup.{datetime.now().strftime('%Y-%m-%d')}.json"
+        content_str = json.dumps(bundle, indent=2, ensure_ascii=False)
+        saved_path = ""
+        if not copy_only:
+            storage_dir = GLOBAL_STATE.resolve_storage_dir()
+            if storage_dir:
+                candidate_path = os.path.join(storage_dir, "backups", backup_filename)
+                try:
+                    _atomic_write_bytes(
+                        candidate_path,
+                        content_str.encode("utf-8"),
+                        suffix=".json",
+                        ensure_parent=True,
+                    )
+                    saved_path = candidate_path
+                except Exception:
+                    saved_path = ""
+        if copy_only:
+            log_text = t("ui.settings.transfer.copied", lang=cur_lang, printers=printers_count, rules=rules_count)
+        elif saved_path:
+            log_text = t(
+                "ui.settings.transfer.exported_path",
+                lang=cur_lang,
+                path=saved_path,
+                printers=printers_count,
+                rules=rules_count,
+            )
+        else:
+            log_text = t("ui.settings.transfer.exported", lang=cur_lang, printers=printers_count, rules=rules_count)
+        self.post_message(
+            {
+                "action": "settings_exported",
+                "copy_only": copy_only,
+                "filename": backup_filename,
+                "saved_path": saved_path,
+                "content": content_str,
+                "export_summary": {
+                    "printers_count": printers_count,
+                    "rules_count": rules_count,
+                },
+                "log": log_text,
+            }
+        )
+
+    def _msg_import_settings(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        cur_lang = GLOBAL_STATE.language
+        try:
+            summary = GLOBAL_STATE.import_settings_bundle(data.get("content"))
+        except Exception as exc:
+            err_text = str(exc)
+            self.post_message(
+                {
+                    "action": "settings_import_error",
+                    "error": err_text,
+                    "log": t("ui.settings.transfer.import_err", lang=cur_lang, error=err_text),
+                }
+            )
+            return
+        with GLOBAL_STATE._lock:
+            mr_url = str(GLOBAL_STATE.moonraker_url or "")
+            sm_url = str(GLOBAL_STATE.spoolman_url or "")
+        if mr_url:
+            _request_optional_http_permission(mr_url, include_port80=True)
+        if sm_url:
+            _request_optional_http_permission(sm_url, include_port80=False)
+        self.post_message(
+            {
+                "action": "settings_imported",
+                "import_summary": summary,
+                "state": GLOBAL_STATE.to_dict(),
+                "log": t(
+                    "ui.settings.transfer.imported",
+                    lang=GLOBAL_STATE.language,
+                    printers=summary.get("printers_count", 0),
+                    rules=summary.get("rules_count", 0),
+                ),
+            }
+        )
+
+    def _msg_sync_to_orca(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        presets = list_orca_filament_presets()
+        with GLOBAL_STATE._lock:
+            if presets:
+                GLOBAL_STATE.orca_filament_presets = presets
+            else:
+                presets = list(GLOBAL_STATE.orca_filament_presets)
+            ace_st = dict(GLOBAL_STATE.last_ace_status or {})
+            slots = list(ace_st.get("slots") or [])
+            rules = [dict(r) for r in GLOBAL_STATE.preset_mapping_rules if isinstance(r, dict)]
+            active_nozzle = ace_st.get("printer_nozzle_diameter")
+            cur_lang = GLOBAL_STATE.language
+
+        res = sync_ace_slots_to_orca_project(
+            slots=slots,
+            rules=rules,
+            active_nozzle=active_nozzle,
+            available_presets=presets,
+        )
+        if res["synced"] and res["errors"]:
+            summary = ", ".join(f"T{item['tool']}→{item['preset'] or item['color']}" for item in res["synced"])
+            log_msg = f"{t('host.sync_orca_done', lang=cur_lang, count=len(res['synced']), summary=summary)} | {'; '.join(res['errors'])}"
+            fb_level = "warn"
+        elif res["errors"]:
+            log_msg = t("host.sync_orca_err", lang=cur_lang, errors="; ".join(res["errors"]))
+            fb_level = "err"
+        elif res["synced"]:
+            summary = ", ".join(
+                f"T{item['tool']}→{item['preset'] or item['color']}"
+                + (f" ({item['tier']})" if item.get("tier") else "")
+                for item in res["synced"]
+            )
+            log_msg = t("host.sync_orca_done", lang=cur_lang, count=len(res["synced"]), summary=summary)
+            fb_level = "ok"
+        else:
+            log_msg = t("host.sync_orca_none", lang=cur_lang)
+            fb_level = "warn"
+        self.post_message(
+            {
+                "state": GLOBAL_STATE.to_dict(),
+                "log": log_msg,
+                "sync_orca_feedback": {"level": fb_level, "text": log_msg},
+            }
+        )
+
     def _msg_set_slot(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
-        tool = int(data.get("tool", 0))
+        try:
+            tool = int(data.get("tool", -1))
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Invalid ACE slot index.") from exc
+        if tool < 0 or tool >= MAX_ACE_SLOTS:
+            raise ValueError(f"ACE slot index out of range (0..{MAX_ACE_SLOTS - 1}): {tool}")
         empty = bool(data.get("empty", False))
         color_hex = str(data.get("color_hex") or "#FFFFFF").strip()
         material = str(data.get("material") or "PLA").strip()
@@ -22187,8 +23596,16 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
 
     def _msg_slot_action(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         action = str(data.get("action") or "")
-        tool = int(data.get("tool", 0))
-        length = int(data.get("length", 50))
+        try:
+            tool = int(data.get("tool", 0))
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Invalid ACE slot index.") from exc
+        if action not in ("unload_active", "cut_tip", "bed_leveling") and (tool < 0 or tool >= MAX_ACE_SLOTS):
+            raise ValueError(f"ACE slot index out of range (0..{MAX_ACE_SLOTS - 1}): {tool}")
+        try:
+            length = max(1, min(1000, int(data.get("length", 50))))
+        except (ValueError, TypeError):
+            length = 50
         unlock_override = bool(data.get("unlock_override", False))
 
         def _execute_slot() -> str:
@@ -22374,6 +23791,18 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             })
             return
 
+        cur_lang = GLOBAL_STATE.language
+        report_progress = bool(data.get("report_progress", False))
+
+        def _emit_progress(pct: int, text: str) -> None:
+            if not report_progress:
+                return
+            try:
+                self.post_message({"action": "modal_progress", "percent": int(pct), "text": str(text)})
+            except Exception:
+                pass
+
+        _emit_progress(25, t("ui.progress.calculating", lang=cur_lang))
         info, out_lines, parsed = _postprocess_gcode_file_impl(gcode_path, GLOBAL_STATE)
         patched_content = str(parsed.get("gcode_text") or "".join(out_lines))
         cur_lang = GLOBAL_STATE.language
@@ -22505,7 +23934,10 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                             pass
                     _apply_endless_spool_if_needed()
                     if not is_modal_bridge:
+                        size_mb = f"{len(patched_content.encode('utf-8')) / (1024.0 * 1024.0):.1f}"
+                        _emit_progress(65, t("ui.progress.sending", lang=cur_lang, mb=size_mb))
                         client.upload_gcode(filename=upload_name, gcode_content=patched_content, start_print=True)
+                        _emit_progress(92, t("ui.progress.starting", lang=cur_lang))
 
                 acquired, _ = self._run_with_hw_lock(
                     _upload_and_start, busy_key="host.hw_busy_upload", busy_modal=True
@@ -22515,7 +23947,10 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             else:
                 _apply_endless_spool_if_needed()
                 if not is_modal_bridge:
+                    size_mb = f"{len(patched_content.encode('utf-8')) / (1024.0 * 1024.0):.1f}"
+                    _emit_progress(65, t("ui.progress.sending", lang=cur_lang, mb=size_mb))
                     client.upload_gcode(filename=upload_name, gcode_content=patched_content, start_print=False)
+                    _emit_progress(95, t("ui.progress.done", lang=cur_lang))
 
             done_key = "host.upload_done_started" if start_print_req else "host.upload_done"
             log_msg = t(done_key, lang=cur_lang, base=log_msg, url=client.active_url)
@@ -22709,6 +24144,12 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             "dryer_start": lambda c, d: self._msg_dryer(c, d, active=True),
             "dryer_stop": lambda c, d: self._msg_dryer(c, d, active=False),
             "set_ace_pro_enabled": self._msg_set_ace_pro_enabled,
+            "set_endless_spool": self._msg_set_endless_spool,
+            "list_orca_presets": self._msg_list_orca_presets,
+            "save_preset_mapping_rules": self._msg_save_preset_mapping_rules,
+            "export_settings": self._msg_export_settings,
+            "import_settings": self._msg_import_settings,
+            "sync_to_orca": self._msg_sync_to_orca,
             "set_slot": self._msg_set_slot,
             "slot_action": self._msg_slot_action,
             "parse_gcode": self._msg_parse_gcode,
@@ -23537,6 +24978,92 @@ def export_patched_gcode(
 
 _ACTIVE_MODAL_SESSIONS_LOCK = threading.Lock()
 _ACTIVE_MODAL_SESSIONS: Set[Any] = set()
+_SPOOLMAN_POPUP_LOCK = threading.Lock()
+_SPOOLMAN_POPUP_WINDOW: Any = None
+
+
+def _close_spoolman_popup_window() -> None:
+    global _SPOOLMAN_POPUP_WINDOW
+    with _SPOOLMAN_POPUP_LOCK:
+        win = _SPOOLMAN_POPUP_WINDOW
+        _SPOOLMAN_POPUP_WINDOW = None
+    if win is not None:
+        is_open_fn = getattr(win, "is_open", None)
+        if callable(is_open_fn):
+            try:
+                if not is_open_fn():
+                    return
+            except Exception:
+                pass
+        close_fn = getattr(win, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
+
+
+def _open_spoolman_popup_window(
+    url: str,
+    page_cap: Optional[KobraS1AcePageCapability] = None,
+) -> bool:
+    """Open Spoolman in a dedicated non-modal OrcaSlicer window with its own native title bar & Close button."""
+    global _SPOOLMAN_POPUP_WINDOW
+    target_url = str(url or "").strip()
+    parsed = urllib.parse.urlparse(target_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    ui_mod = getattr(getattr(orca, "host", None), "ui", None)
+    create_fn = getattr(ui_mod, "create_window", None) if ui_mod is not None else None
+    if not callable(create_fn):
+        return False
+    _close_spoolman_popup_window()
+    safe_text = html.escape(target_url, quote=True)
+    js_url = json.dumps(target_url)
+    popup_html = (
+        "<!doctype html><html><head><meta charset=\"utf-8\">"
+        "<title>Spoolman</title></head>"
+        "<body style=\"margin:0;padding:24px;font-family:system-ui,sans-serif;background:#1e1e1e;color:#e5e5e5;\">"
+        f"<p style=\"margin:0 0 8px 0;\">Opening Spoolman…</p>"
+        f"<p style=\"margin:0;font-size:12px;opacity:0.75;\">{safe_text}</p>"
+        f"<script>window.location.replace({js_url});</script>"
+        "</body></html>"
+    )
+
+    win_ref: List[Any] = [None]
+
+    def _on_popup_close() -> None:
+        global _SPOOLMAN_POPUP_WINDOW
+        with _SPOOLMAN_POPUP_LOCK:
+            if _SPOOLMAN_POPUP_WINDOW is win_ref[0]:
+                _SPOOLMAN_POPUP_WINDOW = None
+        if page_cap is not None:
+            try:
+                page_cap.post_message({"action": "spoolman_window_closed"})
+            except Exception:
+                pass
+
+    base_kwargs: Dict[str, Any] = {
+        "title": f"Spoolman — {PLUGIN_SHORT_NAME}",
+        "html": popup_html,
+    }
+    full_kwargs: Dict[str, Any] = dict(base_kwargs)
+    full_kwargs["width"] = 1200
+    full_kwargs["height"] = 820
+    full_kwargs["on_close"] = _on_popup_close
+    try:
+        win = create_fn(**full_kwargs)
+    except TypeError:
+        try:
+            win = create_fn(**base_kwargs)
+        except Exception:
+            return False
+    except Exception:
+        return False
+    win_ref[0] = win
+    with _SPOOLMAN_POPUP_LOCK:
+        _SPOOLMAN_POPUP_WINDOW = win
+    return True
 
 
 class _SlicingModalSetupSession:
@@ -23576,6 +25103,9 @@ class _SlicingModalSetupSession:
         self._work_lock = threading.Lock()
         self._post_lock = threading.Lock()
         self._bridge_page: Optional[KobraS1AcePageCapability] = None
+        self._is_loading_phase: bool = False
+        self._loading_done_evt = threading.Event()
+        self._loading_done_evt.set()
 
     def _post_to_window(self, payload: Any) -> None:
         with self._post_lock:
@@ -23613,6 +25143,16 @@ class _SlicingModalSetupSession:
         if not target or not os.path.isfile(target):
             return
         try:
+            self._post_to_window(
+                {
+                    "action": "modal_progress",
+                    "percent": 80,
+                    "text": t("ui.progress.handoff", lang=self.state.language),
+                }
+            )
+        except Exception:
+            pass
+        try:
             out_name = str(getattr(self.ctx, "output_name", "") or "").strip()
             plate_idx = _normalize_plate_index(getattr(self.ctx, "plate_index", getattr(self.ctx, "plate", None)))
             _postprocess_gcode_file_impl(
@@ -23625,6 +25165,38 @@ class _SlicingModalSetupSession:
         except Exception:
             pass
 
+    def _send_open_preprint_payload(self) -> None:
+        if self.done_evt.is_set() or self._closed:
+            return
+        self._post_to_window(
+            {
+                "action": "open_preprint_modal",
+                "source": "window_modal",
+                "standalone_modal": True,
+                "source_file": os.path.basename(self.gcode_path),
+                "state": self.state.to_dict(),
+            }
+        )
+        if self.state is GLOBAL_STATE:
+            def _refresh_modal_live() -> None:
+                if not self._work_lock.acquire(blocking=False):
+                    return
+                try:
+                    with _WorkerThreadScope():
+                        if self.done_evt.is_set() or self._closed:
+                            return
+                        try:
+                            bp = self._ensure_bridge_page()
+                            bp._send_state_and_live_status(
+                                self.state.get_client(),
+                                t("host.ready", lang=self.state.language),
+                            )
+                        except Exception:
+                            pass
+                finally:
+                    self._work_lock.release()
+            threading.Thread(target=_refresh_modal_live, daemon=True).start()
+
     def on_message(self, data: Any) -> None:
         if isinstance(data, str):
             try:
@@ -23636,34 +25208,8 @@ class _SlicingModalSetupSession:
         mtype = str(data.get("type") or "")
         if mtype == "ready":
             self.ready_evt.set()
-            self._post_to_window(
-                {
-                    "action": "open_preprint_modal",
-                    "source": "window_modal",
-                    "standalone_modal": True,
-                    "source_file": os.path.basename(self.gcode_path),
-                    "state": self.state.to_dict(),
-                }
-            )
-            if self.state is GLOBAL_STATE:
-                def _refresh_modal_live() -> None:
-                    if not self._work_lock.acquire(blocking=False):
-                        return
-                    try:
-                        with _WorkerThreadScope():
-                            if self.done_evt.is_set() or self._closed:
-                                return
-                            try:
-                                bp = self._ensure_bridge_page()
-                                bp._send_state_and_live_status(
-                                    self.state.get_client(),
-                                    t("host.ready", lang=self.state.language),
-                                )
-                            except Exception:
-                                pass
-                    finally:
-                        self._work_lock.release()
-                threading.Thread(target=_refresh_modal_live, daemon=True).start()
+            if not self._is_loading_phase:
+                self._send_open_preprint_payload()
             return
         if mtype in ("confirm_print_setup", "modal_confirm", "postprocess_and_upload_done"):
             self._repatch_ctx_source_if_needed()
@@ -23675,6 +25221,7 @@ class _SlicingModalSetupSession:
 
         if self.state is GLOBAL_STATE and mtype:
             def _handle_modal_action() -> None:
+                self._loading_done_evt.wait(timeout=30.0)
                 with _WorkerThreadScope():
                     with self._work_lock:
                         if self.done_evt.is_set() or self._closed:
@@ -23750,7 +25297,7 @@ class _SlicingModalSetupSession:
                 except Exception:
                     pass
 
-    def run(self) -> str:
+    def _create_modal_window(self, *, start_in_loading: bool = False) -> str:
         if str(getattr(self.ctx, "host", "") or "").strip().lower() == "file":
             return "skipped_file_host"
         ui_mod = getattr(getattr(orca, "host", None), "ui", None)
@@ -23760,38 +25307,63 @@ class _SlicingModalSetupSession:
 
         with _ACTIVE_MODAL_SESSIONS_LOCK:
             _ACTIVE_MODAL_SESSIONS.add(self)
-        try:
-            style_val = getattr(ui_mod, "WINDOW_MODAL", None)
-            modality_enum = getattr(ui_mod, "WindowModality", None) or getattr(orca, "WindowModality", None)
-            modality = getattr(modality_enum, "WINDOW_MODAL", None) if modality_enum is not None else None
-            standalone_html = (
-                ACE_PLUGIN_HTML_UI
-                .replace("<body>", '<body class="standalone-modal">', 1)
-                .replace('<div class="app-shell">', '<div class="app-shell" hidden style="display:none;">', 1)
-                .replace(
-                    '<div id="prePrintModal" class="modal-backdrop"',
-                    '<div id="prePrintModal" class="modal-backdrop open"',
-                    1,
-                )
+        style_val = getattr(ui_mod, "WINDOW_MODAL", None)
+        modality_enum = getattr(ui_mod, "WindowModality", None) or getattr(orca, "WindowModality", None)
+        modality = getattr(modality_enum, "WINDOW_MODAL", None) if modality_enum is not None else None
+        standalone_html = (
+            ACE_PLUGIN_HTML_UI
+            .replace("<body>", '<body class="standalone-modal">', 1)
+            .replace('<div class="app-shell">', '<div class="app-shell" hidden style="display:none;">', 1)
+            .replace(
+                '<div id="prePrintModal" class="modal-backdrop"',
+                '<div id="prePrintModal" class="modal-backdrop open"',
+                1,
             )
-            base_kwargs: Dict[str, Any] = {
-                "title": f"{PLUGIN_SHORT_NAME} — {t('ui.modal.preprint.title', lang=self.state.language)}",
-                "html": standalone_html,
-                "on_message": self.on_message,
-            }
-            full_kwargs: Dict[str, Any] = dict(base_kwargs)
-            full_kwargs["width"] = 980
-            full_kwargs["height"] = 740
-            full_kwargs["on_close"] = lambda: self.finish("cancelled")
-            if style_val is not None:
-                full_kwargs["style"] = style_val
-            elif modality is not None:
-                full_kwargs["modality"] = modality
-            try:
-                self.window = create_fn(**full_kwargs)
-            except TypeError:
-                self.window = create_fn(**base_kwargs)
+        )
+        if start_in_loading:
+            standalone_html = standalone_html.replace(
+                '<div id="preprintLoadingOverlay" class="preprint-loading-overlay"',
+                '<div id="preprintLoadingOverlay" class="preprint-loading-overlay visible"',
+                1,
+            )
+        base_kwargs: Dict[str, Any] = {
+            "title": f"{PLUGIN_SHORT_NAME} — {t('ui.modal.preprint.title', lang=self.state.language)}",
+            "html": standalone_html,
+            "on_message": self.on_message,
+        }
+        full_kwargs: Dict[str, Any] = dict(base_kwargs)
+        full_kwargs["width"] = 980
+        full_kwargs["height"] = 740
+        full_kwargs["on_close"] = lambda: self.finish("cancelled")
+        if style_val is not None:
+            full_kwargs["style"] = style_val
+        elif modality is not None:
+            full_kwargs["modality"] = modality
+        try:
+            self.window = create_fn(**full_kwargs)
+        except TypeError:
+            self.window = create_fn(**base_kwargs)
+        except Exception:
+            with _ACTIVE_MODAL_SESSIONS_LOCK:
+                _ACTIVE_MODAL_SESSIONS.discard(self)
+            return "unsupported"
+        return "created"
 
+    def open_loading_window(self) -> bool:
+        self._is_loading_phase = True
+        self._loading_done_evt.clear()
+        return self._create_modal_window(start_in_loading=True) == "created"
+
+    def complete_loading(self, gcode_path: str, info: Dict[str, Any]) -> None:
+        self.gcode_path = gcode_path
+        self.info = info
+        self._is_loading_phase = False
+        self._loading_done_evt.set()
+        if self.ready_evt.is_set() and not self.done_evt.is_set() and not self._closed:
+            self._send_open_preprint_payload()
+
+    def wait_until_done(self) -> str:
+        try:
             deadline = time.monotonic() + self.ready_timeout_s
             while not self.ready_evt.is_set() and not self.done_evt.is_set():
                 if self.is_ctx_cancelled():
@@ -23810,11 +25382,22 @@ class _SlicingModalSetupSession:
 
             return self.outcome
         finally:
+            self._loading_done_evt.set()
             self.done_evt.set()
             with self._work_lock:
                 self.close()
             with _ACTIVE_MODAL_SESSIONS_LOCK:
                 _ACTIVE_MODAL_SESSIONS.discard(self)
+
+    def run(self) -> str:
+        status = self._create_modal_window(start_in_loading=False)
+        if status != "created":
+            return status
+        return self.wait_until_done()
+
+
+_ORIG_SLICING_MODAL_SESSION = _SlicingModalSetupSession
+_ORIG_SLICING_MODAL_SESSION_RUN = _SlicingModalSetupSession.run
 
 
 def _abort_pipeline_result(ctx: Any, message: str) -> Any:
@@ -23845,6 +25428,7 @@ def _abort_pipeline_result(ctx: Any, message: str) -> Any:
 
 
 def _close_all_active_modal_sessions(reason: str = "unloaded") -> None:
+    _close_spoolman_popup_window()
     with _ACTIVE_MODAL_SESSIONS_LOCK:
         sessions = list(_ACTIVE_MODAL_SESSIONS)
     for sess in sessions:
@@ -23905,6 +25489,7 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
         _schedule_pipeline_registration(GLOBAL_STATE, use_thread=True)
 
     def on_unload(self) -> None:
+        _cleanup_staged_gcode_dir(GLOBAL_STATE, keep_paths=(), max_keep=0)
         GLOBAL_STATE.flush_user_backup()
         _close_all_active_modal_sessions(reason="unloaded")
 
@@ -23959,9 +25544,35 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
 
         with _WorkerThreadScope():
             run_id_val = ""
+            busy_notified = False
+            pre_sess: Optional[_SlicingModalSetupSession] = None
             try:
                 seq_val, run_id_val = GLOBAL_STATE.next_slicing_run_id()
                 src_str = str(gcode_path)
+                if host_name.lower() != "file":
+                    busy_text = t("ui.progress.reading_gcode", lang=GLOBAL_STATE.language)
+                    modal_mode_early = str(getattr(GLOBAL_STATE, "slicing_modal_mode", "window_modal") or "window_modal").lower()
+                    ui_mod_early = getattr(getattr(orca, "host", None), "ui", None)
+                    can_preopen = (
+                        modal_mode_early == "window_modal"
+                        and _SlicingModalSetupSession is _ORIG_SLICING_MODAL_SESSION
+                        and _SlicingModalSetupSession.run is _ORIG_SLICING_MODAL_SESSION_RUN
+                        and callable(getattr(ui_mod_early, "create_window", None))
+                    )
+                    if can_preopen:
+                        cand_sess = _SlicingModalSetupSession(
+                            ctx, GLOBAL_STATE, src_str, {}, source_ctx_path=src_str
+                        )
+                        if cand_sess.open_loading_window():
+                            pre_sess = cand_sess
+                    with _ACTIVE_PAGE_LOCK:
+                        live_pg = _ACTIVE_PAGE_CAPABILITY
+                    if live_pg is not None:
+                        try:
+                            live_pg.post_message({"action": "main_busy", "busy": True, "text": busy_text})
+                            busy_notified = True
+                        except Exception:
+                            pass
                 _record_diagnostic_load_event(
                     GLOBAL_STATE,
                     trigger="execute",
@@ -24015,10 +25626,15 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
                         info["deferred_bounds_errors"] = str(active_bounds_err)
                         with GLOBAL_STATE._lock:
                             GLOBAL_STATE.last_postprocess_info = dict(info)
-                if callable(cancelled_fn) and cancelled_fn():
+                if (pre_sess is not None and pre_sess.done_evt.is_set()) or (callable(cancelled_fn) and cancelled_fn()):
+                    if pre_sess is not None:
+                        pre_sess.close(reason="cancelled")
+                        with _ACTIVE_MODAL_SESSIONS_LOCK:
+                            _ACTIVE_MODAL_SESSIONS.discard(pre_sess)
+                        pre_sess = None
                     _clear_active_job_fields(GLOBAL_STATE)
                     GLOBAL_STATE.save_config()
-                    return _abort_pipeline_result(ctx, "Cancelled during post-processing")
+                    return _abort_pipeline_result(ctx, "Print setup cancelled by user — print was not started.")
 
                 staged_path = _stage_gcode_file_to_storage(
                     src_str,
@@ -24137,9 +25753,15 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
                     page = _ACTIVE_PAGE_CAPABILITY
                 modal_mode = str(getattr(GLOBAL_STATE, "slicing_modal_mode", "window_modal") or "window_modal").lower()
                 if modal_mode == "window_modal":
-                    session_res = _SlicingModalSetupSession(
-                        ctx, GLOBAL_STATE, effective_path, info, source_ctx_path=src_str
-                    ).run()
+                    if pre_sess is not None:
+                        pre_sess.complete_loading(effective_path, info)
+                        active_sess = pre_sess
+                        pre_sess = None
+                        session_res = active_sess.wait_until_done()
+                    else:
+                        session_res = _SlicingModalSetupSession(
+                            ctx, GLOBAL_STATE, effective_path, info, source_ctx_path=src_str
+                        ).run()
                     if session_res == "uploaded_by_plugin":
                         return _abort_pipeline_result(
                             ctx,
@@ -24213,6 +25835,23 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
                     orca.PluginResult.RecoverableError,
                     f"{PLUGIN_SHORT_NAME} post-processing failed: {exc}",
                 )
+            finally:
+                if pre_sess is not None:
+                    try:
+                        pre_sess.close(reason="aborted")
+                    except Exception:
+                        pass
+                    with _ACTIVE_MODAL_SESSIONS_LOCK:
+                        _ACTIVE_MODAL_SESSIONS.discard(pre_sess)
+                    pre_sess = None
+                if busy_notified:
+                    with _ACTIVE_PAGE_LOCK:
+                        live_pg_end = _ACTIVE_PAGE_CAPABILITY
+                    if live_pg_end is not None:
+                        try:
+                            live_pg_end.post_message({"action": "main_busy", "busy": False})
+                        except Exception:
+                            pass
 
 
 def _slicer_model_temp_read_grants() -> List[str]:

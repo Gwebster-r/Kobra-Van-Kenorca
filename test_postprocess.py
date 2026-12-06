@@ -2377,7 +2377,7 @@ class TestKobraS1AcePlugin(unittest.TestCase):
             query_print_stats=mock.MagicMock(return_value={"state": "standby", "is_printing": False}),
         )
         st.get_client = lambda: fake_client
-        with mock.patch.object(plugin, "GLOBAL_STATE", st):
+        with mock.patch.object(plugin, "GLOBAL_STATE", st), mock.patch.object(plugin.time, "sleep"):
             page._handle_async_message("dryer_start", {"unit": "1", "temp": 62, "duration": 180})
 
         self.assertEqual(st.dryer_unit, "1")
@@ -2385,8 +2385,8 @@ class TestKobraS1AcePlugin(unittest.TestCase):
         self.assertEqual(st.dryer_duration, 180)
         fake_client.start_dryer.assert_called_once_with(temp_c=62, duration_min=180, instance=1)
         self.assertTrue(posted)
-        self.assertIn("ACE 2", posted[-1]["log"])
-        self.assertIn("ACE_START_DRYING TEMP=62 DURATION=180 INSTANCE=1", posted[-1]["log"])
+        self.assertIn("ACE 2", posted[0]["log"])
+        self.assertIn("ACE_START_DRYING TEMP=62 DURATION=180 INSTANCE=1", posted[0]["log"])
 
         # Multi-instance normalization catches drying on ACE 2 while ACE 1 is stopped
         norm = plugin.MoonrakerClient.normalize_ace_status(
@@ -7212,15 +7212,17 @@ print(JSON.stringify(out));
         ):
             page._handle_async_message("dryer_start", {"unit": "0", "temp": 55, "duration": 120})
 
-        self.assertEqual(sleep_calls_start, [0.5])
-        self.assertEqual([e[0] for e in events_start], ["start_dryer", "query_start"])
+        self.assertEqual([round(x, 2) for x in sleep_calls_start], [0.8, 1.4, 2.3])
+        self.assertAlmostEqual(sum(sleep_calls_start), 4.5, places=3)
+        self.assertEqual([e[0] for e in events_start], ["start_dryer", "query_start", "query_start", "query_start"])
         self.assertEqual(posted[-1]["ace_status"]["dryer"]["status"], "drying")
 
-        # 2. Stop Dryer -> stop_dryer called first, then 0.5s (stale/intermediate) and +1.0s (=1.5s total, Off/Idle)
+        # 2. Stop Dryer -> stop_dryer called first, then 0.8s, 2.2s, and 4.5s total
         posted.clear()
         sleep_calls_stop = []
         stop_responses = [
             {"slots": [], "dryer": {"status": "drying", "target_temp": 55, "remain_time": 119.5}},
+            {"slots": [], "dryer": {"status": "stop", "target_temp": 0, "remain_time": 0.0}},
             {"slots": [], "dryer": {"status": "stop", "target_temp": 0, "remain_time": 0.0}},
         ]
 
@@ -7235,12 +7237,13 @@ print(JSON.stringify(out));
         ):
             page._handle_async_message("dryer_stop", {"unit": "0"})
 
-        self.assertEqual(sleep_calls_stop, [0.5, 1.0])
-        self.assertAlmostEqual(sum(sleep_calls_stop), 1.5, places=3)
-        self.assertEqual([e[0] for e in events_stop], ["stop_dryer", "query_stop", "query_stop"])
-        self.assertEqual(len(posted), 2)
+        self.assertEqual([round(x, 2) for x in sleep_calls_stop], [0.8, 1.4, 2.3])
+        self.assertAlmostEqual(sum(sleep_calls_stop), 4.5, places=3)
+        self.assertEqual([e[0] for e in events_stop], ["stop_dryer", "query_stop", "query_stop", "query_stop"])
+        self.assertEqual(len(posted), 3)
         self.assertEqual(posted[0]["ace_status"]["dryer"]["status"], "drying")
         self.assertEqual(posted[1]["ace_status"]["dryer"]["status"], "stop")
+        self.assertEqual(posted[2]["ace_status"]["dryer"]["status"], "stop")
 
     def test_dynamic_ace_count_1_2_3_slots_mapping_and_dryer_units(self) -> None:
         """1x/2x/3x ACE units dynamically control slot count, mapping dropdowns, Auto-Match, offline config, and dryer units."""
@@ -8113,12 +8116,20 @@ print(JSON.stringify({{ html: _els.slotsContainer.children[0].innerHTML, escSing
             posted = []
             page.post_message = posted.append
 
+            before_tids = {th.ident for th in threading.enumerate()}
             sleep_calls = []
             orig_sleep = time.sleep
+
+            def _guarded_sleep(sec):
+                if threading.get_ident() not in before_tids:
+                    sleep_calls.append(sec)
+                else:
+                    orig_sleep(min(float(sec or 0), 0.01))
+
             with (
                 mock.patch.object(plugin, "GLOBAL_STATE", st),
                 mock.patch.object(page, "UPLOAD_REFRESH_DELAYS_SEC", (0.5, 1.5)),
-                mock.patch.object(plugin.time, "sleep", side_effect=lambda s: sleep_calls.append(s)),
+                mock.patch.object(plugin.time, "sleep", side_effect=_guarded_sleep),
             ):
                 page._handle_async_message(
                     "postprocess_and_upload",
@@ -11672,6 +11683,388 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
         st_am.update_slicer_filaments([{"slicer_tool": 0, "material": "PLA", "color": "#FF1100", "used": True}])
         self.assertEqual(st_am.tool_map[0], 1)
         self.assertEqual(st_am.tool_map_sources[0], "auto")
+
+    def test_sync_ace_slots_to_orca_3tier_preset_matching(self) -> None:
+        """3-tier OrcaSlicer preset sync: Spoolman orca_preset > Plugin Rules > Generic default."""
+        presets = [
+            {"name": "0.4C@ PLA Anycubic", "is_user": True, "compatible": True, "vendor": "Anycubic", "material": "PLA"},
+            {"name": "0.4C @ PETG Kingroon", "is_user": True, "compatible": True, "vendor": "Kingroon", "material": "PETG"},
+            {"name": "0,4C@Silk Eryone", "is_user": True, "compatible": True, "vendor": "Eryone", "material": "PLA"},
+            {"name": "Generic PLA", "is_user": False, "compatible": True, "vendor": "Generic", "material": "PLA"},
+            {"name": "Generic PETG", "is_user": False, "compatible": True, "vendor": "Generic", "material": "PETG"},
+        ]
+
+        sp_preset = plugin._extract_spoolman_orca_preset(
+            {
+                "extra": {"orca_preset": '"0.4C@ PLA Anycubic"'},
+                "filament": {"extra": {"orca_preset": '"Generic PLA"'}},
+            }
+        )
+        self.assertEqual(sp_preset, "0.4C@ PLA Anycubic")
+
+        p1, t1 = plugin.resolve_orca_filament_preset(
+            {"tool": 0, "status": "ready", "material": "PLA", "spoolman": {"orca_preset": "0.4C@ PLA Anycubic", "vendor": "Eryone"}},
+            presets,
+            rules=[{"vendor": "Eryone", "material": "PLA", "sku": "", "nozzle": "", "preset": "0,4C@Silk Eryone"}],
+            active_nozzle=0.4,
+        )
+        self.assertEqual((p1, t1), ("0.4C@ PLA Anycubic", "spoolman"))
+
+        rules = [
+            {"vendor": "", "material": "PLA", "sku": "", "nozzle": "", "preset": "Generic PLA"},
+            {"vendor": "Eryone", "material": "PLA", "sku": "", "nozzle": "0.4", "preset": "0,4C@Silk Eryone"},
+        ]
+        p2, t2 = plugin.resolve_orca_filament_preset(
+            {"tool": 1, "status": "ready", "material": "PLA", "brand": "Eryone"},
+            presets,
+            rules=rules,
+            active_nozzle=0.4,
+        )
+        self.assertEqual((p2, t2), ("0,4C@Silk Eryone", "rule"))
+
+        p3, t3 = plugin.resolve_orca_filament_preset(
+            {"tool": 2, "status": "ready", "material": "PETG", "brand": "Kingroon"},
+            presets,
+            rules=[],
+            active_nozzle=0.4,
+        )
+        self.assertEqual((p3, t3), ("Generic PETG", "default"))
+
+        calls = []
+
+        class _FakeTx:
+            def __init__(self, slot_num, preset_name):
+                self.rec = {"slot": slot_num, "preset": preset_name, "kv": {}, "committed": False}
+                calls.append(self.rec)
+
+            def set(self, k, v):
+                self.rec["kv"][k] = v
+
+            def commit(self):
+                self.rec["committed"] = True
+
+        fake_orca = mock.MagicMock()
+        fake_orca.host.preset.filament.begin_update.side_effect = lambda s, n: _FakeTx(s, n)
+        with mock.patch.object(plugin, "HAS_ORCA_RUNTIME", True), mock.patch.object(plugin, "orca", fake_orca):
+            res = plugin.sync_ace_slots_to_orca_project(
+                slots=[
+                    {"tool": 0, "status": "loaded", "material": "PLA", "hex_color": "#112233", "spoolman": {"orca_preset": "0.4C@ PLA Anycubic", "color_hex": "#AA00FF"}},
+                    {"tool": 1, "status": "empty", "material": "", "hex_color": "#000000"},
+                    {"tool": 2, "status": "ready", "material": "PETG", "brand": "Kingroon", "hex_color": "#00AA55"},
+                ],
+                rules=rules,
+                active_nozzle=0.4,
+                available_presets=presets,
+            )
+        self.assertEqual(res["skipped_empty"], 1)
+        self.assertEqual(res["errors"], [])
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]["slot"], 1)
+        self.assertEqual(calls[0]["preset"], "0.4C@ PLA Anycubic")
+        self.assertEqual(calls[0]["kv"].get("filament_colour"), "#AA00FF")
+        self.assertNotIn("default_filament_colour", calls[0]["kv"])
+        self.assertTrue(calls[0]["committed"])
+        self.assertEqual(calls[1]["slot"], 3)
+        self.assertEqual(calls[1]["preset"], "Generic PETG")
+        self.assertEqual(calls[1]["kv"].get("filament_colour"), "#00AA55")
+        self.assertNotIn("default_filament_colour", calls[1]["kv"])
+        self.assertTrue(calls[1]["committed"])
+
+    def test_settings_export_import_bundle_and_handlers(self) -> None:
+        """Settings export/import transfers printer profiles, preset rules, and behavior safely with API-key protection."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg_path = os.path.join(tmpdir, "state.json")
+            st = plugin.PluginState()
+            st.FALLBACK_CONFIG_PATH = cfg_path
+            st.apply_dict(
+                {
+                    "printer_profiles": [
+                        {
+                            "id": "kobra_main",
+                            "name": "Kobra S1 Workshop",
+                            "moonraker_url": "http://192.0.2.10:7125",
+                            "api_key": "demo-api-key-alpha",
+                            "spoolman_url": "http://192.0.2.10:7912",
+                            "configured_ace_count": 2,
+                        }
+                    ],
+                    "active_printer_id": "kobra_main",
+                    "preset_mapping_rules": [
+                        {"vendor": "Kingroon", "material": "PETG", "nozzle": "0.4", "preset": "0.4C @ PETG Kingroon"}
+                    ],
+                    "auto_match_on_load": True,
+                    "require_risk_confirmation": False,
+                    "theme_mode": "dark",
+                },
+                apply_gcode_state=False,
+                save=False,
+            )
+
+            # Default export strips API keys
+            sanitized = st.export_settings_bundle(include_api_keys=False)
+            self.assertEqual(sanitized["format"], "kobra_van_kenorca_settings")
+            self.assertEqual(sanitized["schema_version"], 1)
+            self.assertEqual(sanitized["printer_profiles"][0]["api_key"], "")
+            self.assertEqual(len(sanitized["preset_mapping_rules"]), 1)
+            self.assertTrue(sanitized["behavior"]["auto_match_on_load"])
+            self.assertFalse(sanitized["behavior"]["require_risk_confirmation"])
+
+            # Opt-in export preserves API keys
+            with_keys = st.export_settings_bundle(include_api_keys=True)
+            self.assertEqual(with_keys["printer_profiles"][0]["api_key"], "demo-api-key-alpha")
+
+            # Re-importing sanitized bundle onto existing state preserves local API key
+            st.apply_dict({"preset_mapping_rules": [], "auto_match_on_load": False}, apply_gcode_state=False, save=False)
+            summary = st.import_settings_bundle(json.dumps(sanitized))
+            self.assertEqual(summary["printers_count"], 1)
+            self.assertEqual(summary["rules_count"], 1)
+            self.assertTrue(summary["behavior_applied"])
+            self.assertEqual(st.printer_profiles[0]["api_key"], "demo-api-key-alpha")
+            self.assertEqual(st.preset_mapping_rules[0]["preset"], "0.4C @ PETG Kingroon")
+            self.assertTrue(st.auto_match_on_load)
+
+            # Invalid JSON raises ValueError
+            with self.assertRaises(ValueError):
+                st.import_settings_bundle("{bad json")
+            with self.assertRaises(ValueError):
+                st.import_settings_bundle(json.dumps({"unrelated": 1}))
+
+            # Page capability message handlers work end-to-end
+            st._cached_storage_dir = tmpdir
+            page = plugin.KobraS1AcePageCapability()
+            posted = []
+            page.post_message = posted.append
+            fake_client = mock.MagicMock()
+            with mock.patch.object(plugin, "GLOBAL_STATE", st):
+                page._msg_export_settings(fake_client, {"include_api_keys": False, "copy_only": True})
+                self.assertEqual(posted[-1]["action"], "settings_exported")
+                self.assertRegex(posted[-1]["filename"], r"^backup\.\d{4}-\d{2}-\d{2}\.json$")
+                self.assertTrue(posted[-1]["copy_only"])
+                self.assertEqual(posted[-1]["saved_path"], "")
+                exported_json = posted[-1]["content"]
+
+                # Non-copy export writes backup.YYYY-MM-DD.json directly into <storage>/backups/
+                page._msg_export_settings(fake_client, {"include_api_keys": False, "copy_only": False})
+                self.assertEqual(posted[-1]["action"], "settings_exported")
+                self.assertFalse(posted[-1]["copy_only"])
+                saved_path = posted[-1]["saved_path"]
+                self.assertTrue(saved_path.startswith(os.path.join(tmpdir, "backups")))
+                self.assertTrue(os.path.isfile(saved_path))
+                with open(saved_path, encoding="utf-8") as bf:
+                    self.assertEqual(json.load(bf)["format"], "kobra_van_kenorca_settings")
+
+                page._msg_import_settings(fake_client, {"content": exported_json})
+                self.assertEqual(posted[-1]["action"], "settings_imported")
+                self.assertEqual(posted[-1]["import_summary"]["rules_count"], 1)
+
+                page._msg_import_settings(fake_client, {"content": "not-json"})
+                self.assertEqual(posted[-1]["action"], "settings_import_error")
+
+    def test_staged_gcode_auto_cleanup_on_stage_and_unload(self) -> None:
+        """_cleanup_staged_gcode_dir prunes old staged G-codes + sidecars and wipes all on unload."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            st = plugin.PluginState()
+            st.FALLBACK_CONFIG_PATH = os.path.join(tmpdir, "state.json")
+            staged_dir = os.path.join(tmpdir, "staged_gcode")
+            os.makedirs(staged_dir, exist_ok=True)
+
+            paths = []
+            for idx in range(4):
+                gp = os.path.join(staged_dir, f"job_{idx}.gcode")
+                with open(gp, "w", encoding="utf-8") as f:
+                    f.write("; G-code\n")
+                with open(gp + ".meta.json", "w", encoding="utf-8") as mf:
+                    mf.write("{}")
+                t_val = 1_700_000_000 + idx * 10
+                os.utime(gp, (t_val, t_val))
+                paths.append(gp)
+
+            # Orphaned sidecar without .gcode
+            orphan_meta = os.path.join(staged_dir, "orphan.gcode.meta.json")
+            with open(orphan_meta, "w", encoding="utf-8") as om:
+                om.write("{}")
+
+            # Keep job_3 (via keep_paths) + 1 newest (job_2); job_0, job_1 and orphan must be deleted
+            removed = plugin._cleanup_staged_gcode_dir(st, keep_paths=(paths[3],), max_keep=1)
+            self.assertGreaterEqual(removed, 5)
+            self.assertTrue(os.path.isfile(paths[3]))
+            self.assertTrue(os.path.isfile(paths[2]))
+            self.assertFalse(os.path.exists(paths[1]))
+            self.assertFalse(os.path.exists(paths[1] + ".meta.json"))
+            self.assertFalse(os.path.exists(paths[0]))
+            self.assertFalse(os.path.exists(orphan_meta))
+
+            # Unload cleanup (keep_paths=(), max_keep=0) removes everything remaining
+            plugin._cleanup_staged_gcode_dir(st, keep_paths=(), max_keep=0)
+            self.assertEqual(os.listdir(staged_dir), [])
+
+    def test_header_endless_spool_handler_and_upload_progress_stages(self) -> None:
+        """Header Endless Spool dropdown handler updates Klipper; upload with report_progress emits calculating->sending stages."""
+        html_ui = plugin.ACE_PLUGIN_HTML_UI
+        self.assertIn('id="headerEndlessSpoolDropdown"', html_ui)
+        self.assertIn('id="mainBusyBar"', html_ui)
+        self.assertIn('id="modalProgressWrap"', html_ui)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gpath = os.path.join(tmpdir, "progress_test.gcode")
+            with open(gpath, "w", encoding="utf-8") as fh:
+                fh.write("; filament_type = PLA\n; filament_colour = #FF0000\n; flush_volumes_matrix = 0\n; flush_volumes_vector = 140,140\nT0\nG1 X10\n")
+
+            st = plugin.PluginState()
+            st.FALLBACK_CONFIG_PATH = os.path.join(tmpdir, "state.json")
+            st.moonraker_url = "http://127.0.0.1:7125"
+            st.last_ace_status = {
+                "connected": True,
+                "print_state": "standby",
+                "is_printing": False,
+                "endless_spool_enabled": False,
+                "endless_spool_mode": "exact",
+                "slots": [{"tool": 0, "status": "ready", "material": "PLA", "hex_color": "#FF0000"}],
+            }
+            fake_client = mock.MagicMock()
+            fake_client.is_configured = True
+            fake_client.active_url = "http://127.0.0.1:7125"
+            fake_client.query_ace_status.return_value = dict(st.last_ace_status)
+            fake_client.query_print_stats.return_value = {"state": "standby", "is_printing": False}
+            fake_client.upload_gcode.return_value = {"result": {"item": {"path": "progress_test.gcode"}}}
+            st.get_client = lambda: fake_client
+
+            page = plugin.KobraS1AcePageCapability()
+            posted = []
+            page.post_message = posted.append
+
+            with mock.patch.object(plugin, "GLOBAL_STATE", st), mock.patch.object(plugin.time, "sleep"):
+                page._msg_set_endless_spool(fake_client, {"enabled": True, "mode": "material"})
+                fake_client.set_endless_spool.assert_called_once_with(enabled=True, mode="material")
+                self.assertIn("Material", posted[0]["log"])
+
+                posted.clear()
+                page._msg_postprocess(
+                    fake_client,
+                    {"gcode_path": gpath, "start_print": True, "report_progress": True},
+                    upload=True,
+                )
+            prog_msgs = [m for m in posted if m.get("action") == "modal_progress"]
+            self.assertGreaterEqual(len(prog_msgs), 3)
+            self.assertEqual([m["percent"] for m in prog_msgs[:3]], [25, 65, 92])
+
+    def test_preopened_calculating_modal_and_cancel_during_calc(self) -> None:
+        """WINDOW_MODAL opens immediately with Calculating overlay before G-code postprocessing and handles cancel during calculation."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gpath = os.path.join(tmpdir, "preopen_test.gcode")
+            gcode_txt = (
+                "; filament_type = PLA\n"
+                "; filament_colour = #FF0000\n"
+                "; flush_volumes_matrix = 0\n"
+                "; flush_volumes_vector = 140,140\n"
+                "T0\nG1 X10\n"
+            )
+            with open(gpath, "w", encoding="utf-8") as fh:
+                fh.write(gcode_txt)
+
+            st = plugin.PluginState()
+            st.FALLBACK_CONFIG_PATH = os.path.join(tmpdir, "state.json")
+            st._cached_storage_dir = tmpdir
+            st.moonraker_url = "http://127.0.0.1:7125"
+            st.slicing_modal_mode = "window_modal"
+            st.last_ace_status = {
+                "connected": True,
+                "print_state": "standby",
+                "is_printing": False,
+                "ace_instances": 1,
+                "slots": [{"tool": 0, "status": "ready", "material": "PLA", "hex_color": "#FF0000"}],
+            }
+
+            events = []
+            win_posts = []
+            win_htmls = []
+
+            def _make_win_api(cancel_during_postprocess: bool):
+                def _create_win(**kwargs):
+                    events.append("create_window")
+                    win_htmls.append(kwargs.get("html", ""))
+                    on_msg = kwargs["on_message"]
+                    on_cls = kwargs.get("on_close")
+
+                    def _driver():
+                        time.sleep(0.01)
+                        on_msg({"type": "ready"})
+                        if cancel_during_postprocess:
+                            time.sleep(0.01)
+                            on_cls()
+                        else:
+                            # Wait briefly for calculation to finish, then confirm
+                            for _ in range(40):
+                                if any(isinstance(m, dict) and m.get("action") == "open_preprint_modal" for m in win_posts):
+                                    break
+                                time.sleep(0.01)
+                            on_msg({"type": "confirm_print_setup"})
+
+                    threading.Thread(target=_driver, daemon=True).start()
+                    return types.SimpleNamespace(
+                        post=lambda p: win_posts.append(p),
+                        close=lambda: None,
+                    )
+
+                return types.SimpleNamespace(
+                    NotificationLevel=plugin.orca.host.ui.NotificationLevel,
+                    push_notification=lambda *a, **kw: None,
+                    WINDOW_MODAL="WINDOW_MODAL",
+                    create_window=_create_win,
+                )
+
+            orig_impl = plugin._postprocess_gcode_file_impl
+
+            def _wrapped_impl(*args, **kwargs):
+                events.append("postprocess_impl")
+                time.sleep(0.05)
+                return orig_impl(*args, **kwargs)
+
+            pp_cap = plugin.KobraS1AcePostProcessCapability()
+            ctx_print = types.SimpleNamespace(
+                step=plugin.orca.slicing.Step.psGCodePostProcess,
+                gcode_path=gpath,
+                output_name="preopen_test.gcode",
+                host="Moonraker",
+                plate_index=1,
+                project_name="preopen_test",
+                cancelled=lambda: False,
+            )
+
+            # 1) Normal flow: create_window happens BEFORE _postprocess_gcode_file_impl, with loading overlay visible
+            with (
+                mock.patch.object(plugin, "GLOBAL_STATE", st),
+                mock.patch.object(plugin.orca.host, "ui", _make_win_api(cancel_during_postprocess=False)),
+                mock.patch.object(plugin, "_postprocess_gcode_file_impl", side_effect=_wrapped_impl),
+                mock.patch.object(plugin, "_record_slice_host_fingerprint", lambda s: None),
+            ):
+                res_ok = pp_cap.execute(ctx_print)
+
+            self.assertTrue(res_ok.ok, res_ok.message)
+            self.assertGreaterEqual(events.index("postprocess_impl"), 1)
+            self.assertEqual(events[0], "create_window")
+            self.assertEqual(events.count("create_window"), 1)
+            self.assertIn('<div id="preprintLoadingOverlay" class="preprint-loading-overlay visible"', win_htmls[0])
+            self.assertTrue(any(isinstance(m, dict) and m.get("action") == "open_preprint_modal" for m in win_posts))
+            self.assertTrue(any(isinstance(m, dict) and m.get("action") == "modal_progress" for m in win_posts))
+
+            # 2) User closes calculating window while _postprocess_gcode_file_impl runs -> aborts cleanly
+            events.clear()
+            win_posts.clear()
+            win_htmls.clear()
+            with open(gpath, "w", encoding="utf-8") as fh:
+                fh.write(gcode_txt)
+            with (
+                mock.patch.object(plugin, "GLOBAL_STATE", st),
+                mock.patch.object(plugin.orca.host, "ui", _make_win_api(cancel_during_postprocess=True)),
+                mock.patch.object(plugin, "_postprocess_gcode_file_impl", side_effect=_wrapped_impl),
+                mock.patch.object(plugin, "_record_slice_host_fingerprint", lambda s: None),
+            ):
+                res_cancel = pp_cap.execute(ctx_print)
+
+            self.assertFalse(res_cancel.ok)
+            self.assertEqual(res_cancel.status, plugin.orca.PluginResult.FatalError)
+            self.assertEqual(events.count("create_window"), 1)
 
 
 if __name__ == "__main__":
