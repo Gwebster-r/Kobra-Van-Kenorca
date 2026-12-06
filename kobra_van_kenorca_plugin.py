@@ -698,6 +698,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.paths.storage_dir": "Storage Dir:",
         "ui.settings.paths.staged_dir": "Staged G-Code:",
         "ui.settings.paths.diag_file": "Diagnostics Log:",
+        "ui.settings.paths.backups_dir": "Backups:",
         "ui.settings.transfer.title": "Backup & Transfer (Printers & Preset Rules)",
         "ui.settings.transfer.hint": "Export or import printer profiles, OrcaSlicer filament preset rules, and behavior settings as JSON.",
         "ui.settings.transfer.include_api_keys": "Include Moonraker API keys in export",
@@ -705,6 +706,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.transfer.btn_copy": "Copy JSON",
         "ui.settings.transfer.btn_import": "Import Settings (.json)",
         "ui.settings.transfer.exported": "Settings exported ({printers} printer(s), {rules} preset rule(s)).",
+        "ui.settings.transfer.exported_path": "Backup saved: {path} ({printers} printer(s), {rules} preset rule(s)).",
         "ui.settings.transfer.copied": "Settings JSON copied ({printers} printer(s), {rules} preset rule(s)).",
         "ui.settings.transfer.imported": "Settings imported ({printers} printer(s), {rules} preset rule(s)).",
         "ui.settings.transfer.import_err": "Settings import failed: {error}",
@@ -1325,6 +1327,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.paths.storage_dir": "Plugin-Speicher:",
         "ui.settings.paths.staged_dir": "Staged-G-Code-Ordner:",
         "ui.settings.paths.diag_file": "Diagnose-Log:",
+        "ui.settings.paths.backups_dir": "Backups:",
         "ui.settings.transfer.title": "Backup & Transfer (Drucker & Preset-Regeln)",
         "ui.settings.transfer.hint": "Druckerprofile, OrcaSlicer Filament-Preset-Regeln und Verhaltens-Einstellungen als JSON exportieren oder importieren.",
         "ui.settings.transfer.include_api_keys": "Moonraker API-Keys mit exportieren",
@@ -1332,6 +1335,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.transfer.btn_copy": "JSON kopieren",
         "ui.settings.transfer.btn_import": "Einstellungen importieren (.json)",
         "ui.settings.transfer.exported": "Einstellungen exportiert ({printers} Drucker, {rules} Preset-Regel(n)).",
+        "ui.settings.transfer.exported_path": "Backup gespeichert: {path} ({printers} Drucker, {rules} Preset-Regel(n)).",
         "ui.settings.transfer.copied": "Einstellungen als JSON kopiert ({printers} Drucker, {rules} Preset-Regel(n)).",
         "ui.settings.transfer.imported": "Einstellungen importiert ({printers} Drucker, {rules} Preset-Regel(n)).",
         "ui.settings.transfer.import_err": "Import fehlgeschlagen: {error}",
@@ -7537,6 +7541,7 @@ class PluginState:
         cfg_path = self.resolve_config_path() or ""
         staged_dir = os.path.join(storage_dir, "staged_gcode") if storage_dir else ""
         exported_dir = os.path.join(storage_dir, "exported_gcode") if storage_dir else ""
+        backups_dir = os.path.join(storage_dir, "backups") if storage_dir else ""
         diag_path = os.path.join(storage_dir, "diagnostics_gcode_load.jsonl") if storage_dir else ""
         try:
             home_dir = os.path.expanduser("~")
@@ -7548,6 +7553,7 @@ class PluginState:
             "storage_dir": storage_dir,
             "staged_dir": staged_dir,
             "exported_dir": exported_dir,
+            "backups_dir": backups_dir,
             "downloads_dir": downloads_dir,
             "diagnostics_log_path": diag_path,
         }
@@ -10186,6 +10192,7 @@ def _stage_gcode_file_to_storage(
             sidecar=prov,
             compute_sha=False,
         )
+        _cleanup_staged_gcode_dir(st, keep_paths=(staged_path,), max_keep=2)
         return staged_path
     except Exception as exc:
         _record_diagnostic_load_event(
@@ -10199,6 +10206,90 @@ def _stage_gcode_file_to_storage(
             compute_sha=False,
         )
         return None
+
+
+def _cleanup_staged_gcode_dir(
+    state: Optional[PluginState] = None,
+    *,
+    keep_paths: Tuple[str, ...] = (),
+    max_keep: int = 0,
+) -> int:
+    """
+    Remove stale staged G-code files and orphaned `.meta.json` sidecars inside `<storage>/staged_gcode/`
+    so old prints never accumulate on disk.
+    - `keep_paths`: absolute paths that must never be deleted during this pass.
+    - `max_keep`: maximum number of additional newest G-code files to retain (`0` = remove all except `keep_paths`).
+    """
+    st = state or GLOBAL_STATE
+    storage_dir = st.resolve_storage_dir()
+    if not storage_dir:
+        return 0
+    staged_dir = os.path.join(storage_dir, "staged_gcode")
+    if not os.path.isdir(staged_dir):
+        return 0
+
+    keep_reals: Set[str] = set()
+    for kp in keep_paths:
+        if kp:
+            try:
+                keep_reals.add(os.path.realpath(str(kp)))
+            except OSError:
+                pass
+
+    gcode_entries: List[Tuple[int, str, str]] = []
+    meta_entries: List[str] = []
+    try:
+        for entry in os.scandir(staged_dir):
+            if not entry.is_file():
+                continue
+            name_low = entry.name.lower()
+            if name_low.endswith(".meta.json"):
+                meta_entries.append(entry.path)
+            elif name_low.endswith((".gcode", ".gco", ".gc", ".gcode.3mf")):
+                try:
+                    mtime_ns = entry.stat().st_mtime_ns
+                    real_p = os.path.realpath(entry.path)
+                except OSError:
+                    mtime_ns = 0
+                    real_p = entry.path
+                gcode_entries.append((mtime_ns, entry.path, real_p))
+    except OSError:
+        return 0
+
+    gcode_entries.sort(key=lambda item: item[0], reverse=True)
+    retained_reals: Set[str] = set(keep_reals)
+    kept_extra = 0
+    removed = 0
+    for _mtime, fpath, real_p in gcode_entries:
+        if real_p in keep_reals:
+            continue
+        if kept_extra < max(0, int(max_keep)):
+            kept_extra += 1
+            retained_reals.add(real_p)
+            continue
+        for target in (fpath, fpath + ".meta.json"):
+            if os.path.exists(target):
+                try:
+                    os.unlink(target)
+                    removed += 1
+                except OSError:
+                    pass
+
+    for mpath in meta_entries:
+        if not os.path.exists(mpath):
+            continue
+        base_g = mpath[:-len(".meta.json")]
+        try:
+            base_real = os.path.realpath(base_g)
+        except OSError:
+            base_real = base_g
+        if not os.path.exists(base_g) or (base_real not in retained_reals and max_keep == 0 and not keep_reals):
+            try:
+                os.unlink(mpath)
+                removed += 1
+            except OSError:
+                pass
+    return removed
 
 
 def _evaluate_staged_candidate(
@@ -15461,6 +15552,7 @@ ACE Status: — | Active Tool: — | Temp: —
 <span style="color:var(--muted);" data-i18n="ui.settings.paths.storage_dir">Storage Dir:</span><span class="paths-kv-val" id="pathStorageVal">—</span>
 <span style="color:var(--muted);" data-i18n="ui.settings.paths.staged_dir">Staged G-Code:</span><span class="paths-kv-val" id="pathStagedVal">—</span>
 <span style="color:var(--muted);" data-i18n="ui.settings.paths.diag_file">Diagnostics Log:</span><span class="paths-kv-val" id="pathDiagVal">—</span>
+<span style="color:var(--muted);" data-i18n="ui.settings.paths.backups_dir">Backups:</span><span class="paths-kv-val" id="pathBackupsVal">—</span>
 </div>
 </div>
 <div class="settings-section-card" style="margin-top:10px;">
@@ -15476,7 +15568,7 @@ ACE Status: — | Active Tool: — | Temp: —
 <button type="button" id="btnImportSettingsJson" onclick="triggerSettingsImportFile()" data-i18n="ui.settings.transfer.btn_import">Import Settings (.json)</button>
 <input type="file" id="settingsImportFileInput" accept=".json,application/json" style="display:none;" onchange="handleSettingsImportFile(event)" />
 </div>
-<div id="settingsTransferFeedback" class="badge" style="display:none;margin-top:8px;white-space:normal;line-height:1.35;"></div>
+<div id="settingsTransferFeedback" class="badge" style="display:none;margin-top:8px;white-space:normal;word-break:break-all;user-select:text;line-height:1.35;"></div>
 </div>
 </div>
 <div id="settingsPanel_diagnostics" class="settings-panel" role="tabpanel">
@@ -16266,7 +16358,8 @@ const pairs = [
 ["pathCfgVal", paths.config_path],
 ["pathStorageVal", paths.storage_dir],
 ["pathStagedVal", paths.staged_dir],
-["pathDiagVal", paths.diagnostics_log_path]
+["pathDiagVal", paths.diagnostics_log_path],
+["pathBackupsVal", paths.backups_dir]
 ];
 pairs.forEach(pair => {
 const el = document.getElementById(pair[0]);
@@ -21085,6 +21178,14 @@ el.className = "badge " + (level === "err" ? "err" : (level === "warn" ? "warn" 
 el.style.display = text ? "inline-flex" : "none";
 }
 
+function defaultSettingsBackupFilename() {
+const d = new Date();
+const yyyy = d.getFullYear();
+const mm = String(d.getMonth() + 1).padStart(2, "0");
+const dd = String(d.getDate()).padStart(2, "0");
+return `backup.${yyyy}-${mm}-${dd}.json`;
+}
+
 function triggerBlobJsonDownload(filename, content) {
 if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
 return false;
@@ -21093,7 +21194,7 @@ const blob = new Blob([String(content || "")], { type: "application/json;charset
 const url = URL.createObjectURL(blob);
 const a = document.createElement("a");
 a.href = url;
-a.download = filename || "kobra_van_kenorca_settings.json";
+a.download = filename || defaultSettingsBackupFilename();
 a.style.display = "none";
 document.body.appendChild(a);
 a.click();
@@ -21116,7 +21217,8 @@ copy_only: !!copyOnly,
 
 async function handleSettingsExportReady(msg) {
 const content = String(msg.content || "");
-const filename = String(msg.filename || "kobra_van_kenorca_settings.json");
+const filename = String(msg.filename || defaultSettingsBackupFilename());
+const savedPath = String(msg.saved_path || "").trim();
 const sum = msg.export_summary || {};
 const printersCnt = Number(sum.printers_count || 0);
 const rulesCnt = Number(sum.rules_count || 0);
@@ -21139,6 +21241,12 @@ return;
 } catch (err) {
 if (err && err.name === "AbortError") return;
 }
+}
+if (savedPath) {
+showSettingsTransferFeedback("ok", t("ui.settings.transfer.exported_path", { path: filename, printers: printersCnt, rules: rulesCnt }));
+const fbEl = document.getElementById("settingsTransferFeedback");
+if (fbEl) fbEl.title = savedPath;
+return;
 }
 if (triggerBlobJsonDownload(filename, content)) {
 showSettingsTransferFeedback("ok", t("ui.settings.transfer.exported", { printers: printersCnt, rules: rulesCnt }));
@@ -22230,11 +22338,15 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
         GLOBAL_STATE.cache_orca_storage_dir()
         GLOBAL_STATE.refresh_host_ui_snapshot()
         GLOBAL_STATE.load_config(cap=self)
+        with GLOBAL_STATE._lock:
+            cur_g = str(GLOBAL_STATE.last_gcode_path or "").strip()
+        _cleanup_staged_gcode_dir(GLOBAL_STATE, keep_paths=(cur_g,) if cur_g else (), max_keep=1)
         _schedule_pipeline_registration(GLOBAL_STATE, use_thread=True)
 
     def on_unload(self) -> None:
         global _ACTIVE_PAGE_CAPABILITY
         _close_spoolman_popup_window()
+        _cleanup_staged_gcode_dir(GLOBAL_STATE, keep_paths=(), max_keep=0)
         GLOBAL_STATE.flush_user_backup()
         with _ACTIVE_PAGE_LOCK:
             if _ACTIVE_PAGE_CAPABILITY is self:
@@ -23315,18 +23427,47 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
         printers_count = len(bundle.get("printer_profiles") or [])
         rules_count = len(bundle.get("preset_mapping_rules") or [])
         cur_lang = GLOBAL_STATE.language
-        log_key = "ui.settings.transfer.copied" if copy_only else "ui.settings.transfer.exported"
+        backup_filename = f"backup.{datetime.now().strftime('%Y-%m-%d')}.json"
+        content_str = json.dumps(bundle, indent=2, ensure_ascii=False)
+        saved_path = ""
+        if not copy_only:
+            storage_dir = GLOBAL_STATE.resolve_storage_dir()
+            if storage_dir:
+                candidate_path = os.path.join(storage_dir, "backups", backup_filename)
+                try:
+                    _atomic_write_bytes(
+                        candidate_path,
+                        content_str.encode("utf-8"),
+                        suffix=".json",
+                        ensure_parent=True,
+                    )
+                    saved_path = candidate_path
+                except Exception:
+                    saved_path = ""
+        if copy_only:
+            log_text = t("ui.settings.transfer.copied", lang=cur_lang, printers=printers_count, rules=rules_count)
+        elif saved_path:
+            log_text = t(
+                "ui.settings.transfer.exported_path",
+                lang=cur_lang,
+                path=saved_path,
+                printers=printers_count,
+                rules=rules_count,
+            )
+        else:
+            log_text = t("ui.settings.transfer.exported", lang=cur_lang, printers=printers_count, rules=rules_count)
         self.post_message(
             {
                 "action": "settings_exported",
                 "copy_only": copy_only,
-                "filename": "kobra_van_kenorca_settings.json",
-                "content": json.dumps(bundle, indent=2, ensure_ascii=False),
+                "filename": backup_filename,
+                "saved_path": saved_path,
+                "content": content_str,
                 "export_summary": {
                     "printers_count": printers_count,
                     "rules_count": rules_count,
                 },
-                "log": t(log_key, lang=cur_lang, printers=printers_count, rules=rules_count),
+                "log": log_text,
             }
         )
 
@@ -25348,6 +25489,7 @@ class KobraS1AcePostProcessCapability(orca.slicing.SlicingPipelineCapabilityBase
         _schedule_pipeline_registration(GLOBAL_STATE, use_thread=True)
 
     def on_unload(self) -> None:
+        _cleanup_staged_gcode_dir(GLOBAL_STATE, keep_paths=(), max_keep=0)
         GLOBAL_STATE.flush_user_backup()
         _close_all_active_modal_sessions(reason="unloaded")
 

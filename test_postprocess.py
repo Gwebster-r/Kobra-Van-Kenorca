@@ -11830,6 +11830,7 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
                 st.import_settings_bundle(json.dumps({"unrelated": 1}))
 
             # Page capability message handlers work end-to-end
+            st._cached_storage_dir = tmpdir
             page = plugin.KobraS1AcePageCapability()
             posted = []
             page.post_message = posted.append
@@ -11837,8 +11838,20 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
             with mock.patch.object(plugin, "GLOBAL_STATE", st):
                 page._msg_export_settings(fake_client, {"include_api_keys": False, "copy_only": True})
                 self.assertEqual(posted[-1]["action"], "settings_exported")
+                self.assertRegex(posted[-1]["filename"], r"^backup\.\d{4}-\d{2}-\d{2}\.json$")
                 self.assertTrue(posted[-1]["copy_only"])
+                self.assertEqual(posted[-1]["saved_path"], "")
                 exported_json = posted[-1]["content"]
+
+                # Non-copy export writes backup.YYYY-MM-DD.json directly into <storage>/backups/
+                page._msg_export_settings(fake_client, {"include_api_keys": False, "copy_only": False})
+                self.assertEqual(posted[-1]["action"], "settings_exported")
+                self.assertFalse(posted[-1]["copy_only"])
+                saved_path = posted[-1]["saved_path"]
+                self.assertTrue(saved_path.startswith(os.path.join(tmpdir, "backups")))
+                self.assertTrue(os.path.isfile(saved_path))
+                with open(saved_path, encoding="utf-8") as bf:
+                    self.assertEqual(json.load(bf)["format"], "kobra_van_kenorca_settings")
 
                 page._msg_import_settings(fake_client, {"content": exported_json})
                 self.assertEqual(posted[-1]["action"], "settings_imported")
@@ -11846,6 +11859,44 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
 
                 page._msg_import_settings(fake_client, {"content": "not-json"})
                 self.assertEqual(posted[-1]["action"], "settings_import_error")
+
+    def test_staged_gcode_auto_cleanup_on_stage_and_unload(self) -> None:
+        """_cleanup_staged_gcode_dir prunes old staged G-codes + sidecars and wipes all on unload."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            st = plugin.PluginState()
+            st.FALLBACK_CONFIG_PATH = os.path.join(tmpdir, "state.json")
+            staged_dir = os.path.join(tmpdir, "staged_gcode")
+            os.makedirs(staged_dir, exist_ok=True)
+
+            paths = []
+            for idx in range(4):
+                gp = os.path.join(staged_dir, f"job_{idx}.gcode")
+                with open(gp, "w", encoding="utf-8") as f:
+                    f.write("; G-code\n")
+                with open(gp + ".meta.json", "w", encoding="utf-8") as mf:
+                    mf.write("{}")
+                t_val = 1_700_000_000 + idx * 10
+                os.utime(gp, (t_val, t_val))
+                paths.append(gp)
+
+            # Orphaned sidecar without .gcode
+            orphan_meta = os.path.join(staged_dir, "orphan.gcode.meta.json")
+            with open(orphan_meta, "w", encoding="utf-8") as om:
+                om.write("{}")
+
+            # Keep job_3 (via keep_paths) + 1 newest (job_2); job_0, job_1 and orphan must be deleted
+            removed = plugin._cleanup_staged_gcode_dir(st, keep_paths=(paths[3],), max_keep=1)
+            self.assertGreaterEqual(removed, 5)
+            self.assertTrue(os.path.isfile(paths[3]))
+            self.assertTrue(os.path.isfile(paths[2]))
+            self.assertFalse(os.path.exists(paths[1]))
+            self.assertFalse(os.path.exists(paths[1] + ".meta.json"))
+            self.assertFalse(os.path.exists(paths[0]))
+            self.assertFalse(os.path.exists(orphan_meta))
+
+            # Unload cleanup (keep_paths=(), max_keep=0) removes everything remaining
+            plugin._cleanup_staged_gcode_dir(st, keep_paths=(), max_keep=0)
+            self.assertEqual(os.listdir(staged_dir), [])
 
     def test_header_endless_spool_handler_and_upload_progress_stages(self) -> None:
         """Header Endless Spool dropdown handler updates Klipper; upload with report_progress emits calculating->sending stages."""
