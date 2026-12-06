@@ -1,13 +1,23 @@
 # Changelog
 
-## v1.2.4 — OrcaSlicer Filament Preset Sync (`Sync → Orca`) & Preset Rules
+## v1.3.0 — OrcaSlicer Filament Sync, Backup & Transfer, Header Endless Spool & Loading UX
 
 ### Added
-- **`Sync → Orca` & `Preset Rules` (`Preset-Regeln`):** Syncs non-empty ACE Pro slots (`T0`–`T15`) directly to OrcaSlicer's project filament slots (`1`–`16`) using a 3-tier priority cascade:
+- **`Sync → Orca` & `Preset Rules` (`Preset-Regeln`):** Syncs non-empty ACE Pro slots (`T0`–`T15`) directly to OrcaSlicer's project filament slots (`1`–`16`) using a strict 3-tier priority cascade:
   1. **Spoolman Extra Field (`orca_preset` / `orca_filament_preset` / `orca_profile` / `slicer_preset`)** — spool-level override takes precedence over filament-level default.
   2. **Plugin Translation Layer (`Preset Rules`)** — searchable modal (`#presetMappingModal`) listing installed OrcaSlicer filament presets (filtered by compatibility with the active printer) to map **Vendor / Material / SKU / Nozzle** to exact presets.
-  3. **Generic Default Fallback** — safely selects the compatible system/generic preset for the slot's material without guessing arbitrary user presets.
+  3. **Generic Default Fallback** — safely selects the compatible generic/system preset for the slot's material without guessing arbitrary user presets.
 - **Inline Sync Feedback:** Displays a live status badge directly in the Slot Bay header showing synced slots, active tier (`spoolman` / `rule` / `default`), or any host API errors.
+- **Settings Backup & Transfer (`Settings → Paths`):** Export and import printer profiles, `Preset Rules`, and behavior/appearance settings as dated JSON files (`backup.YYYY-MM-DD.json`) saved to `<storage>/backups/` (with Moonraker API keys stripped by default unless opted in), plus a **Copy JSON** option and a **Backups:** entry in *Resolved Runtime Paths*.
+- **Header Endless Spool Dropdown (`Endless Spool: ... ▾`):** Click the Endless Spool badge directly in the top status bar to switch between **Off / Exact / Material / Next Slot** in Klipper anytime (including mid-print).
+- **Instant Calculating & Upload Progress Overlay (`Map · Check · Send`):** Opens the Pre-Print window immediately with a centered **Calculating…** screen before G-code post-processing completes, and displays stage progress (**Calculating → Sending → Finalizing**) when uploading or printing.
+- **Automatic `staged_gcode/` Cleanup:** Prunes old staged G-code files and `.meta.json` sidecars during staging and wipes temporary staged files cleanly on OrcaSlicer exit / plugin reload.
+- **Beginner-Friendly User Guide (`USER_GUIDE.md`):** Reorganized step-by-step documentation with 12 light & dark mode UI screenshots under `assets/screenshots/`.
+
+### Fixed
+- **Spool Manager Window:** `Open Spool Manager` now opens Spoolman in a dedicated non-modal OrcaSlicer floating window (`Spoolman — Kobra-Van-Kenorca`) with its own native close button (`✕`) so the main `⚕ Kobra` tab is never hijacked, and refreshes Spoolman status automatically on close.
+- **Dryer Live Status Refresh:** Extended post-command polling to `(0.8, 2.2, 4.5)` seconds for both dryer start and stop so Klipper/ACE status updates reliably without clicking Refresh.
+- **Input & Concurrency Hardening:** Added strict slot-index (`0..MAX_ACE_SLOTS-1`) and length (`1..1000 mm`) validation on manual slot edits/actions, fixed a popup-close race condition, and isolated background-thread sleep mocks in CI tests.
 
 ## v1.2.3 — OrcaCloud Release Publisher Fix
 
