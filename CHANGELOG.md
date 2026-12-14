@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.1 — Host Permission Reduction & External Spool Control Bar
+
+### Added
+- **External Spool Control Bar (ACE Pro OFF):** When ACE Pro is turned off via `⏻`, a dedicated **External Spool** control bar appears in the `⚕ Kobra` tab with print-safety-guarded actions for **Load Filament** (`LOAD_FILAMENT`), **Unload Filament** (`UNLOAD_FILAMENT`), **Extrude +50mm** (`INSERT_EXTRUDE_50`), **Cut Tip** (`CUT_TIP`), and **Cooldown** (`M104 S0`), while disabling `Sync → Orca` for inactive ACE slots.
+- **Upfront Printer Host Discovery & Port-80 Fallback Cache:** Reads the active OrcaSlicer printer preset's `print_host` during `register_capabilities()`, includes bare host entries in `_build_host_permission_urls()` to reduce repeated first-run permission prompts, and caches the working port-80/7125 Moonraker URL per profile.
+
 ## v1.3.0 — OrcaSlicer Filament Sync, Backup & Transfer, Header Endless Spool & Loading UX
 
 ### Added

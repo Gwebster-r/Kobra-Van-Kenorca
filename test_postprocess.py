@@ -12066,6 +12066,54 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
             self.assertEqual(res_cancel.status, plugin.orca.PluginResult.FatalError)
             self.assertEqual(events.count("create_window"), 1)
 
+    def test_host_permissions_port80_cache_and_external_spool_actions(self) -> None:
+        """Host permission builder includes bare host, PluginState caches port-80 fallback, and External Spool bar works."""
+        html_ui = plugin.ACE_PLUGIN_HTML_UI
+        self.assertIn('id="externalSpoolMainBar"', html_ui)
+        self.assertIn('id="btnExtMainUnload"', html_ui)
+        self.assertIn('id="btnExtMainLoad"', html_ui)
+
+        urls = plugin._build_host_permission_urls("http://192.0.2.55:7125/server/info", include_port80=True)
+        self.assertIn("http://192.0.2.55", urls)
+        self.assertIn("192.0.2.55", urls)
+
+        # Port-80 fallback URL is cached across get_client() calls and reset when moonraker_url changes
+        st = plugin.PluginState()
+        st.moonraker_url = "http://192.0.2.55:7125"
+        st.enable_port80_fallback = True
+        st._remember_resolved_moonraker_url("http://192.0.2.55:7125", "http://192.0.2.55")
+        c1 = st.get_client()
+        self.assertEqual(c1.active_url, "http://192.0.2.55")
+        self.assertEqual(c1.get_candidate_urls()[0], "http://192.0.2.55")
+        st.apply_dict({"moonraker_url": "http://192.0.2.77:7125"}, apply_gcode_state=False, save=False)
+        c2 = st.get_client()
+        self.assertEqual(c2.active_url, "http://192.0.2.77:7125")
+
+        # External spool actions emit expected Vanilla Klipper macros and enforce print safety
+        page = plugin.KobraS1AcePageCapability()
+        posted = []
+        page.post_message = posted.append
+        fake_client = mock.MagicMock()
+        fake_client.is_configured = True
+        fake_client.active_url = "http://192.0.2.55"
+        fake_client.query_print_stats.return_value = {"state": "standby", "is_printing": False}
+        fake_client.query_ace_status.return_value = {"slots": [], "ace_pro_enabled": False}
+        with mock.patch.object(plugin, "GLOBAL_STATE", st):
+            for act in ("load", "unload", "extrude_50", "cut_tip", "cooldown"):
+                page._msg_external_spool_action(fake_client, {"action": act})
+            sent_gcodes = [c.args[0] for c in fake_client.send_gcode.call_args_list]
+            self.assertEqual(sent_gcodes, ["LOAD_FILAMENT", "UNLOAD_FILAMENT", "INSERT_EXTRUDE_50", "M104 S0"])
+            fake_client.trigger_cut_tip.assert_called_once()
+
+            fake_client.query_ace_status.return_value = {
+                "slots": [],
+                "ace_pro_enabled": False,
+                "print_state": "printing",
+                "is_printing": True,
+            }
+            with self.assertRaises(RuntimeError):
+                page._msg_external_spool_action(fake_client, {"action": "unload", "unlock_override": False})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

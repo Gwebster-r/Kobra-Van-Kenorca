@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.3.0"
+# version = "1.3.1"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -890,6 +890,19 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.bar.spoolman_label": "Spoolman:",
         "ui.bar.spoolman_skus_badge": "{count} SKUs",
         "ui.bar.btn_sku_manager": "SKU Manager (MAP / UNMAP)",
+        "ui.ext_bar.label": "External Spool:",
+        "ui.ext_bar.btn_load": "Load Filament",
+        "ui.ext_bar.btn_load_tip": "Run LOAD_FILAMENT (heats nozzle to 245°C if cold and extrudes 150 mm)",
+        "ui.ext_bar.btn_unload": "Unload Filament",
+        "ui.ext_bar.btn_unload_tip": "Run UNLOAD_FILAMENT (cuts tip and retracts 100 mm)",
+        "ui.ext_bar.btn_extrude50": "Extrude +50mm",
+        "ui.ext_bar.btn_cut_tip": "Cut Tip",
+        "ui.ext_bar.btn_cooldown": "Cooldown",
+        "ui.ext_bar.btn_cooldown_tip": "Turn off hotend heater (M104 S0)",
+        "host.ext_load_done": "External spool load sent (LOAD_FILAMENT).",
+        "host.ext_unload_done": "External spool unload sent (UNLOAD_FILAMENT).",
+        "host.ext_extrude50_done": "External spool extrude +50mm sent (INSERT_EXTRUDE_50).",
+        "host.ext_cooldown_done": "Hotend heater turned off (M104 S0).",
         "ui.bar.btn_manual_slot": "Manual Slot",
         "ui.bar.btn_clear_spool": "Eject Spool",
         "ui.bar.btn_select_spool": "Change Spool",
@@ -1519,6 +1532,19 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.bar.spoolman_label": "Spoolman:",
         "ui.bar.spoolman_skus_badge": "{count} SKUs",
         "ui.bar.btn_sku_manager": "SKU-Manager (MAP / UNMAP)",
+        "ui.ext_bar.label": "Externe Spule:",
+        "ui.ext_bar.btn_load": "Filament laden",
+        "ui.ext_bar.btn_load_tip": "Startet LOAD_FILAMENT (heizt Düse ggf. auf 245°C und extrudiert 150 mm)",
+        "ui.ext_bar.btn_unload": "Filament entladen",
+        "ui.ext_bar.btn_unload_tip": "Startet UNLOAD_FILAMENT (schneidet Spitze ab und zieht 100 mm zurück)",
+        "ui.ext_bar.btn_extrude50": "Extrudieren +50mm",
+        "ui.ext_bar.btn_cut_tip": "Spitze schneiden",
+        "ui.ext_bar.btn_cooldown": "Abkühlen",
+        "ui.ext_bar.btn_cooldown_tip": "Hotend-Heizung ausschalten (M104 S0)",
+        "host.ext_load_done": "Externe Spule laden gesendet (LOAD_FILAMENT).",
+        "host.ext_unload_done": "Externe Spule entladen gesendet (UNLOAD_FILAMENT).",
+        "host.ext_extrude50_done": "Externe Spule +50mm extrudieren gesendet (INSERT_EXTRUDE_50).",
+        "host.ext_cooldown_done": "Hotend-Heizung ausgeschaltet (M104 S0).",
         "ui.bar.btn_manual_slot": "Manueller Slot",
         "ui.bar.btn_clear_spool": "Eject Spool",
         "ui.bar.btn_select_spool": "Spule wählen",
@@ -4600,12 +4626,16 @@ class MoonrakerClient:
         api_key: str = "",
         timeout: float = 5.0,
         enable_port80_fallback: bool = True,
+        preferred_active_url: str = "",
+        on_active_url_resolved: Any = None,
     ) -> None:
         self.base_url = self.normalize_url(base_url)
         self.api_key = api_key.strip()
         self.timeout = timeout
         self.enable_port80_fallback = enable_port80_fallback
-        self.active_url = self.base_url
+        pref_norm = self.normalize_url(preferred_active_url) if preferred_active_url else ""
+        self.active_url = pref_norm or self.base_url
+        self._on_active_url_resolved = on_active_url_resolved
 
     @property
     def is_configured(self) -> bool:
@@ -4621,7 +4651,7 @@ class MoonrakerClient:
         return raw.rstrip("/")
 
     def get_candidate_urls(self) -> List[str]:
-        """Return primary URL and optional port 80 / 7125 fallback URL."""
+        """Return primary URL (or cached resolved fallback first) and optional port 80 / 7125 fallback URL."""
         if not self.base_url:
             return []
         candidates = [self.base_url]
@@ -4645,6 +4675,9 @@ class MoonrakerClient:
             fallback_7125 = f"{scheme}://{hostname}:7125"
             if fallback_7125 not in candidates:
                 candidates.append(fallback_7125)
+        if self.active_url and self.active_url != self.base_url and self.active_url in candidates:
+            candidates.remove(self.active_url)
+            candidates.insert(0, self.active_url)
         return candidates
 
     def _headers(self, content_type: Optional[str] = "application/json") -> Dict[str, str]:
@@ -4699,7 +4732,13 @@ class MoonrakerClient:
             )
             try:
                 with urllib.request.urlopen(req, timeout=req_timeout) as resp:
+                    prev_active = self.active_url
                     self.active_url = base
+                    if base != prev_active and callable(self._on_active_url_resolved):
+                        try:
+                            self._on_active_url_resolved(self.base_url, base)
+                        except Exception:
+                            pass
                     raw = resp.read()
                     if not raw:
                         return {}
@@ -6502,7 +6541,7 @@ def enrich_ace_status_with_spoolman(
 
 
 def _build_host_permission_urls(url_val: Any, *, include_port80: bool = False) -> List[str]:
-    """Build deduplicated permission URLs starting with the base host (no path/query/port)."""
+    """Build deduplicated permission URLs starting with scheme+host and bare host (covers all ports/paths)."""
     norm = MoonrakerClient.normalize_url(str(url_val or "")) if include_port80 else SpoolmanClient.normalize_url(url_val)
     if not norm:
         return []
@@ -6513,12 +6552,32 @@ def _build_host_permission_urls(url_val: Any, *, include_port80: bool = False) -
     if host:
         urls.append(f"{scheme}://{host}")
         urls.append(f"{scheme}://{host}/")
+        urls.append(host)
     if parsed.netloc:
         urls.append(f"{scheme}://{parsed.netloc}")
     urls.append(norm)
     if include_port80 and host:
         urls.extend((f"{scheme}://{host}:7125", f"{scheme}://{host}:80"))
     return list(dict.fromkeys(u for u in urls if u))
+
+
+def _discover_orca_printer_hosts() -> List[str]:
+    """Read current OrcaSlicer printer preset `print_host` so permission can be requested upfront."""
+    if not HAS_ORCA_RUNTIME:
+        return []
+    try:
+        host_mod = getattr(orca, "host", None)
+        pb_fn = getattr(host_mod, "preset_bundle", None)
+        bundle = pb_fn() if callable(pb_fn) else None
+        pr_fn = getattr(bundle, "current_printer_preset", None) if bundle is not None else None
+        pr = pr_fn() if callable(pr_fn) else None
+        cfg_fn = getattr(pr, "config_value", None) if pr is not None else None
+        raw_host = str(cfg_fn("print_host") or "").strip() if callable(cfg_fn) else ""
+        if not raw_host:
+            return []
+        return _build_host_permission_urls(raw_host, include_port80=True)
+    except Exception:
+        return []
 
 
 def _request_optional_http_permission(url_val: Any, *, include_port80: bool = False) -> None:
@@ -7357,6 +7416,7 @@ class PluginState:
         self._pending_user_backup: Optional[Tuple[str, Dict[str, Any]]] = None
         self._os_backup_denied: bool = False
         self._dryer_action_seq: int = 0
+        self._resolved_moonraker_urls: Dict[str, str] = {}
         self.profile_epoch: int = 0
         self._cached_storage_dir: str = ""
         self._host_ui_snapshot: Dict[str, Any] = {
@@ -8474,7 +8534,10 @@ class PluginState:
                             pass
                 self.manual_spoolman_selections = cleaned_manual
             if "moonraker_url" in data:
-                self.moonraker_url = MoonrakerClient.normalize_url(str(data["moonraker_url"] or ""))
+                norm_mr = MoonrakerClient.normalize_url(str(data["moonraker_url"] or ""))
+                if norm_mr != self.moonraker_url:
+                    self._resolved_moonraker_urls.pop(self.moonraker_url, None)
+                self.moonraker_url = norm_mr
             if "api_key" in data:
                 self.api_key = str(data["api_key"] or "")
             if "spoolman_url" in data:
@@ -9046,12 +9109,21 @@ class PluginState:
             "behavior_applied": behavior_applied,
         }
 
+    def _remember_resolved_moonraker_url(self, base_url: str, active_url: str) -> None:
+        if not base_url or not active_url:
+            return
+        with self._lock:
+            self._resolved_moonraker_urls[base_url] = active_url
+
     def get_client(self) -> MoonrakerClient:
         with self._lock:
+            preferred = self._resolved_moonraker_urls.get(self.moonraker_url, "")
             return MoonrakerClient(
                 base_url=self.moonraker_url,
                 api_key=self.api_key,
                 enable_port80_fallback=self.enable_port80_fallback,
+                preferred_active_url=preferred,
+                on_active_url_resolved=self._remember_resolved_moonraker_url,
             )
 
     def get_spoolman_client(self) -> SpoolmanClient:
@@ -15196,6 +15268,16 @@ box-shadow: none;
 <button type="button" id="btnSpoolmanLogicHelp" onclick="openSpoolmanSkuModal('setup')" data-i18n="ui.bar.btn_spoolman_setup">Setup Guide</button>
 </div>
 </section>
+<section id="externalSpoolMainBar" class="bottom-control-strip" style="display:none;">
+<div class="strip-cluster">
+<span class="cluster-tag" data-i18n="ui.ext_bar.label">External Spool:</span>
+<button type="button" id="btnExtMainLoad" class="primary" onclick="runExternalSpoolAction('load')" title="Run LOAD_FILAMENT (heats nozzle to 245°C if cold and extrudes 150 mm)" data-i18n-title="ui.ext_bar.btn_load_tip" data-i18n="ui.ext_bar.btn_load">Load Filament</button>
+<button type="button" id="btnExtMainUnload" class="danger" onclick="runExternalSpoolAction('unload')" title="Run UNLOAD_FILAMENT (cuts tip and retracts 100 mm)" data-i18n-title="ui.ext_bar.btn_unload_tip" data-i18n="ui.ext_bar.btn_unload">Unload Filament</button>
+<button type="button" id="btnExtMainExtrude50" onclick="runExternalSpoolAction('extrude_50')" data-i18n="ui.ext_bar.btn_extrude50">Extrude +50mm</button>
+<button type="button" id="btnExtMainCutTip" onclick="runExternalSpoolAction('cut_tip')" data-i18n="ui.ext_bar.btn_cut_tip">Cut Tip</button>
+<button type="button" id="btnExtMainCooldown" onclick="runExternalSpoolAction('cooldown')" title="Turn off hotend heater (M104 S0)" data-i18n-title="ui.ext_bar.btn_cooldown_tip" data-i18n="ui.ext_bar.btn_cooldown">Cooldown</button>
+</div>
+</section>
 <section class="prepare-action-bar">
 <div class="print-trigger-cluster">
 <button id="btnOpenPrePrintModal" class="primary btn-cta-send" aria-busy="false" onclick="openPrePrintModal()"><span class="btn-spinner" aria-hidden="true"></span><svg class="ui-icon" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg><span id="btnOpenPrePrintLabel" data-i18n="ui.bar.btn_prepare">Prepare &amp; Send Print</span></button>
@@ -16274,6 +16356,14 @@ sendToHost({
 type: "set_ace_pro_enabled",
 enabled: desired,
 allow_while_printing: !!hardwareUnlocked
+});
+}
+
+function runExternalSpoolAction(action) {
+sendToHost({
+type: "external_spool_action",
+action: String(action || ""),
+unlock_override: !!hardwareUnlocked
 });
 }
 
@@ -17375,6 +17465,18 @@ const dryerStripEl = document.querySelector ? document.querySelector(".bottom-co
 if (dryerStripEl && dryerStripEl.classList) {
 dryerStripEl.classList.toggle("is-ace-inactive", aceInactive);
 dryerStripEl.querySelectorAll("button, input").forEach(el => { el.disabled = aceInactive; });
+}
+const extMainBarEl = document.getElementById("externalSpoolMainBar");
+if (extMainBarEl) {
+const showExtMain = isMoonrakerOnline() && klipperOff;
+extMainBarEl.style.display = showExtMain ? "flex" : "none";
+extMainBarEl.querySelectorAll("button").forEach(btn => {
+btn.disabled = !showExtMain || (isPrinting && !hardwareUnlocked);
+});
+}
+const syncOrcaBtn = document.getElementById("btnSyncAceToOrca");
+if (syncOrcaBtn) {
+syncOrcaBtn.disabled = aceInactive;
 }
 syncExternalSpoolUi();
 renderSpoolmanLogicBar();
@@ -23400,6 +23502,36 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 self._send_state_and_live_status(client, t("host.status_updated", lang=GLOBAL_STATE.language))
         threading.Thread(target=_follow_up, daemon=True).start()
 
+    def _msg_external_spool_action(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        action = str(data.get("action") or "").strip().lower()
+        unlock_override = bool(data.get("unlock_override", False))
+
+        def _exec_ext() -> str:
+            if not unlock_override:
+                check_print_safety(client, f"External Spool {action}", GLOBAL_STATE)
+            cur_lang = GLOBAL_STATE.language
+            if action == "load":
+                client.send_gcode("LOAD_FILAMENT", allow_while_printing=unlock_override)
+                return t("host.ext_load_done", lang=cur_lang)
+            if action == "unload":
+                client.send_gcode("UNLOAD_FILAMENT", allow_while_printing=unlock_override)
+                return t("host.ext_unload_done", lang=cur_lang)
+            if action == "extrude_50":
+                client.send_gcode("INSERT_EXTRUDE_50", allow_while_printing=unlock_override)
+                return t("host.ext_extrude50_done", lang=cur_lang)
+            if action == "cut_tip":
+                client.trigger_cut_tip()
+                return t("host.cut_tip_done", lang=cur_lang)
+            if action == "cooldown":
+                client.send_gcode("M104 S0", allow_while_printing=unlock_override)
+                return t("host.ext_cooldown_done", lang=cur_lang)
+            raise ValueError(f"Unknown external spool action: {action}")
+
+        acquired, result_msg = self._run_with_hw_lock(_exec_ext)
+        if not acquired or not result_msg:
+            return
+        self._send_state_and_live_status(client, result_msg)
+
     def _msg_list_orca_presets(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         presets = list_orca_filament_presets()
         with GLOBAL_STATE._lock:
@@ -24144,6 +24276,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             "dryer_start": lambda c, d: self._msg_dryer(c, d, active=True),
             "dryer_stop": lambda c, d: self._msg_dryer(c, d, active=False),
             "set_ace_pro_enabled": self._msg_set_ace_pro_enabled,
+            "external_spool_action": self._msg_external_spool_action,
             "set_endless_spool": self._msg_set_endless_spool,
             "list_orca_presets": self._msg_list_orca_presets,
             "save_preset_mapping_rules": self._msg_save_preset_mapping_rules,
@@ -25912,6 +26045,7 @@ class KobraS1AcePlugin(orca.base):
         GLOBAL_STATE.refresh_host_ui_snapshot()
         GLOBAL_STATE.load_config()
         allowed_urls: List[str] = []
+        allowed_urls.extend(_discover_orca_printer_hosts())
         allowed_urls.extend(_build_host_permission_urls(GLOBAL_STATE.moonraker_url, include_port80=True))
         allowed_urls.extend(_build_host_permission_urls(getattr(GLOBAL_STATE, "spoolman_url", ""), include_port80=False))
         for prof in getattr(GLOBAL_STATE, "printer_profiles", None) or []:
