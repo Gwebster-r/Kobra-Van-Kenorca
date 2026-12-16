@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.3.2 — Live Flush Multiplier, Colored Spoolman Picker & `ACE_CHECK_PRINT_TOOLS` Fix
+
+### Added
+- **Live Flush Multiplier (`Flush: 1.0× ▾`, Mid-Print Adjustable):**
+  - When Klipper's `gcode_macro ACE_SET_PURGE_AMOUNT` exposes `live_multiplier`, a live **`Flush: 1.0× ▾`** dropdown appears in the header (presets `0.5×`–`2.0×` plus custom `0–3.0` input) that updates `live_multiplier` mid-print without pausing (`SET_GCODE_VARIABLE ... allow_while_printing=True`) and takes effect from the next toolchange.
+  - Automatically resets `live_multiplier` back to `1.0` when starting a new print via the plugin, and includes a collapsible setup card with status detection (`✓ Active` / `Optional — not detected`) and a copy button under **Settings → Behavior**.
+  - **Optional Klipper Macro (`printer.cfg` or included `user.cfg`):**
+    ```ini
+    [gcode_macro ACE_SET_PURGE_AMOUNT]
+    rename_existing: _ACE_SET_PURGE_AMOUNT_BASE
+    variable_live_multiplier: 1.0
+    gcode:
+      {% set mult = printer["gcode_macro ACE_SET_PURGE_AMOUNT"].live_multiplier|float %}
+      {% set p_len = (" PURGELENGTH=%.2f" % (params.PURGELENGTH|float * mult)) if 'PURGELENGTH' in params else "" %}
+      {% set p_spd = (" PURGESPEED=" ~ params.PURGESPEED) if 'PURGESPEED' in params else "" %}
+      {% set p_ins = (" INSTANCE=" ~ params.INSTANCE) if 'INSTANCE' in params else "" %}
+      _ACE_SET_PURGE_AMOUNT_BASE{p_len}{p_spd}{p_ins}
+    ```
+    Add this block to `printer.cfg` (or an included file such as `user.cfg` placed after `[ace]` / `ace*.cfg`) and run `FIRMWARE_RESTART`. Every `ACE_SET_PURGE_AMOUNT PURGELENGTH=...` command in the sliced G-code is scaled dynamically by `live_multiplier` while preserving `PURGESPEED` and `INSTANCE`.
+- **Searchable Colored Spool Lists (`Spoolman Logic`):** Replaced floating dropdowns in **Add / Update SKU Mapping** and **Manual Slot Lock** with inline search inputs and colored filament swatch listboxes matching the active spool colors.
+
+### Fixed
+- **`ACE_CHECK_PRINT_TOOLS` Refusal on Remapped Tools:** `process_gcode()` now also remaps OrcaSlicer's `; filament used [mm] = ...` summary line to the physical ACE target slots (accumulating shared slots and clearing unused source slots), with full reversibility via `@ORCA_REVERSIBLE_META` (`origFilamentUsedMm`). Prevents false `beyond the ACE tools` / empty-slot aborts when e.g. Orca filament `T5` or `T8` is mapped to physical slot `T2` or `T7`.
+
 ## v1.3.1 — Host Permission Reduction & External Spool Control Bar
 
 ### Added

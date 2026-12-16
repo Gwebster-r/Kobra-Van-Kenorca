@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.3.1"
+# version = "1.3.2"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -851,6 +851,17 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.purge.auto_match_hint": "When off (default), pre-configured 1:1 slicer slots are kept until you click Auto-Match.",
         "ui.settings.purge.require_risk_label": "Require 'I accept the risk' confirmation for warnings",
         "ui.settings.purge.require_risk_hint": "When off, nozzle and material mismatch warnings are still shown but no longer block uploading or printing.",
+        "ui.header.live_flush": "Flush: {val}×",
+        "ui.header.live_flush_tip": "Live Flush Multiplier (applies from next toolchange, works while printing)",
+        "ui.header.live_flush_normal": "1.0× (Normal)",
+        "ui.header.live_flush_apply": "Set",
+        "host.live_flush_updated": "Live flush multiplier set to {val}× (applies from next toolchange).",
+        "ui.settings.purge.live_flush_summary": "Live Flush Multiplier during print (optional Klipper macro)",
+        "ui.settings.purge.live_flush_intro": "Add this macro to printer.cfg and restart Klipper to unlock the live Flush: 1.0× control in the header (works mid-print without pausing):",
+        "ui.settings.purge.live_flush_status_ok": "✓ Active ({val}×)",
+        "ui.settings.purge.live_flush_status_missing": "Optional — not detected",
+        "ui.settings.purge.live_flush_copy_btn": "Copy Klipper Macro",
+        "ui.settings.purge.live_flush_copied": "Copied Klipper live flush macro to clipboard.",
         "ui.sec3.btn_sync_orca": "Sync → Orca",
         "ui.sec3.btn_sync_orca_tip": "Sync ACE Pro slots into OrcaSlicer's filament slots using: 1. Spoolman 'orca_preset' → 2. Preset Rules → 3. Generic default preset.",
         "ui.sec3.btn_preset_rules": "Preset Rules",
@@ -1493,6 +1504,17 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.purge.auto_match_hint": "Wenn aus (Standard), bleiben die vorkonfigurierten 1:1-Slicer-Slots erhalten, bis du auf Auto-Match klickst.",
         "ui.settings.purge.require_risk_label": "‚Risiko akzeptieren‘-Bestätigung bei Warnungen erzwingen",
         "ui.settings.purge.require_risk_hint": "Wenn aus, werden Düsen- und Material-Warnungen weiterhin angezeigt, blockieren aber Upload & Druckstart nicht mehr.",
+        "ui.header.live_flush": "Flush: {val}×",
+        "ui.header.live_flush_tip": "Live Flush-Multiplikator (wirkt ab dem nächsten Farbwechsel, auch während des Drucks)",
+        "ui.header.live_flush_normal": "1.0× (Normal)",
+        "ui.header.live_flush_apply": "Setzen",
+        "host.live_flush_updated": "Live Flush-Multiplikator auf {val}× gesetzt (wirkt ab dem nächsten Farbwechsel).",
+        "ui.settings.purge.live_flush_summary": "Live Flush-Multiplikator während des Drucks (optionales Klipper-Macro)",
+        "ui.settings.purge.live_flush_intro": "Füge dieses Macro in deine printer.cfg ein und starte Klipper neu, um den Live-Regler ‚Flush: 1.0×‘ in der Kopfzeile freizuschalten (funktioniert während des Drucks ohne Pause):",
+        "ui.settings.purge.live_flush_status_ok": "✓ Aktiv ({val}×)",
+        "ui.settings.purge.live_flush_status_missing": "Optional — nicht erkannt",
+        "ui.settings.purge.live_flush_copy_btn": "Klipper-Macro kopieren",
+        "ui.settings.purge.live_flush_copied": "Klipper Live-Flush-Macro in die Zwischenablage kopiert.",
         "ui.sec3.btn_sync_orca": "Sync → Orca",
         "ui.sec3.btn_sync_orca_tip": "Synchronisiert ACE-Pro-Slots in OrcaSlicers Filament-Slots: 1. Spoolman 'orca_preset' → 2. Preset-Regeln → 3. Generic-Standard-Preset.",
         "ui.sec3.btn_preset_rules": "Preset-Regeln",
@@ -1990,8 +2012,15 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
         if isinstance(orig_pre_purge_raw, dict)
         else {}
     )
+    orig_fu_mm_raw = meta.get("origFilamentUsedMm")
+    orig_fu_mm_map: Dict[str, str] = (
+        {str(k): str(v) for k, v in orig_fu_mm_raw.items() if isinstance(v, str)}
+        if isinstance(orig_fu_mm_raw, dict)
+        else {}
+    )
     inv_map = meta.get("_legacyInvMap", {})
     purge_tc_idx = 0
+    fu_mm_occ = 0
 
     def _purge_precedes_toolchange(src_lines: List[str], purge_idx: int) -> bool:
         """Return True when ACE_SET_PURGE_AMOUNT precedes a toolchange T<n> (ignores standalone user commands)."""
@@ -2056,6 +2085,12 @@ def strip_previous_postprocess(lines: List[str]) -> List[str]:
             continue
 
         if s.startswith(";"):
+            if orig_fu_mm_map and "filament used [mm]" in ln and FILAMENT_USED_MM_RE.match(ln):
+                restored_fu = orig_fu_mm_map.get(str(fu_mm_occ))
+                fu_mm_occ += 1
+                if restored_fu is not None:
+                    cleaned.append(restored_fu)
+                    continue
             cleaned.append(ln)
             continue
 
@@ -4223,6 +4258,35 @@ def _build_postprocess_audit_header(
     ]
 
 
+def _remap_filament_used_mm_line(ln: str, map_tool: Any) -> Optional[str]:
+    """Remap `; filament used [mm] = ...` indices to physical ACE tools for ACE_CHECK_PRINT_TOOLS."""
+    m = FILAMENT_USED_MM_RE.match(ln)
+    if not m:
+        return None
+    try:
+        vals = [float(tok.strip()) for tok in m.group(1).split(",") if tok.strip()]
+    except ValueError:
+        return None
+    if not vals:
+        return None
+    if not any(v > 0.0 and int(map_tool(idx)) != idx for idx, v in enumerate(vals)):
+        return None
+    mapped_totals: Dict[int, float] = {}
+    for idx, v in enumerate(vals):
+        if v <= 0.0:
+            continue
+        dst = int(map_tool(idx))
+        if dst < 0:
+            dst = idx
+        mapped_totals[dst] = mapped_totals.get(dst, 0.0) + v
+    if not mapped_totals:
+        return None
+    out_len = max(mapped_totals.keys()) + 1
+    formatted = ", ".join(f"{mapped_totals.get(i, 0.0):.2f}" for i in range(out_len))
+    nl = "\r\n" if ln.endswith("\r\n") else ("\n" if ln.endswith("\n") else "")
+    return f"; filament used [mm] = {formatted}{nl}"
+
+
 def process_gcode(
     lines: List[str],
     filament_diameter: Optional[float] = None,
@@ -4309,6 +4373,8 @@ def process_gcode(
     toolchange_events: List[Dict[str, Any]] = []
     event_orig_tools: List[int] = []
     orig_pre_purge_lines: Dict[str, str] = {}
+    orig_filament_used_mm_lines: Dict[str, str] = {}
+    filament_used_mm_occ = 0
     used_slicer_tools_in_exec: set = set()
     has_incomplete_flush_data = False
     warned_missing_vector = False
@@ -4329,6 +4395,12 @@ def process_gcode(
                     post_cut_body_idx = len(body_lines)
                     body_lines.append("CUT_TIP\n")
                     post_cut_injected = True
+            if (not ace_bypass) and "filament used [mm]" in ln and FILAMENT_USED_MM_RE.match(ln):
+                remapped_fu = _remap_filament_used_mm_line(ln, map_tool)
+                if remapped_fu is not None:
+                    orig_filament_used_mm_lines[str(filament_used_mm_occ)] = ln
+                    ln = remapped_fu
+                filament_used_mm_occ += 1
             body_lines.append(ln)
             continue
 
@@ -4603,6 +4675,8 @@ def process_gcode(
         }
         if orig_pre_purge_lines:
             rev_meta_dict["origPrePurgeLines"] = orig_pre_purge_lines
+        if orig_filament_used_mm_lines:
+            rev_meta_dict["origFilamentUsedMm"] = orig_filament_used_mm_lines
         audit_header = _build_postprocess_audit_header(
             info, normalized_tool_map, ace_bypass, rev_meta_dict
         )
@@ -4767,6 +4841,7 @@ class MoonrakerClient:
         query_params = (
             f"ace&ace_state&{inst_params}"
             "&save_variables&output_pin%20ACE_Pro&temperature_sensor%20ace_temp&print_stats&configfile=settings"
+            "&gcode_macro%20ACE_SET_PURGE_AMOUNT"
         )
         raw_response = self._request_json("GET", f"/printer/objects/query?{query_params}")
         status_block = (
@@ -5265,6 +5340,17 @@ class MoonrakerClient:
                     except (ValueError, TypeError):
                         pass
 
+        live_flush_obj = status_block.get("gcode_macro ACE_SET_PURGE_AMOUNT")
+        live_flush_supported = isinstance(live_flush_obj, dict) and ("live_multiplier" in live_flush_obj)
+        live_flush_mult = 1.0
+        if live_flush_supported:
+            try:
+                parsed_mult = float(live_flush_obj.get("live_multiplier", 1.0))
+                if math.isfinite(parsed_mult):
+                    live_flush_mult = round(max(0.0, min(5.0, parsed_mult)), 2)
+            except (ValueError, TypeError):
+                live_flush_mult = 1.0
+
         raw_hw_state = str(primary_inst.get("connection_state") or "connected").strip().lower()
         return {
             "connected": raw_hw_state not in ("disconnected", "connecting", "error"),
@@ -5279,6 +5365,8 @@ class MoonrakerClient:
             "endless_spool_mode": es_sm["endless_spool_mode"],
             "endless_spool_next_tool": es_sm["endless_spool_next_tool"],
             "endless_spool_next_tool_supported": es_sm["endless_spool_next_tool_supported"],
+            "live_flush_multiplier_supported": live_flush_supported,
+            "live_flush_multiplier": live_flush_mult,
             "sku_map": es_sm["sku_map"],
             "manual_slot_spools": es_sm["manual_slot_spools"],
             "ace_instances": resolved_instances,
@@ -5548,6 +5636,21 @@ class MoonrakerClient:
             f"{'ACE_ENABLE_ENDLESS_SPOOL' if enabled else 'ACE_DISABLE_ENDLESS_SPOOL'}"
         )
         return self.send_gcode(cmd, allow_while_printing=True)
+
+    def set_live_flush_multiplier(self, multiplier: float) -> float:
+        """Set live flush multiplier variable on optional Klipper ACE_SET_PURGE_AMOUNT macro."""
+        try:
+            raw_val = float(multiplier)
+        except (ValueError, TypeError):
+            raw_val = 1.0
+        if not math.isfinite(raw_val):
+            raw_val = 1.0
+        val = round(max(0.0, min(3.0, raw_val)), 2)
+        self.send_gcode(
+            f"SET_GCODE_VARIABLE MACRO=ACE_SET_PURGE_AMOUNT VARIABLE=live_multiplier VALUE={val:.2f}",
+            allow_while_printing=True,
+        )
+        return val
 
     @staticmethod
     def find_endless_spool_backup_chain(
@@ -14681,6 +14784,8 @@ font-weight: 600;
 .guide-link { color: var(--accent); font-weight: 600; text-decoration: underline; }
 .spoolman-logic-bar { margin-top: 8px; }
 .sm-sku-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+.sm-spool-listbox { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); height: 175px; overflow-y: auto; padding: 5px; margin-top: 6px; }
+.sm-spool-listbox-inner { display: flex; flex-direction: column; gap: 4px; }
 .sm-sku-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-sub); font-size: 11.5px; }
 .sm-sku-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .sm-sku-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.55); flex-shrink: 0; }
@@ -15149,6 +15254,10 @@ box-shadow: none;
 <button type="button" id="headerEndlessSpoolBadge" class="badge empty header-es-trigger" onclick="toggleHeaderEndlessSpoolDropdown(event)" aria-haspopup="listbox" aria-expanded="false" title="Click to change Endless Spool mode in Klipper" data-i18n-title="ui.header.endless_spool_tip">Endless Spool: Off ▾</button>
 <div id="headerEndlessSpoolMenu" class="custom-select-menu header-es-menu" role="listbox"></div>
 </div>
+<div id="headerLiveFlushDropdown" class="custom-select header-es-dropdown" data-value="1.0" style="display:none;">
+<button type="button" id="headerLiveFlushBadge" class="badge ready header-es-trigger" onclick="toggleHeaderLiveFlushDropdown(event)" aria-haspopup="listbox" aria-expanded="false" title="Live Flush Multiplier (applies from next toolchange, works while printing)" data-i18n-title="ui.header.live_flush_tip">Flush: 1.0× ▾</button>
+<div id="headerLiveFlushMenu" class="custom-select-menu header-es-menu" role="listbox" style="min-width:172px;"></div>
+</div>
 <span class="exec-value" id="execConnVal" data-i18n="ui.exec.conn.unconfigured">Setup required</span>
 <span class="exec-sub" id="execConnSub" style="display:none;" data-i18n="ui.exec.conn.unconfigured_sub">Open Settings → Connection</span>
 </div>
@@ -15577,6 +15686,24 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 </div>
 </details>
+<details id="liveFlushMacroDetails" class="events-details" style="margin-top:6px;">
+<summary><span data-i18n="ui.settings.purge.live_flush_summary">Live Flush Multiplier during print (optional Klipper macro)</span><span id="liveFlushMacroStatusBadge" class="badge empty" style="margin-left:8px;" data-i18n="ui.settings.purge.live_flush_status_missing">Optional — not detected</span></summary>
+<div style="margin-top:8px;">
+<div style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.purge.live_flush_intro">Add this macro to printer.cfg and restart Klipper to unlock the live Flush: 1.0× control in the header (works mid-print without pausing):</div>
+<pre id="liveFlushMacroText" class="status-log" style="max-height:200px;margin:6px 0;">[gcode_macro ACE_SET_PURGE_AMOUNT]
+rename_existing: _ACE_SET_PURGE_AMOUNT_BASE
+variable_live_multiplier: 1.0
+gcode:
+  {% set mult = printer["gcode_macro ACE_SET_PURGE_AMOUNT"].live_multiplier|float %}
+  {% set p_len = (" PURGELENGTH=%.2f" % (params.PURGELENGTH|float * mult)) if 'PURGELENGTH' in params else "" %}
+  {% set p_spd = (" PURGESPEED=" ~ params.PURGESPEED) if 'PURGESPEED' in params else "" %}
+  {% set p_ins = (" INSTANCE=" ~ params.INSTANCE) if 'INSTANCE' in params else "" %}
+  _ACE_SET_PURGE_AMOUNT_BASE{p_len}{p_spd}{p_ins}</pre>
+<div class="row" style="margin:0;justify-content:flex-end;">
+<button type="button" id="btnCopyLiveFlushMacro" onclick="copyLiveFlushMacro()" data-i18n="ui.settings.purge.live_flush_copy_btn">Copy Klipper Macro</button>
+</div>
+</div>
+</details>
 </div>
 </div>
 <div id="settingsPanel_appearance" class="settings-panel" role="tabpanel">
@@ -15735,17 +15862,15 @@ ACE Status: — | Active Tool: — | Temp: —
 </div>
 <div class="sm-form-row">
 <label for="smMapSkuInput" data-i18n="ui.sm_mgr.sku_label">SKU:</label>
-<input type="text" id="smMapSkuInput" placeholder="HPL16-107" style="width:140px;" />
-<label for="smMapSpoolTrigger" data-i18n="ui.sm_mgr.spool_label">Spoolman Spool:</label>
-<div id="smMapSpoolDropdown" class="custom-select" data-value="" style="flex:1;min-width:190px;">
-<button type="button" id="smMapSpoolTrigger" class="custom-select-trigger" onclick="toggleSmDropdown('smMapSpoolDropdown', event)" aria-haspopup="listbox" aria-expanded="false">
-<span id="smMapSpoolLabel" class="custom-select-label">—</span>
-<span class="custom-select-caret" aria-hidden="true">▾</span>
-</button>
-<div id="smMapSpoolMenu" class="custom-select-menu" role="listbox"></div>
-</div>
-<input type="number" id="smMapSpoolIdInput" min="1" style="width:92px;" data-i18n-placeholder="ui.sm_mgr.spool_id_placeholder" placeholder="Spool ID" />
+<input type="text" id="smMapSkuInput" placeholder="HPL16-107" style="width:130px;" />
+<label for="smMapSpoolSearch" data-i18n="ui.sm_mgr.spool_label">Spoolman Spool:</label>
+<input type="text" id="smMapSpoolSearch" style="flex:1;min-width:150px;" data-i18n-placeholder="ui.sm_mgr.search_placeholder" placeholder="Search spool by name, vendor, material, #ID..." oninput="renderSmMapSpoolOptions()" />
+<input type="number" id="smMapSpoolIdInput" min="1" style="width:92px;" data-i18n-placeholder="ui.sm_mgr.spool_id_placeholder" placeholder="Spool ID" oninput="onSmMapSpoolIdInput()" />
+<span id="smMapSpoolLabel" class="badge info" style="display:none;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</span>
 <button type="button" class="primary" id="btnSubmitMapSku" onclick="submitMapSku()" data-i18n="ui.sm_mgr.btn_map_sku">Map SKU</button>
+</div>
+<div id="smMapSpoolDropdown" class="sm-spool-listbox" data-value="">
+<div id="smMapSpoolMenu" class="sm-spool-listbox-inner" role="listbox"></div>
 </div>
 </div>
 <div class="sm-section-box" id="smManualSlotSection">
@@ -15768,15 +15893,13 @@ ACE Status: — | Active Tool: — | Temp: —
 <button type="button" role="option" class="custom-select-option" data-value="7" onclick="pickSmManualSlot(7, event)">T7</button>
 </div>
 </div>
-<label for="smManualSpoolTrigger" data-i18n="ui.sm_mgr.spool_label">Spoolman Spool:</label>
-<div id="smManualSpoolDropdown" class="custom-select" data-value="0" style="flex:1;min-width:210px;">
-<button type="button" id="smManualSpoolTrigger" class="custom-select-trigger" onclick="toggleSmDropdown('smManualSpoolDropdown', event)" aria-haspopup="listbox" aria-expanded="false">
-<span id="smManualSpoolLabel" class="custom-select-label" data-i18n="ui.sm_mgr.clear_slot_opt">0 — Clear manual lock</span>
-<span class="custom-select-caret" aria-hidden="true">▾</span>
-</button>
-<div id="smManualSpoolMenu" class="custom-select-menu" role="listbox"></div>
-</div>
+<label for="smManualSpoolSearch" data-i18n="ui.sm_mgr.spool_label">Spoolman Spool:</label>
+<input type="text" id="smManualSpoolSearch" style="flex:1;min-width:160px;" data-i18n-placeholder="ui.sm_mgr.search_placeholder" placeholder="Search spool by name, vendor, material, #ID..." oninput="renderSmManualSpoolOptions()" />
+<span id="smManualSpoolLabel" class="badge info" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n="ui.sm_mgr.clear_slot_opt">0 — Clear manual lock</span>
 <button type="button" class="primary" id="btnSubmitManualSlot" onclick="submitManualSlot()" data-i18n="ui.sm_mgr.btn_set_manual">Set Manual Slot</button>
+</div>
+<div id="smManualSpoolDropdown" class="sm-spool-listbox" data-value="0">
+<div id="smManualSpoolMenu" class="sm-spool-listbox-inner" role="listbox"></div>
 </div>
 <div id="smManualActiveLocks" style="margin-top:6px;font-size:11px;color:var(--muted);"></div>
 </div>
@@ -16638,6 +16761,105 @@ renderHeaderEndlessSpoolMenu(enabled, mode);
 sendToHost({ type: "set_endless_spool", enabled: enabled, mode: mode });
 }
 
+function formatLiveFlushVal(v) {
+const num = Number(v);
+const n = Number.isFinite(num) ? Math.max(0, Math.min(3, Math.round(num * 100) / 100)) : 1.0;
+return (Math.abs(n - Math.round(n * 10) / 10) < 0.001) ? n.toFixed(1) : n.toFixed(2);
+}
+
+function renderLiveFlushMacroStatusBadge() {
+const badge = document.getElementById("liveFlushMacroStatusBadge");
+if (!badge) return;
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+if (st.live_flush_multiplier_supported) {
+const mult = Number.isFinite(Number(st.live_flush_multiplier)) ? Number(st.live_flush_multiplier) : 1.0;
+badge.textContent = t("ui.settings.purge.live_flush_status_ok", { val: formatLiveFlushVal(mult) });
+badge.className = "badge ready";
+} else {
+badge.textContent = t("ui.settings.purge.live_flush_status_missing");
+badge.className = "badge empty";
+}
+}
+
+function renderHeaderLiveFlushMenu(curVal) {
+const menu = document.getElementById("headerLiveFlushMenu");
+if (!menu) return;
+const nCur = Number.isFinite(Number(curVal)) ? Number(curVal) : 1.0;
+const curStr = formatLiveFlushVal(nCur);
+const presets = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+const optsHtml = presets.map(v => {
+const isSel = Math.abs(v - nCur) < 0.005;
+const label = Math.abs(v - 1.0) < 0.005 ? t("ui.header.live_flush_normal") : (formatLiveFlushVal(v) + "×");
+return `<button type="button" role="option" aria-selected="${isSel ? "true" : "false"}" class="custom-select-option${isSel ? " is-selected" : ""}" data-value="${escapeHtml(String(v))}" onclick="selectHeaderLiveFlush(${v}, event)">${escapeHtml(label)}</button>`;
+}).join("");
+const customRowHtml = `<div class="row" style="margin:4px 6px 2px;gap:4px;" onclick="event.stopPropagation()">` +
+`<input type="number" id="headerLiveFlushCustomInput" min="0" max="3" step="0.05" value="${escapeHtml(curStr)}" style="width:74px;padding:3px 6px;font-size:11px;" onkeydown="if(event.key==='Enter'){applyCustomLiveFlush(event);}" />` +
+`<button type="button" class="primary" style="padding:3px 8px;font-size:11px;" onclick="applyCustomLiveFlush(event)">${escapeHtml(t("ui.header.live_flush_apply"))}</button>` +
+`</div>`;
+menu.innerHTML = optsHtml + customRowHtml;
+const dd = document.getElementById("headerLiveFlushDropdown");
+if (dd) dd.dataset.value = curStr;
+}
+
+function toggleHeaderLiveFlushDropdown(event) {
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const curVal = Number.isFinite(Number(st.live_flush_multiplier)) ? Number(st.live_flush_multiplier) : 1.0;
+renderHeaderLiveFlushMenu(curVal);
+toggleCustomSelectDropdown(
+document.getElementById("headerLiveFlushDropdown"),
+document.getElementById("headerLiveFlushBadge"),
+document.getElementById("headerLiveFlushMenu"),
+event
+);
+}
+
+function selectHeaderLiveFlush(val, event) {
+if (event) event.stopPropagation();
+closeAllSlotDropdowns();
+const parsed = Number(val);
+if (!Number.isFinite(parsed)) return;
+const clamped = Math.round(Math.max(0, Math.min(3, parsed)) * 100) / 100;
+const valStr = formatLiveFlushVal(clamped);
+if (currentState && currentState.ace_status) {
+currentState.ace_status.live_flush_multiplier = clamped;
+}
+const badge = document.getElementById("headerLiveFlushBadge");
+if (badge) {
+badge.textContent = t("ui.header.live_flush", { val: valStr }) + " ▾";
+badge.className = "badge " + (Math.abs(clamped - 1.0) > 0.005 ? "warn" : "ready") + " header-es-trigger";
+}
+renderHeaderLiveFlushMenu(clamped);
+renderLiveFlushMacroStatusBadge();
+sendToHost({ type: "set_live_flush_multiplier", multiplier: clamped });
+}
+
+function applyCustomLiveFlush(event) {
+if (event) event.stopPropagation();
+const inp = document.getElementById("headerLiveFlushCustomInput");
+if (!inp) return;
+const raw = String(inp.value || "").trim().replace(",", ".");
+const num = Number(raw);
+if (!raw || !Number.isFinite(num)) return;
+selectHeaderLiveFlush(num, event);
+}
+
+function copyLiveFlushMacro() {
+const preEl = document.getElementById("liveFlushMacroText");
+const txt = (preEl && preEl.textContent) ? preEl.textContent : "";
+if (!txt) return;
+if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+navigator.clipboard.writeText(txt).catch(() => {});
+} else if (document && typeof document.execCommand === "function") {
+const ta = document.createElement("textarea");
+ta.value = txt;
+document.body.appendChild(ta);
+ta.select();
+try { document.execCommand("copy"); } catch (_e) {}
+document.body.removeChild(ta);
+}
+logMsg(t("ui.settings.purge.live_flush_copied"));
+}
+
 function createPrinterProfile() {
 settingsModalDirty = false;
 const list = getPrinterProfilesList();
@@ -17461,6 +17683,26 @@ headerEsBadge.style.display = "none";
 if (headerEsDropdown) headerEsDropdown.style.display = "none";
 }
 }
+const headerLfDropdown = document.getElementById("headerLiveFlushDropdown");
+const headerLfBadge = document.getElementById("headerLiveFlushBadge");
+if (headerLfBadge) {
+const onlineLf = (cState === "connected_standby" || cState === "connected_active") && !klipperOff;
+if (onlineLf && !!st.live_flush_multiplier_supported) {
+const lfMult = Number.isFinite(Number(st.live_flush_multiplier)) ? Number(st.live_flush_multiplier) : 1.0;
+const lfStr = formatLiveFlushVal(lfMult);
+headerLfBadge.textContent = t("ui.header.live_flush", { val: lfStr }) + " ▾";
+headerLfBadge.className = "badge " + (Math.abs(lfMult - 1.0) > 0.005 ? "warn" : "ready") + " header-es-trigger";
+headerLfBadge.style.display = "inline-flex";
+if (headerLfDropdown) headerLfDropdown.style.display = "inline-flex";
+if (!headerLfDropdown || !headerLfDropdown.classList || !headerLfDropdown.classList.contains("open")) {
+renderHeaderLiveFlushMenu(lfMult);
+}
+} else {
+headerLfBadge.style.display = "none";
+if (headerLfDropdown) headerLfDropdown.style.display = "none";
+}
+}
+renderLiveFlushMacroStatusBadge();
 const dryerStripEl = document.querySelector ? document.querySelector(".bottom-control-strip") : null;
 if (dryerStripEl && dryerStripEl.classList) {
 dryerStripEl.classList.toggle("is-ace-inactive", aceInactive);
@@ -21561,11 +21803,14 @@ return s && !/^\\d+$/.test(s);
 });
 quickMenu.innerHTML = nonNumChoices.length > 0
 ? nonNumChoices.map(c => {
-const rem = (c.remaining_weight !== null && c.remaining_weight !== undefined) ? ` · ${Number(c.remaining_weight).toFixed(0)}g` : "";
-const lbl = `SKU: ${c.sku} → #${c.spool_id} ${c.display_name} (${c.material || "—"}${rem})`;
+const rem = (c.remaining_weight !== null && c.remaining_weight !== undefined && Number.isFinite(Number(c.remaining_weight))) ? `${Number(c.remaining_weight).toFixed(0)} g` : "";
+const spHex = safeHexColor(c.color_hex, "#475569");
+const spFg = computeContrastTextColor(spHex);
+const lbl = `SKU: ${c.sku} → #${c.spool_id} ${c.display_name}`;
+const sub = [c.material || "—", rem, c.vendor || ""].filter(Boolean).join(" · ");
 const skuArg = escapeHtml(JSON.stringify(String(c.sku)));
 const lblArg = escapeHtml(JSON.stringify(lbl));
-return `<button type="button" role="option" class="custom-select-option" onclick="pickSmQuickSpool(${skuArg}, ${Number(c.spool_id)}, ${lblArg}, event)">${escapeHtml(lbl)}</button>`;
+return `<button type="button" role="option" class="slot-color-option" style="background-color:${spHex};color:${spFg};margin-bottom:3px;" onclick="pickSmQuickSpool(${skuArg}, ${Number(c.spool_id)}, ${lblArg}, event)"><span class="slot-opt-main"><span class="slot-swatch-ring" style="background:${spHex};"></span><span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: lbl, line2: sub })}</span></span></button>`;
 }).join("")
 : `<div style="padding:6px 9px;font-size:11px;color:var(--muted);">${escapeHtml(t("ui.sm_mgr.from_spoolman_none"))}</div>`;
 }
@@ -21590,26 +21835,8 @@ aceRow.style.display = "none";
 aceChips.innerHTML = "";
 }
 }
-const mapMenu = document.getElementById("smMapSpoolMenu");
-if (mapMenu) {
-mapMenu.innerHTML = choices.map(c => {
-const rem = (c.remaining_weight !== null && c.remaining_weight !== undefined) ? ` · ${Number(c.remaining_weight).toFixed(0)}g` : "";
-const lbl = `#${Number(c.spool_id)} ${c.display_name} (${c.material || "—"}${rem})`;
-const lblArg = escapeHtml(JSON.stringify(lbl));
-return `<button type="button" role="option" class="custom-select-option" onclick="pickSmMapSpool(${Number(c.spool_id)}, ${lblArg}, event)">${escapeHtml(lbl)}</button>`;
-}).join("");
-}
-const manMenu = document.getElementById("smManualSpoolMenu");
-if (manMenu) {
-const clearLbl = t("ui.sm_mgr.clear_slot_opt");
-const clearArg = escapeHtml(JSON.stringify(clearLbl));
-manMenu.innerHTML = `<button type="button" role="option" class="custom-select-option" onclick="pickSmManualSpool(0, ${clearArg}, event)">${escapeHtml(clearLbl)}</button>` + choices.map(c => {
-const rem = (c.remaining_weight !== null && c.remaining_weight !== undefined) ? ` · ${Number(c.remaining_weight).toFixed(0)}g` : "";
-const lbl = `#${Number(c.spool_id)} ${c.display_name} (${c.material || "—"}${rem})`;
-const lblArg = escapeHtml(JSON.stringify(lbl));
-return `<button type="button" role="option" class="custom-select-option" onclick="pickSmManualSpool(${Number(c.spool_id)}, ${lblArg}, event)">${escapeHtml(lbl)}</button>`;
-}).join("");
-}
+renderSmMapSpoolOptions();
+renderSmManualSpoolOptions();
 const locksEl = document.getElementById("smManualActiveLocks");
 if (locksEl) {
 const locks = (st.manual_slot_spools && typeof st.manual_slot_spools === "object") ? Object.values(st.manual_slot_spools) : [];
@@ -21625,6 +21852,71 @@ locksEl.textContent = "";
 }
 }
 }
+function filterSpoolmanChoices(choices, queryStr) {
+const q = String(queryStr || "").trim().toLowerCase();
+if (!q) return choices;
+return choices.filter(c => {
+const hay = `#${c.spool_id} ${c.display_name || ""} ${c.vendor || ""} ${c.material || ""} ${c.sku || ""} ${c.location || ""}`.toLowerCase();
+return hay.includes(q);
+});
+}
+function buildColoredSpoolOptionHtml(c, isSel, onClickExpr, subLineOverride) {
+const sid = Number(c.spool_id);
+const spHex = safeHexColor(c.color_hex, "#475569");
+const spFg = computeContrastTextColor(spHex);
+const remTxt = (c.remaining_weight !== null && c.remaining_weight !== undefined && Number.isFinite(Number(c.remaining_weight)))
+? `${Number(c.remaining_weight).toFixed(0)} g`
+: "";
+const subLine = subLineOverride !== undefined
+? subLineOverride
+: [`#${sid}`, c.material || "", remTxt, c.sku ? `SKU: ${c.sku}` : ""].filter(Boolean).join(" · ");
+const checkSvgHtml = `<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+return `<button type="button" role="option" aria-selected="${isSel ? "true" : "false"}" class="slot-color-option${isSel ? " is-selected" : ""}" style="background-color:${spHex};color:${spFg};" onclick="${onClickExpr}"><span class="slot-opt-main"><span class="slot-swatch-ring" style="background:${spHex};"></span><span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: `#${sid} ${c.display_name || ""}`.trim(), line2: subLine })}</span></span><span class="slot-opt-meta">${isSel ? checkSvgHtml : ""}</span></button>`;
+}
+function renderSmMapSpoolOptions() {
+const mapMenu = document.getElementById("smMapSpoolMenu");
+if (!mapMenu) return;
+const choices = Array.isArray(currentState && currentState.spoolman_spools) ? currentState.spoolman_spools : [];
+const q = String((document.getElementById("smMapSpoolSearch") || {}).value || "");
+const filtered = filterSpoolmanChoices(choices, q);
+const dd = document.getElementById("smMapSpoolDropdown");
+const idIn = document.getElementById("smMapSpoolIdInput");
+const selId = Number((idIn && idIn.value) || (dd && dd.dataset && dd.dataset.value) || 0);
+if (filtered.length === 0) {
+mapMenu.innerHTML = `<div style="padding:10px;font-size:11.5px;color:var(--muted);text-align:center;">—</div>`;
+return;
+}
+mapMenu.innerHTML = filtered.slice(0, 120).map(c => {
+const sid = Number(c.spool_id);
+const lbl = `#${sid} ${c.display_name || ""}`.trim();
+const lblArg = escapeHtml(JSON.stringify(lbl));
+return buildColoredSpoolOptionHtml(c, sid === selId && selId > 0, `pickSmMapSpool(${sid}, ${lblArg}, event)`);
+}).join("");
+}
+function renderSmManualSpoolOptions() {
+const manMenu = document.getElementById("smManualSpoolMenu");
+if (!manMenu) return;
+const choices = Array.isArray(currentState && currentState.spoolman_spools) ? currentState.spoolman_spools : [];
+const q = String((document.getElementById("smManualSpoolSearch") || {}).value || "");
+const filtered = filterSpoolmanChoices(choices, q);
+const dd = document.getElementById("smManualSpoolDropdown");
+const selId = Number((dd && dd.dataset && dd.dataset.value) || 0);
+const clearLbl = t("ui.sm_mgr.clear_slot_opt");
+const clearArg = escapeHtml(JSON.stringify(clearLbl));
+const clearSel = selId === 0;
+const checkSvgHtml = `<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+const parts = [];
+if (!q.trim()) {
+parts.push(`<button type="button" role="option" aria-selected="${clearSel ? "true" : "false"}" class="slot-color-option${clearSel ? " is-selected" : ""}" style="background-color:#475569;color:#FFFFFF;" onclick="pickSmManualSpool(0, ${clearArg}, event)"><span class="slot-opt-main"><span class="slot-swatch-ring is-empty"></span><span class="slot-opt-name">${escapeHtml(clearLbl)}</span></span><span class="slot-opt-meta">${clearSel ? checkSvgHtml : ""}</span></button>`);
+}
+filtered.slice(0, 120).forEach(c => {
+const sid = Number(c.spool_id);
+const lbl = `#${sid} ${c.display_name || ""}`.trim();
+const lblArg = escapeHtml(JSON.stringify(lbl));
+parts.push(buildColoredSpoolOptionHtml(c, sid === selId && selId > 0, `pickSmManualSpool(${sid}, ${lblArg}, event)`));
+});
+manMenu.innerHTML = parts.length > 0 ? parts.join("") : `<div style="padding:10px;font-size:11.5px;color:var(--muted);text-align:center;">—</div>`;
+}
 function toggleSmDropdown(ddId, evt) {
 if (evt) evt.stopPropagation();
 const dd = document.getElementById(ddId);
@@ -21633,29 +21925,49 @@ const wasOpen = dd.classList.contains("open");
 closeAllSlotDropdowns();
 if (!wasOpen) dd.classList.add("open");
 }
+function updateSmMapPreviewBadge(sid, lbl) {
+const mLbl = document.getElementById("smMapSpoolLabel");
+if (!mLbl) return;
+if (sid > 0) {
+mLbl.textContent = String(lbl || `#${sid}`);
+mLbl.title = mLbl.textContent;
+mLbl.style.display = "inline-flex";
+} else {
+mLbl.style.display = "none";
+}
+}
+function onSmMapSpoolIdInput() {
+const idIn = document.getElementById("smMapSpoolIdInput");
+const mDd = document.getElementById("smMapSpoolDropdown");
+const sid = Number((idIn && idIn.value) || 0);
+if (mDd) mDd.dataset.value = sid > 0 ? String(Math.trunc(sid)) : "";
+const choices = Array.isArray(currentState && currentState.spoolman_spools) ? currentState.spoolman_spools : [];
+const sp = choices.find(c => Number(c.spool_id) === sid);
+updateSmMapPreviewBadge(sid, sp ? `#${sid} ${sp.display_name || ""}`.trim() : (sid > 0 ? `#${sid}` : ""));
+renderSmMapSpoolOptions();
+}
 function pickSmQuickSpool(sku, sid, lbl, evt) {
 if (evt) evt.stopPropagation();
 const skuIn = document.getElementById("smMapSkuInput");
 const idIn = document.getElementById("smMapSpoolIdInput");
 const qLbl = document.getElementById("smQuickSpoolLabel");
-const mLbl = document.getElementById("smMapSpoolLabel");
 const mDd = document.getElementById("smMapSpoolDropdown");
 if (skuIn) skuIn.value = String(sku || "");
 if (idIn) idIn.value = String(sid || "");
 if (qLbl) qLbl.textContent = lbl;
-if (mLbl) mLbl.textContent = `#${sid}`;
 if (mDd) mDd.dataset.value = String(sid || "");
+updateSmMapPreviewBadge(Number(sid || 0), `#${sid}`);
+renderSmMapSpoolOptions();
 closeAllSlotDropdowns();
 }
 function pickSmMapSpool(sid, lbl, evt) {
 if (evt) evt.stopPropagation();
 const idIn = document.getElementById("smMapSpoolIdInput");
-const mLbl = document.getElementById("smMapSpoolLabel");
 const mDd = document.getElementById("smMapSpoolDropdown");
 if (idIn) idIn.value = String(sid || "");
-if (mLbl) mLbl.textContent = lbl;
 if (mDd) mDd.dataset.value = String(sid || "");
-closeAllSlotDropdowns();
+updateSmMapPreviewBadge(Number(sid || 0), lbl);
+renderSmMapSpoolOptions();
 }
 function pickSmManualSlot(slotIdx, evt) {
 if (evt) evt.stopPropagation();
@@ -21670,8 +21982,11 @@ if (evt) evt.stopPropagation();
 const dd = document.getElementById("smManualSpoolDropdown");
 const lEl = document.getElementById("smManualSpoolLabel");
 if (dd) dd.dataset.value = String(sid);
-if (lEl) lEl.textContent = lbl;
-closeAllSlotDropdowns();
+if (lEl) {
+lEl.textContent = lbl;
+lEl.title = lbl;
+}
+renderSmManualSpoolOptions();
 }
 function pickAceSkuForMap(sku) {
 const skuIn = document.getElementById("smMapSkuInput");
@@ -23478,6 +23793,23 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
 
         threading.Thread(target=_follow_up_es, daemon=True).start()
 
+    def _msg_set_live_flush_multiplier(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
+        raw_val = data.get("multiplier", 1.0)
+        try:
+            parsed = float(raw_val)
+            if not math.isfinite(parsed):
+                parsed = 1.0
+        except (ValueError, TypeError):
+            parsed = 1.0
+        cur_lang = GLOBAL_STATE.language
+        val = client.set_live_flush_multiplier(parsed)
+        with GLOBAL_STATE._lock:
+            if isinstance(GLOBAL_STATE.last_ace_status, dict):
+                GLOBAL_STATE.last_ace_status["live_flush_multiplier"] = val
+        val_str = f"{val:.1f}" if abs(val - round(val, 1)) < 1e-4 else f"{val:.2f}"
+        log_msg = t("host.live_flush_updated", lang=cur_lang, val=val_str)
+        self._send_state_and_live_status(client, log_msg)
+
     def _msg_set_ace_pro_enabled(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         enabled = bool(data.get("enabled", True))
         allow_printing = bool(data.get("allow_while_printing", False))
@@ -24065,6 +24397,17 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                         except Exception:
                             pass
                     _apply_endless_spool_if_needed()
+                    if isinstance(live_status, dict) and live_status.get("live_flush_multiplier_supported"):
+                        try:
+                            cur_mult = float(live_status.get("live_flush_multiplier", 1.0))
+                            if not math.isfinite(cur_mult) or abs(cur_mult - 1.0) > 1e-4:
+                                client.set_live_flush_multiplier(1.0)
+                                live_status["live_flush_multiplier"] = 1.0
+                                with GLOBAL_STATE._lock:
+                                    if isinstance(GLOBAL_STATE.last_ace_status, dict):
+                                        GLOBAL_STATE.last_ace_status["live_flush_multiplier"] = 1.0
+                        except Exception:
+                            pass
                     if not is_modal_bridge:
                         size_mb = f"{len(patched_content.encode('utf-8')) / (1024.0 * 1024.0):.1f}"
                         _emit_progress(65, t("ui.progress.sending", lang=cur_lang, mb=size_mb))
@@ -24278,6 +24621,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             "set_ace_pro_enabled": self._msg_set_ace_pro_enabled,
             "external_spool_action": self._msg_external_spool_action,
             "set_endless_spool": self._msg_set_endless_spool,
+            "set_live_flush_multiplier": self._msg_set_live_flush_multiplier,
             "list_orca_presets": self._msg_list_orca_presets,
             "save_preset_mapping_rules": self._msg_save_preset_mapping_rules,
             "export_settings": self._msg_export_settings,
