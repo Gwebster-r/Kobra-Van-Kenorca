@@ -10,26 +10,35 @@
 
 Kobra-Van-Kenorca (OrcaSlicer tab: **`⚕ Kobra`**) integrates supported Anycubic Kobra printers running **Vanilla Klipper** (or **Tunneled Vanilla Klipper**) and **ACE Pro** (1–4 units, slots `T0`–`T15`) into **OrcaSlicer 2.5.0+**. Built exclusively on the Python standard library, it runs inside OrcaSlicer's embedded CPython runtime with zero external dependencies.
 
+- **Full Step-by-Step Guide (with Screenshots):** [USER_GUIDE.md](USER_GUIDE.md)
+- **Release History:** [CHANGELOG.md](CHANGELOG.md)
+
 ---
 
 ## Features
 
-- **Hybrid Print-Intercept & Auto-Sync Workflow:** Works both via the blocking **`WINDOW_MODAL` Print-Intercept** when clicking **Print** in OrcaSlicer's Preview screen (enabled via **Process → Others → Slicing Pipeline Plugin** as `KobraVanKenorca_PostProcess`, supporting normal Klipper/Moonraker printer profiles) and directly via the **`⚕ Kobra` tab** with automatic post-slice capture (`.gcode` / `.gcode.3mf`), live Moonraker status refresh on tab activation, and automatic invalidation when models, plates, presets, or filaments change.
-- **Map · Check · Send Pre-Print Dialog:** Map Slicer extruders to physical ACE Pro slots (`T0`–`T15`, 1–4 ACE units), persist material-mismatch acknowledgments across live polls, preserve compatible manual slot overrides across re-slices, reuse a single slot across multiple extruders, preview mapped colors live on the embedded thumbnail, or export patched files directly via `Export .gcode...`.
-- **Multi-Printer Support:** Manage multiple printer profiles (Moonraker URL, API key, optional Spoolman URL, ACE unit count) with a quick switcher in the header and target indicator in Pre-Print.
-- **Reversible G-Code Post-Processing:**
-  - Computes `ACE_SET_PURGE_AMOUNT PURGELENGTH=<mm>` from `; flush_multiplier`, `; flush_volumes_matrix`, `; flush_volumes_vector`, and `; filament_diameter` using the original Slicer tool indices before remapping `T<n>` and `G9111 tool=<n>`.
-  - Pre-print toggles for **Skip Purge** (`SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1`, K3/K3M `G9111`; KS1/KS1M `G9111` handles smart skip natively) and **Unload after print** (`PRINT_END CUT_TIP=1` or fallback `CUT_TIP`), plus an explicit Send-Lock notice whenever `Upload & Start Print` is blocked (e.g., while printing, offline, or on mapping errors).
+- **Hybrid Print-Intercept & Instant Loading UX:** Works both via the blocking **`WINDOW_MODAL` Print-Intercept** when clicking **Print** in Preview (enabled via **Process → Others → Slicing Pipeline Plugin** as `KobraVanKenorca_PostProcess`) and directly via the **`⚕ Kobra` tab**. Shows an instant **Calculating… → Sending…** progress overlay so large G-codes never feel frozen.
+- **Map · Check · Send Pre-Print Dialog:** Map Slicer extruders to physical ACE Pro slots (`T0`–`T15`, 1–4 ACE units), share one slot across multiple extruders, preview mapped colors live on the embedded thumbnail, review unified **Nozzle Size & Material Mismatch** warnings, or export patched files via `Export .gcode...`.
+- **`Sync → Orca` & `Preset Rules`:** Sync non-empty ACE Pro slots (`T0`–`T15`) into OrcaSlicer's project filament slots using a 3-tier priority cascade: Spoolman `orca_preset` → searchable **Preset Rules** → compatible Generic material default.
+- **Reversible G-Code Post-Processing & `ACE_CHECK_PRINT_TOOLS` Support:**
+  - Computes `ACE_SET_PURGE_AMOUNT PURGELENGTH=<mm>` from `; flush_multiplier`, `; flush_volumes_matrix`, `; flush_volumes_vector`, and `; filament_diameter` using the original Slicer tool indices before remapping `T<n>`, `G9111 tool=<n>`, and OrcaSlicer's `; filament used [mm]` summary (preventing false `ACE_CHECK_PRINT_TOOLS` aborts when remapping e.g. `T5` or `T8` to `T2` / `T7`).
+  - Pre-print toggles for **Skip Purge** (`SKIP_PURGE_FOR_ALREADY_LOADED_TOOL=1`, K3/K3M `G9111`; KS1/KS1M `G9111` handles smart skip natively) and **Unload after print** (`PRINT_END CUT_TIP=1` or fallback `CUT_TIP`).
+- **Live Flush Multiplier (`Flush: 1.0× ▾`, Mid-Print Adjustable):** With an optional 9-line `[gcode_macro ACE_SET_PURGE_AMOUNT]` wrapper in `printer.cfg` / `user.cfg` (see [USER_GUIDE.md](USER_GUIDE.md#live-flush-multiplier-klipper-macro)), adjust purge scaling (`0.5×–2.0×` or custom `0–3.0`) live in the header **mid-print without pausing** — effective from the next toolchange and automatically reset to `1.0×` on new prints.
 - **Flush & Audit Dashboard:** Inspect the flush vector, N×N flush heatmap, and every toolchange event.
-- **Pre-Print Filament Remaining Prediction:** Estimates print + purge usage per mapped slot against Spoolman remaining weight and warns on low safety reserve or insufficient filament (informational, non-blocking).
+- **Pre-Print Filament Remaining Prediction:** Estimates print + purge + startup `G9111` usage per mapped slot against Spoolman remaining weight and warns on low safety reserve or insufficient filament.
 - **Spoolman Integration & Klipper `spoolman_logic.cfg` Manager:**
-  - Resolves numeric spool IDs, manufacturer SKUs/article numbers, and Klipper `save_variables.sku_map` entries (`MAP_SKU` via [`spoolman_logic.cfg`](https://github.com/Kobra-S1/ACEPRO/tree/dev/config)), handles multiple spools per SKU via `last_used` ranking and manual per-slot dropdown selection, and displays spool fill levels & `SKU:` labels.
-  - Built-in **Spoolman:** control bar (when connected) with live active spool badge (`GET /server/spoolman/spool_id`), searchable **Change Spool** (`SET_ACTIVE_SPOOL`), **Eject Spool** (`CLEAR_ACTIVE_SPOOL`), **Open Spool Manager** URL shortcut, **SKU Manager** (`MAP_SKU` / `UNMAP_SKU` / `SPOOLMAN_MANUAL_SLOT`), and an automatic live **Setup Health Check** verifying Moonraker `[spoolman]`, `[save_variables]`, and all required `spoolman_logic.cfg` macros.
+  - Resolves numeric spool IDs, manufacturer SKUs, and Klipper `save_variables.sku_map` entries (`MAP_SKU` via [`spoolman_logic.cfg`](https://github.com/Kobra-S1/ACEPRO/tree/dev/config)), with searchable colored spool pickers, `last_used` ranking, and `SKU:` labels.
+  - Built-in **Spoolman:** bar with active spool badge, searchable **Change Spool** (`SET_ACTIVE_SPOOL`), **Eject Spool** (`CLEAR_ACTIVE_SPOOL`), non-modal **Open Spool Manager** window, **SKU & Slot Manager** (`MAP_SKU` / `UNMAP_SKU` / `SPOOLMAN_MANUAL_SLOT`), and live **Setup Health Check**.
 - **Endless Spool Control & Backup Chain Prediction:**
-  - Top status badge (`Endless Spool: Off / Exact / Material / Next Slot`) and live active-slot backup indicator in the main Slot Bay.
-  - Pre-print **Endless Spool** toggle & match-mode selector inside `Map · Check · Send` (applied safely to Klipper only on Upload / Print) with green `↻ Backup: T<n>` badges and multi-spool deficit coverage checks.
-- **ACE Pro Live Control & Multi-Unit Dryer:** Per-slot **Load**, **Unload**, **Full Unload** (with mandatory presence/tangle-warning confirmation), and **Assist ON / Assist OFF** (`ACE_ENABLE_FEED_ASSIST` / `ACE_DISABLE_FEED_ASSIST`) toggle, live **`SHIFTING`** / hardware-state badges, and ACE Dryer start/stop (presets up to `60 °C`, manual `20–70 °C` within your ACE `max_dryer_temperature`) with per-unit `ACE Temp` and `Humidity` telemetry across all connected ACE units (1–4 units).
-- **Safety & Customization:** Locks hardware actions during active prints (with an instant **Unlock / Lock** override in the top status bar for emergency ACE intervention), supports English & German, **Auto / Dark / Light / KobraOrca** signature theme modes, 8 accent color schemes, automatic one-time migration from `KobraOrca` / `vKobraACE` / `kobra_s1_ace_plugin` configs, and anonymized diagnostics export.
+  - Clickable **`Endless Spool: Off / Exact / Material / Next Slot ▾`** dropdown directly in the top status bar (works anytime, including mid-print) and live `∞ Backup` indicator in the Slot Bay.
+  - Pre-print **Endless Spool** toggle & match-mode selector inside `Map · Check · Send` (applied to Klipper only on Upload / Print) with green `↻ Backup: T<n>` badges and deficit coverage checks.
+- **ACE Pro Live Control, Manual Slot Editor, External Spool & Dryer:**
+  - Per-slot **Load**, **Unload**, **Full Unload** (with tangle warning), **Auto-Feed**, and **Edit (`✎`)** (`ACE_SET_SLOT` color picker, material, temp, or **Mark Empty**) for non-RFID spools.
+  - **Live ACE Power (`⏻`) & External Spool Bar:** Toggle `output_pin ACE_Pro`; when OFF, `Map · Check · Send` supports External Spool mode and the main tab reveals **Load / Unload / Extrude +50mm / Cut Tip / Cooldown** controls.
+  - Multi-unit **ACE Dryer** control (presets & custom temp, per-unit `ACE Temp` & `Humidity`) with automatic post-command status refresh.
+- **Multi-Printer Profiles, Backup & Transfer, Safety & Themes:**
+  - Switch printer profiles from the header, export/import printers, `Preset Rules`, and behavior settings as `backup.YYYY-MM-DD.json`, and enjoy automatic `staged_gcode/` cleanup on exit/reload.
+  - Locks hardware actions during active prints (with **Unlock / Lock** override), supports **EN / DE**, **Auto / Dark / Light / KobraOrca** themes, 8 accent palettes, and anonymized diagnostics export.
 
 ---
 

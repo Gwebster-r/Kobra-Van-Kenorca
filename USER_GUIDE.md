@@ -84,6 +84,7 @@ For each non-empty ACE slot, the plugin selects the OrcaSlicer filament preset s
 ### Top Status Bar
 - **Connection Badge:** Shows live ACE status (`Connected (2xACE2)`, `ACE Pro OFF (External Spool)`, `ACE Disconnected`).
 - **Endless Spool Dropdown (`Endless Spool: ... ▾`):** Click directly on the Endless Spool badge in the header to switch between **Off / Exact / Material / Next Slot** in Klipper anytime (even during an active print).
+- **Live Flush Multiplier (`Flush: 1.0× ▾`, optional):** Appears next to Endless Spool when the optional `[gcode_macro ACE_SET_PURGE_AMOUNT]` wrapper is installed in Klipper (see [Section 7](#live-flush-multiplier-klipper-macro)). Lets you scale purge lengths live (`0.5×–2.0×` or custom `0–3.0`) mid-print without pausing.
 - **ACE Power Switch (`⏻`):** Toggles Klipper's `output_pin ACE_Pro` (`ON` = green, `OFF` = External Spool).
 - **Printer State & Safety Lock:** Displays live `print_stats.state`. While printing, hardware slot buttons are locked to prevent accidental moves — click **Unlock** only for intentional mid-print intervention.
 
@@ -157,6 +158,7 @@ Click **`SKU Manager (MAP / UNMAP)`** (or **`Manual Slot`** / **`Change Spool`**
 
 Turn ACE Pro off using the **`⏻`** switch in the header (or `output_pin ACE_Pro = 0` in Mainsail/Fluidd). The plugin automatically switches to **External Spool** mode:
 - ACE slot bounds, empty-slot checks, ACE tool remapping, and `ACE_SET_PURGE_AMOUNT` are bypassed.
+- An **External Spool** control bar appears in `⚕ Kobra` with **Load**, **Unload**, **Extrude +50mm**, **Cut Tip**, and **Cooldown** (`M104 S0`) actions.
 - In `Map · Check · Send`, choose **External Spool (No Tracking)** or pick any active Spoolman spool so `spoolman_logic.cfg` tracks filament usage automatically.
 
 ---
@@ -180,6 +182,25 @@ Open **`⚕ Kobra` → Settings**:
 <!-- SCREENSHOT 08: Settings -> Paths tab showing Resolved Runtime Paths (including Backups) and Backup & Transfer card -->
 ![Settings — Backup & Transfer](assets/screenshots/08_settings_export_import.png)
 
+<a id="live-flush-multiplier-klipper-macro"></a>
+### Optional: Live Flush Multiplier During Print (Klipper Macro)
+If you notice colors bleeding or wasting too much purge mid-print, you can unlock the live **`Flush: 1.0× ▾`** control in the header (works during an active print without pausing; changes take effect from the next toolchange).
+
+1. Add this macro to **`printer.cfg`** (or an included file such as **`user.cfg`**, placed **after** `[ace]` / `ace*.cfg`) and run **`FIRMWARE_RESTART`** *(you can also copy it directly under **Settings → Behavior → Live Flush Multiplier during print**)*:
+   ```ini
+   [gcode_macro ACE_SET_PURGE_AMOUNT]
+   rename_existing: _ACE_SET_PURGE_AMOUNT_BASE
+   variable_live_multiplier: 1.0
+   gcode:
+     {% set mult = printer["gcode_macro ACE_SET_PURGE_AMOUNT"].live_multiplier|float %}
+     {% set p_len = (" PURGELENGTH=%.2f" % (params.PURGELENGTH|float * mult)) if 'PURGELENGTH' in params else "" %}
+     {% set p_spd = (" PURGESPEED=" ~ params.PURGESPEED) if 'PURGESPEED' in params else "" %}
+     {% set p_ins = (" INSTANCE=" ~ params.INSTANCE) if 'INSTANCE' in params else "" %}
+     _ACE_SET_PURGE_AMOUNT_BASE{p_len}{p_spd}{p_ins}
+   ```
+2. Check **Settings → Behavior** — once detected, the badge changes to **`✓ Active (1.0×)`** and **`Flush: 1.0× ▾`** appears in the top bar.
+3. Click **`Flush: 1.0× ▾`** anytime (including mid-print) to pick `0.5×–2.0×` or enter a custom multiplier (`0–3.0`). Starting a new print via the plugin automatically resets `live_multiplier` back to `1.0`.
+
 ---
 
 ## 8. FAQ & Troubleshooting
@@ -188,6 +209,6 @@ Open **`⚕ Kobra` → Settings**:
   1. Open OrcaSlicer **Plugins** and **disable → re-enable** `Kobra-Van-Kenorca`.
   2. Check **Process → Others → Slicing Pipeline Plugin** and verify `KobraVanKenorca_PostProcess` is listed once.
 - **Why didn't `Sync → Orca` change my filament colors in OrcaSlicer?**  
-  OrcaSlicer 2.5 does not yet provide a plugin API to set project slot colors cleanly. Only the filament presets/profiles are synced; pick colors manually in OrcaSlicer's Filament panel.
+  OrcaSlicer 2.5.x (including 2.5.4) does not yet provide a plugin API to set project slot colors without modifying filament presets. Only the filament presets/profiles are synced; pick colors manually in OrcaSlicer's Filament panel.
 - **Need help or reporting a bug?**  
   Open **`⚕ Kobra` → Settings → Diagnostics → Copy Anonymized**. Private LAN IPs, local usernames, and API keys are automatically redacted before copying.
