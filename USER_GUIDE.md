@@ -84,7 +84,7 @@ For each non-empty ACE slot, the plugin selects the OrcaSlicer filament preset s
 ### Top Status Bar
 - **Connection Badge:** Shows live ACE status (`Connected (2xACE2)`, `ACE Pro OFF (External Spool)`, `ACE Disconnected`).
 - **Endless Spool Dropdown (`Endless Spool: ... ▾`):** Click directly on the Endless Spool badge in the header to switch between **Off / Exact / Material / Next Slot** in Klipper anytime (even during an active print).
-- **Live Flush Multiplier (`Flush: 1.0× ▾`, optional):** Appears next to Endless Spool when the optional `[gcode_macro ACE_SET_PURGE_AMOUNT]` wrapper is installed in Klipper (see [Section 7](#live-flush-multiplier-klipper-macro)). Lets you scale purge lengths live (`0.5×–2.0×` or custom `0–3.0`) mid-print without pausing.
+- **Live Flush Multiplier (`Flush: 1.0× ▾`):** Always shown next to Endless Spool when Moonraker & ACE are online. When the optional `[gcode_macro ACE_SET_PURGE_AMOUNT]` wrapper is installed (see [Section 7](#live-flush-multiplier-klipper-macro)), it displays your real sliced Orca `; flush_multiplier` and lets you scale purge lengths live (`0.3×–2.0×` or custom `0–5.0`) mid-print without pausing. If the macro is not detected yet, clicking the gray badge shows a compact setup guide with a one-click copy button.
 - **ACE Power Switch (`⏻`):** Toggles Klipper's `output_pin ACE_Pro` (`ON` = green, `OFF` = External Spool).
 - **Printer State & Safety Lock:** Displays live `print_stats.state`. While printing, hardware slot buttons are locked to prevent accidental moves — click **Unlock** only for intentional mid-print intervention.
 
@@ -144,7 +144,7 @@ When connected, a **`Spoolman:`** bar appears below the Dryer bar:
 Click **`SKU Manager (MAP / UNMAP)`** (or **`Manual Slot`** / **`Change Spool`**) on the Spoolman bar to manage spools directly without typing Klipper macros:
 - **Active Spool (`SET_ACTIVE_SPOOL`):** Search and activate a spool by name, vendor, material, or `#ID`.
 - **SKU Mappings (`MAP_SKU` / `UNMAP_SKU`):** Link manufacturer RFID SKUs (e.g. `HPL16-107`) to Spoolman IDs — you can pick directly from loaded ACE RFID SKUs.
-- **Manual Slot Assignment (`SPOOLMAN_MANUAL_SLOT`):** Assign a Spoolman spool to a physical ACE slot (`T0`–`T15`) when the spool has no RFID tag.
+- **Manual Slot Assignment (`SPOOLMAN_MANUAL_SLOT`):** Assign a Spoolman spool to a physical ACE slot (`T0`–`T15`) when the spool has no RFID tag (also reachable directly via the shortcut inside **Edit (`✎`)**). For non-RFID slots, the plugin automatically writes the spool's **Color**, **Material**, and **Nozzle Temp** to Klipper (`ACE_SET_SLOT`) so Endless Spool and `Map · Check · Send` have full filament metadata.
 
 <!-- SCREENSHOT 07b: Spoolman Logic — SKU & Slot Manager modal open -->
 ![Spoolman Logic — SKU & Slot Manager](assets/screenshots/07b_spoolman_sku_manager.png)
@@ -186,20 +186,23 @@ Open **`⚕ Kobra` → Settings**:
 ### Optional: Live Flush Multiplier During Print (Klipper Macro)
 If you notice colors bleeding or wasting too much purge mid-print, you can unlock the live **`Flush: 1.0× ▾`** control in the header (works during an active print without pausing; changes take effect from the next toolchange).
 
-1. Add this macro to **`printer.cfg`** (or an included file such as **`user.cfg`**, placed **after** `[ace]` / `ace*.cfg`) and run **`FIRMWARE_RESTART`** *(you can also copy it directly under **Settings → Behavior → Live Flush Multiplier during print**)*:
+1. Add this macro to **`spoolman_logic.cfg`** *(or to **`ace.cfg`** / **`printer.cfg`** if you don't use Spoolman)* and run **`FIRMWARE_RESTART`** *(you can also copy it directly under **Settings → Behavior → Live Flush Multiplier during print**)*:
    ```ini
    [gcode_macro ACE_SET_PURGE_AMOUNT]
    rename_existing: _ACE_SET_PURGE_AMOUNT_BASE
    variable_live_multiplier: 1.0
    gcode:
      {% set mult = printer["gcode_macro ACE_SET_PURGE_AMOUNT"].live_multiplier|float %}
+     {% if 'PURGELENGTH' in params and mult != 1.0 %}
+       {action_respond_info("ACE Live Flush: %.2fmm * %.2fx -> %.2fmm" % (params.PURGELENGTH|float, mult, params.PURGELENGTH|float * mult))}
+     {% endif %}
      {% set p_len = (" PURGELENGTH=%.2f" % (params.PURGELENGTH|float * mult)) if 'PURGELENGTH' in params else "" %}
      {% set p_spd = (" PURGESPEED=" ~ params.PURGESPEED) if 'PURGESPEED' in params else "" %}
      {% set p_ins = (" INSTANCE=" ~ params.INSTANCE) if 'INSTANCE' in params else "" %}
      _ACE_SET_PURGE_AMOUNT_BASE{p_len}{p_spd}{p_ins}
    ```
 2. Check **Settings → Behavior** — once detected, the badge changes to **`✓ Active (1.0×)`** and **`Flush: 1.0× ▾`** appears in the top bar.
-3. Click **`Flush: 1.0× ▾`** anytime (including mid-print) to pick `0.5×–2.0×` or enter a custom multiplier (`0–3.0`). Starting a new print via the plugin automatically resets `live_multiplier` back to `1.0`.
+3. Click **`Flush: …× ▾`** anytime (including mid-print) to pick a preset or enter a custom multiplier (`0–5.0`). The plugin automatically references your sliced Orca `; flush_multiplier` (e.g. `1.3× (Orca)`) and starting a new print via the plugin resets the Klipper factor back to `1.0`.
 
 ---
 

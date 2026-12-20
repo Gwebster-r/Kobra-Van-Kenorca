@@ -12149,9 +12149,17 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
         mock_send.assert_called_once_with(
             "SET_GCODE_VARIABLE MACRO=ACE_SET_PURGE_AMOUNT VARIABLE=live_multiplier VALUE=0.80",
             allow_while_printing=True,
+            timeout=90.0,
         )
 
-        # Host message handler updates GLOBAL_STATE.last_ace_status
+        # send_gcode must not retry on timeout across candidate URLs (avoids double-sending during toolchange)
+        client_rt = plugin.MoonrakerClient("http://192.0.2.55:7125", enable_port80_fallback=True)
+        with mock.patch.object(plugin.urllib.request, "urlopen", side_effect=TimeoutError("timed out")) as mock_open:
+            with self.assertRaises(ConnectionError):
+                client_rt.send_gcode("SET_GCODE_VARIABLE MACRO=ACE_SET_PURGE_AMOUNT VARIABLE=live_multiplier VALUE=0.60", allow_while_printing=True, timeout=90.0)
+        self.assertEqual(mock_open.call_count, 1)
+
+        # Host message handler updates GLOBAL_STATE.last_ace_status and logs Orca base reference
         page = plugin.KobraS1AcePageCapability()
         posted = []
         page.post_message = posted.append
@@ -12160,16 +12168,21 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
         fake_client = mock.MagicMock()
         fake_client.is_configured = True
         fake_client.active_url = "http://192.0.2.55"
-        fake_client.set_live_flush_multiplier.return_value = 1.25
+        fake_client.set_live_flush_multiplier.return_value = 0.46
         fake_client.query_ace_status.return_value = {
             "slots": [],
             "live_flush_multiplier_supported": True,
-            "live_flush_multiplier": 1.25,
+            "live_flush_multiplier": 0.46,
         }
         with mock.patch.object(plugin, "GLOBAL_STATE", st):
-            page._msg_set_live_flush_multiplier(fake_client, {"multiplier": 1.25})
-        fake_client.set_live_flush_multiplier.assert_called_once_with(1.25)
-        self.assertEqual(st.last_ace_status["live_flush_multiplier"], 1.25)
+            page._msg_set_live_flush_multiplier(
+                fake_client,
+                {"multiplier": 0.46, "effective_multiplier": 0.6, "base_multiplier": 1.3},
+            )
+        fake_client.set_live_flush_multiplier.assert_called_once_with(0.46)
+        self.assertEqual(st.last_ace_status["live_flush_multiplier"], 0.46)
+        log_texts = [str(m.get("log", "")) for m in posted if isinstance(m, dict)]
+        self.assertTrue(any("0.6" in txt and "1.3" in txt and "0.46" in txt for txt in log_texts))
 
         html = plugin.ACE_PLUGIN_HTML_UI
         for needle in (
@@ -12178,6 +12191,9 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
             "toggleHeaderLiveFlushDropdown",
             "selectHeaderLiveFlush",
             "applyCustomLiveFlush",
+            "openLiveFlushSetupInSettings",
+            "getBaseOrcaFlushMultiplier",
+            "ACE Live Flush:",
             "_ACE_SET_PURGE_AMOUNT_BASE",
         ):
             self.assertIn(needle, html)

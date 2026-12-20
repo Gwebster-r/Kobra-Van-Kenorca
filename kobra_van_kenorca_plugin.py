@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.3.3"
+# version = "1.3.5"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -857,10 +857,16 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.header.live_flush": "Flush: {val}×",
         "ui.header.live_flush_tip": "Live Flush Multiplier (applies from next toolchange, works while printing)",
         "ui.header.live_flush_normal": "1.0× (Normal)",
+        "ui.header.live_flush_orca_base": "Orca Base: {val}×",
+        "ui.header.live_flush_orca_default": "{val}× (Orca)",
         "ui.header.live_flush_apply": "Set",
         "host.live_flush_updated": "Live flush multiplier set to {val}× (applies from next toolchange).",
+        "host.live_flush_updated_ref": "Live flush multiplier set to {eff}× (Orca {base}× → factor {ratio}×; applies from next toolchange).",
         "ui.settings.purge.live_flush_summary": "Live Flush Multiplier during print (optional Klipper macro)",
-        "ui.settings.purge.live_flush_intro": "Add this macro to printer.cfg and restart Klipper to unlock the live Flush: 1.0× control in the header (works mid-print without pausing):",
+        "ui.settings.purge.live_flush_intro": "Add this macro to spoolman_logic.cfg (or to ace.cfg / printer.cfg if you don't use Spoolman) and run FIRMWARE_RESTART to unlock live mid-print Flush control:",
+        "ui.header.live_flush_setup_title": "Live Flush Macro not detected",
+        "ui.header.live_flush_setup_hint": "To change the flush multiplier mid-print, add [gcode_macro ACE_SET_PURGE_AMOUNT] to spoolman_logic.cfg (or ace.cfg / printer.cfg if not using Spoolman) and run FIRMWARE_RESTART.",
+        "ui.header.live_flush_open_settings": "Open Setup in Settings",
         "ui.settings.purge.live_flush_status_ok": "✓ Active ({val}×)",
         "ui.settings.purge.live_flush_status_missing": "Optional — not detected",
         "ui.settings.purge.live_flush_copy_btn": "Copy Klipper Macro",
@@ -1514,10 +1520,16 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.header.live_flush": "Flush: {val}×",
         "ui.header.live_flush_tip": "Live Flush-Multiplikator (wirkt ab dem nächsten Farbwechsel, auch während des Drucks)",
         "ui.header.live_flush_normal": "1.0× (Normal)",
+        "ui.header.live_flush_orca_base": "Orca-Basis: {val}×",
+        "ui.header.live_flush_orca_default": "{val}× (Orca)",
         "ui.header.live_flush_apply": "Setzen",
         "host.live_flush_updated": "Live Flush-Multiplikator auf {val}× gesetzt (wirkt ab dem nächsten Farbwechsel).",
+        "host.live_flush_updated_ref": "Live Flush-Multiplikator auf {eff}× gesetzt (Orca {base}× → Faktor {ratio}×; wirkt ab dem nächsten Farbwechsel).",
         "ui.settings.purge.live_flush_summary": "Live Flush-Multiplikator während des Drucks (optionales Klipper-Macro)",
-        "ui.settings.purge.live_flush_intro": "Füge dieses Macro in deine printer.cfg ein und starte Klipper neu, um den Live-Regler ‚Flush: 1.0×‘ in der Kopfzeile freizuschalten (funktioniert während des Drucks ohne Pause):",
+        "ui.settings.purge.live_flush_intro": "Füge dieses Macro in deine spoolman_logic.cfg ein (oder in die ace.cfg / printer.cfg, falls du kein Spoolman nutzt) und führe FIRMWARE_RESTART aus, um die Live-Flush-Steuerung freizuschalten:",
+        "ui.header.live_flush_setup_title": "Live-Flush-Macro nicht erkannt",
+        "ui.header.live_flush_setup_hint": "Um den Flush-Multiplikator während des Drucks zu ändern, füge [gcode_macro ACE_SET_PURGE_AMOUNT] in deine spoolman_logic.cfg ein (oder in ace.cfg / printer.cfg ohne Spoolman) und führe FIRMWARE_RESTART aus.",
+        "ui.header.live_flush_open_settings": "Anleitung in Settings öffnen",
         "ui.settings.purge.live_flush_status_ok": "✓ Aktiv ({val}×)",
         "ui.settings.purge.live_flush_status_missing": "Optional — nicht erkannt",
         "ui.settings.purge.live_flush_copy_btn": "Klipper-Macro kopieren",
@@ -4797,6 +4809,7 @@ class MoonrakerClient:
         path: str,
         payload: Optional[Dict[str, Any]] = None,
         timeout: Optional[float] = None,
+        retry_on_timeout: bool = True,
     ) -> Dict[str, Any]:
         if not self.is_configured:
             raise ConnectionError("Moonraker URL is not configured")
@@ -4831,6 +4844,13 @@ class MoonrakerClient:
                 raise RuntimeError(f"Moonraker HTTP {exc.code} on {path}: {err_detail}") from exc
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_error = exc
+                is_timeout = (
+                    isinstance(exc, TimeoutError)
+                    or isinstance(getattr(exc, "reason", None), TimeoutError)
+                    or "timed out" in str(exc).lower()
+                )
+                if not retry_on_timeout and is_timeout:
+                    break
                 continue
 
         raise ConnectionError(
@@ -5418,18 +5438,25 @@ class MoonrakerClient:
         self._assert_print_safe_status(ace_status, action_name)
         return ace_status
 
-    def send_gcode(self, script: str, allow_while_printing: bool = False) -> Dict[str, Any]:
+    def send_gcode(
+        self,
+        script: str,
+        allow_while_printing: bool = False,
+        timeout: Optional[float] = None,
+    ) -> Dict[str, Any]:
         """Execute a Klipper G-code script or macro via `/printer/gcode/script`."""
         clean_script = script.strip()
         if not clean_script:
             raise ValueError("G-code script must not be empty")
         if not allow_while_printing:
             self.ensure_print_safe(f"G-Code '{clean_script}'")
+        req_timeout = max(self.timeout, float(timeout) if timeout is not None else 15.0)
         return self._request_json(
             "POST",
             "/printer/gcode/script",
             payload={"script": clean_script},
-            timeout=max(self.timeout, 15.0),
+            timeout=req_timeout,
+            retry_on_timeout=False,
         )
 
     def trigger_cut_tip(self) -> Dict[str, Any]:
@@ -5653,10 +5680,11 @@ class MoonrakerClient:
             raw_val = 1.0
         if not math.isfinite(raw_val):
             raw_val = 1.0
-        val = round(max(0.0, min(3.0, raw_val)), 2)
+        val = round(max(0.0, min(5.0, raw_val)), 2)
         self.send_gcode(
             f"SET_GCODE_VARIABLE MACRO=ACE_SET_PURGE_AMOUNT VARIABLE=live_multiplier VALUE={val:.2f}",
             allow_while_printing=True,
+            timeout=90.0,
         )
         return val
 
@@ -5794,6 +5822,13 @@ class MoonrakerClient:
                 raise RuntimeError(f"Moonraker upload HTTP {exc.code}: {err_detail}") from exc
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_error = exc
+                is_timeout = (
+                    isinstance(exc, TimeoutError)
+                    or isinstance(getattr(exc, "reason", None), TimeoutError)
+                    or "timed out" in str(exc).lower()
+                )
+                if not retry_on_timeout and is_timeout:
+                    break
                 continue
 
         raise ConnectionError(
@@ -15900,12 +15935,15 @@ ACE Status: — | Active Tool: — | Temp: —
 <details id="liveFlushMacroDetails" class="events-details" style="margin-top:6px;">
 <summary><span data-i18n="ui.settings.purge.live_flush_summary">Live Flush Multiplier during print (optional Klipper macro)</span><span id="liveFlushMacroStatusBadge" class="badge empty" style="margin-left:8px;" data-i18n="ui.settings.purge.live_flush_status_missing">Optional — not detected</span></summary>
 <div style="margin-top:8px;">
-<div style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.purge.live_flush_intro">Add this macro to printer.cfg and restart Klipper to unlock the live Flush: 1.0× control in the header (works mid-print without pausing):</div>
+<div style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.purge.live_flush_intro">Add this macro to spoolman_logic.cfg (or to ace.cfg / printer.cfg if you don't use Spoolman) and run FIRMWARE_RESTART to unlock live mid-print Flush control:</div>
 <pre id="liveFlushMacroText" class="status-log" style="max-height:200px;margin:6px 0;">[gcode_macro ACE_SET_PURGE_AMOUNT]
 rename_existing: _ACE_SET_PURGE_AMOUNT_BASE
 variable_live_multiplier: 1.0
 gcode:
   {% set mult = printer["gcode_macro ACE_SET_PURGE_AMOUNT"].live_multiplier|float %}
+  {% if 'PURGELENGTH' in params and mult != 1.0 %}
+    {action_respond_info("ACE Live Flush: %.2fmm * %.2fx -> %.2fmm" % (params.PURGELENGTH|float, mult, params.PURGELENGTH|float * mult))}
+  {% endif %}
   {% set p_len = (" PURGELENGTH=%.2f" % (params.PURGELENGTH|float * mult)) if 'PURGELENGTH' in params else "" %}
   {% set p_spd = (" PURGESPEED=" ~ params.PURGESPEED) if 'PURGESPEED' in params else "" %}
   {% set p_ins = (" INSTANCE=" ~ params.INSTANCE) if 'INSTANCE' in params else "" %}
@@ -16976,9 +17014,22 @@ renderHeaderEndlessSpoolMenu(enabled, mode);
 sendToHost({ type: "set_endless_spool", enabled: enabled, mode: mode });
 }
 
+function getBaseOrcaFlushMultiplier() {
+const info = (currentState && currentState.last_postprocess_info && typeof currentState.last_postprocess_info === "object")
+? currentState.last_postprocess_info
+: null;
+if (info && info.flush_multiplier !== undefined && info.flush_multiplier !== null) {
+const parsed = Number(info.flush_multiplier);
+if (Number.isFinite(parsed) && parsed > 0) {
+return { value: Math.round(parsed * 100) / 100, fromGcode: true };
+}
+}
+return { value: 1.0, fromGcode: false };
+}
+
 function formatLiveFlushVal(v) {
 const num = Number(v);
-const n = Number.isFinite(num) ? Math.max(0, Math.min(3, Math.round(num * 100) / 100)) : 1.0;
+const n = Number.isFinite(num) ? Math.max(0, Math.min(5, Math.round(num * 100) / 100)) : 1.0;
 return (Math.abs(n - Math.round(n * 10) / 10) < 0.001) ? n.toFixed(1) : n.toFixed(2);
 }
 
@@ -16988,7 +17039,9 @@ if (!badge) return;
 const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
 if (st.live_flush_multiplier_supported) {
 const mult = Number.isFinite(Number(st.live_flush_multiplier)) ? Number(st.live_flush_multiplier) : 1.0;
-badge.textContent = t("ui.settings.purge.live_flush_status_ok", { val: formatLiveFlushVal(mult) });
+const baseInfo = getBaseOrcaFlushMultiplier();
+const eff = Math.round(baseInfo.value * mult * 100) / 100;
+badge.textContent = t("ui.settings.purge.live_flush_status_ok", { val: formatLiveFlushVal(eff) });
 badge.className = "badge ready";
 } else {
 badge.textContent = t("ui.settings.purge.live_flush_status_missing");
@@ -16996,24 +17049,69 @@ badge.className = "badge empty";
 }
 }
 
-function renderHeaderLiveFlushMenu(curVal) {
+function openLiveFlushSetupInSettings(event) {
+if (event) event.stopPropagation();
+closeAllSlotDropdowns();
+openSettingsModal("purge");
+const det = document.getElementById("liveFlushMacroDetails");
+if (det) {
+det.open = true;
+if (typeof det.scrollIntoView === "function") {
+setTimeout(() => { try { det.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_e) {} }, 60);
+}
+}
+}
+
+function renderHeaderLiveFlushMenu(klipperMult) {
 const menu = document.getElementById("headerLiveFlushMenu");
 if (!menu) return;
-const nCur = Number.isFinite(Number(curVal)) ? Number(curVal) : 1.0;
-const curStr = formatLiveFlushVal(nCur);
-const presets = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const nMult = Number.isFinite(Number(klipperMult)) ? Number(klipperMult) : 1.0;
+const baseInfo = getBaseOrcaFlushMultiplier();
+const base = baseInfo.value;
+const headerInfoHtml = baseInfo.fromGcode
+? `<div style="padding:3px 9px 4px;font-size:10.5px;color:var(--muted);border-bottom:1px solid var(--border);margin-bottom:3px;font-weight:700;">${escapeHtml(t("ui.header.live_flush_orca_base", { val: formatLiveFlushVal(base) }))}</div>`
+: "";
+if (!st.live_flush_multiplier_supported) {
+menu.style.minWidth = "270px";
+menu.innerHTML = headerInfoHtml +
+`<div style="padding:6px 8px;display:flex;flex-direction:column;gap:6px;" onclick="event.stopPropagation()">` +
+`<div style="font-size:11.5px;font-weight:700;color:var(--fg);">${escapeHtml(t("ui.header.live_flush_setup_title"))}</div>` +
+`<div style="font-size:11px;color:var(--muted);line-height:1.4;">${escapeHtml(t("ui.header.live_flush_setup_hint"))}</div>` +
+`<div class="row" style="margin:2px 0 0;gap:5px;flex-wrap:wrap;">` +
+`<button type="button" class="primary" style="padding:4px 8px;font-size:11px;" onclick="copyLiveFlushMacro(); closeAllSlotDropdowns();">${escapeHtml(t("ui.settings.purge.live_flush_copy_btn"))}</button>` +
+`<button type="button" style="padding:4px 8px;font-size:11px;" onclick="openLiveFlushSetupInSettings(event)">${escapeHtml(t("ui.header.live_flush_open_settings"))}</button>` +
+`</div>` +
+`</div>`;
+const dd = document.getElementById("headerLiveFlushDropdown");
+if (dd) dd.dataset.value = formatLiveFlushVal(base);
+return;
+}
+menu.style.minWidth = "172px";
+const effCur = Math.round(base * nMult * 100) / 100;
+const effCurStr = formatLiveFlushVal(effCur);
+const rawPresets = [0.3, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.5, 1.8, 2.0];
+const presetMap = {};
+rawPresets.concat([base]).forEach(v => {
+const r = Math.round(v * 100) / 100;
+presetMap[r.toFixed(2)] = r;
+});
+const presets = Object.values(presetMap).sort((a, b) => a - b);
 const optsHtml = presets.map(v => {
-const isSel = Math.abs(v - nCur) < 0.005;
-const label = Math.abs(v - 1.0) < 0.005 ? t("ui.header.live_flush_normal") : (formatLiveFlushVal(v) + "×");
+const isSel = Math.abs(v - effCur) < 0.015;
+const isBase = Math.abs(v - base) < 0.005;
+const label = isBase
+? (baseInfo.fromGcode ? t("ui.header.live_flush_orca_default", { val: formatLiveFlushVal(v) }) : t("ui.header.live_flush_normal"))
+: (formatLiveFlushVal(v) + "×");
 return `<button type="button" role="option" aria-selected="${isSel ? "true" : "false"}" class="custom-select-option${isSel ? " is-selected" : ""}" data-value="${escapeHtml(String(v))}" onclick="selectHeaderLiveFlush(${v}, event)">${escapeHtml(label)}</button>`;
 }).join("");
 const customRowHtml = `<div class="row" style="margin:4px 6px 2px;gap:4px;" onclick="event.stopPropagation()">` +
-`<input type="number" id="headerLiveFlushCustomInput" min="0" max="3" step="0.05" value="${escapeHtml(curStr)}" style="width:74px;padding:3px 6px;font-size:11px;" onkeydown="if(event.key==='Enter'){applyCustomLiveFlush(event);}" />` +
+`<input type="number" id="headerLiveFlushCustomInput" min="0" max="5" step="0.05" value="${escapeHtml(effCurStr)}" style="width:74px;padding:3px 6px;font-size:11px;" onkeydown="if(event.key==='Enter'){applyCustomLiveFlush(event);}" />` +
 `<button type="button" class="primary" style="padding:3px 8px;font-size:11px;" onclick="applyCustomLiveFlush(event)">${escapeHtml(t("ui.header.live_flush_apply"))}</button>` +
 `</div>`;
-menu.innerHTML = optsHtml + customRowHtml;
+menu.innerHTML = headerInfoHtml + optsHtml + customRowHtml;
 const dd = document.getElementById("headerLiveFlushDropdown");
-if (dd) dd.dataset.value = curStr;
+if (dd) dd.dataset.value = effCurStr;
 }
 
 function toggleHeaderLiveFlushDropdown(event) {
@@ -17028,24 +17126,35 @@ event
 );
 }
 
-function selectHeaderLiveFlush(val, event) {
+function selectHeaderLiveFlush(targetEff, event) {
 if (event) event.stopPropagation();
 closeAllSlotDropdowns();
-const parsed = Number(val);
+const parsed = Number(targetEff);
 if (!Number.isFinite(parsed)) return;
-const clamped = Math.round(Math.max(0, Math.min(3, parsed)) * 100) / 100;
-const valStr = formatLiveFlushVal(clamped);
+const baseInfo = getBaseOrcaFlushMultiplier();
+const base = baseInfo.value;
+const effClamped = Math.round(Math.max(0, Math.min(5, parsed)) * 100) / 100;
+const klipperRatio = (Math.abs(effClamped - base) < 0.005)
+? 1.0
+: Math.round(Math.max(0, Math.min(5, effClamped / base)) * 100) / 100;
+const effShown = Math.round(base * klipperRatio * 100) / 100;
+const valStr = formatLiveFlushVal(effShown);
 if (currentState && currentState.ace_status) {
-currentState.ace_status.live_flush_multiplier = clamped;
+currentState.ace_status.live_flush_multiplier = klipperRatio;
 }
 const badge = document.getElementById("headerLiveFlushBadge");
 if (badge) {
 badge.textContent = t("ui.header.live_flush", { val: valStr }) + " ▾";
-badge.className = "badge " + (Math.abs(clamped - 1.0) > 0.005 ? "warn" : "ready") + " header-es-trigger";
+badge.className = "badge " + (Math.abs(klipperRatio - 1.0) > 0.015 ? "warn" : "ready") + " header-es-trigger";
 }
-renderHeaderLiveFlushMenu(clamped);
+renderHeaderLiveFlushMenu(klipperRatio);
 renderLiveFlushMacroStatusBadge();
-sendToHost({ type: "set_live_flush_multiplier", multiplier: clamped });
+sendToHost({
+type: "set_live_flush_multiplier",
+multiplier: klipperRatio,
+effective_multiplier: effClamped,
+base_multiplier: base
+});
 }
 
 function applyCustomLiveFlush(event) {
@@ -17902,11 +18011,14 @@ const headerLfDropdown = document.getElementById("headerLiveFlushDropdown");
 const headerLfBadge = document.getElementById("headerLiveFlushBadge");
 if (headerLfBadge) {
 const onlineLf = (cState === "connected_standby" || cState === "connected_active") && !klipperOff;
-if (onlineLf && !!st.live_flush_multiplier_supported) {
-const lfMult = Number.isFinite(Number(st.live_flush_multiplier)) ? Number(st.live_flush_multiplier) : 1.0;
-const lfStr = formatLiveFlushVal(lfMult);
+if (onlineLf) {
+const lfSupported = !!st.live_flush_multiplier_supported;
+const lfMult = lfSupported && Number.isFinite(Number(st.live_flush_multiplier)) ? Number(st.live_flush_multiplier) : 1.0;
+const baseInfoLf = getBaseOrcaFlushMultiplier();
+const effLf = Math.round(baseInfoLf.value * lfMult * 100) / 100;
+const lfStr = formatLiveFlushVal(effLf);
 headerLfBadge.textContent = t("ui.header.live_flush", { val: lfStr }) + " ▾";
-headerLfBadge.className = "badge " + (Math.abs(lfMult - 1.0) > 0.005 ? "warn" : "ready") + " header-es-trigger";
+headerLfBadge.className = "badge " + (!lfSupported ? "empty" : (Math.abs(lfMult - 1.0) > 0.015 ? "warn" : "ready")) + " header-es-trigger";
 headerLfBadge.style.display = "inline-flex";
 if (headerLfDropdown) headerLfDropdown.style.display = "inline-flex";
 if (!headerLfDropdown || !headerLfDropdown.classList || !headerLfDropdown.classList.contains("open")) {
@@ -24107,8 +24219,26 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
         with GLOBAL_STATE._lock:
             if isinstance(GLOBAL_STATE.last_ace_status, dict):
                 GLOBAL_STATE.last_ace_status["live_flush_multiplier"] = val
-        val_str = f"{val:.1f}" if abs(val - round(val, 1)) < 1e-4 else f"{val:.2f}"
-        log_msg = t("host.live_flush_updated", lang=cur_lang, val=val_str)
+        fmt_mult = lambda v: f"{v:.1f}" if abs(v - round(v, 1)) < 1e-4 else f"{v:.2f}"
+        base_raw = data.get("base_multiplier")
+        eff_raw = data.get("effective_multiplier")
+        log_msg = ""
+        if base_raw is not None and eff_raw is not None:
+            try:
+                base_m = float(base_raw)
+                eff_m = float(eff_raw)
+                if math.isfinite(base_m) and math.isfinite(eff_m) and base_m > 0.0 and abs(base_m - 1.0) > 1e-4:
+                    log_msg = t(
+                        "host.live_flush_updated_ref",
+                        lang=cur_lang,
+                        eff=fmt_mult(eff_m),
+                        base=fmt_mult(base_m),
+                        ratio=fmt_mult(val),
+                    )
+            except (ValueError, TypeError):
+                pass
+        if not log_msg:
+            log_msg = t("host.live_flush_updated", lang=cur_lang, val=fmt_mult(val))
         self._send_state_and_live_status(client, log_msg)
 
     def _msg_set_ace_pro_enabled(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.5 — Orca-Referenced Live Flush Multiplier, Always-Visible Setup Guide & Toolchange Hardening
+
+### Added
+- **OrcaSlicer Base Reference for Live Flush (`Flush: …× ▾`):** Automatically reads `; flush_multiplier` from the active sliced G-code (e.g. `1.3× (Orca)`) and scales the header readout and presets around that real Orca value while computing the exact Klipper ratio (`0.0–5.0`) under the hood.
+- **Always-Visible Header Control & Inline Setup Guide:** `Flush: …× ▾` is now always visible whenever Moonraker and ACE are online. If `[gcode_macro ACE_SET_PURGE_AMOUNT]` is not yet installed, clicking the gray badge opens a compact setup card with **Copy Klipper Macro** and **Open Setup in Settings**, recommending `spoolman_logic.cfg` (or `ace.cfg` / `printer.cfg` if not using Spoolman).
+- **Console Echo in Klipper Macro Snippet:** Updated the copyable `[gcode_macro ACE_SET_PURGE_AMOUNT]` template in **Settings → Behavior** and `USER_GUIDE.md` with an `ACE Live Flush: ...` console message whenever the live multiplier differs from `1.0`.
+
+### Fixed
+- **Mid-Toolchange HTTP Timeout & Double-Send Prevention:** `MoonrakerClient.set_live_flush_multiplier()` now uses a `90s` timeout (`timeout=90.0`) so changes sent during a running 45–60s ACE toolchange wait cleanly for Klipper's G-code queue without timing out, and `send_gcode()` disables timeout fallback retries (`retry_on_timeout=False`) to prevent duplicate G-code execution across ports.
+
 ## v1.3.3 — Manual Slot Lock Fixes, Auto ACE Metadata Sync & Selection Feedback
 
 ### Added
