@@ -12260,6 +12260,133 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
         bypass_lines, _ = plugin.process_gcode(base_lines, tool_map={5: 2}, ace_bypass=True)
         self.assertIn("; filament used [mm] = 0.00, 0.00, 0.00, 0.00, 0.00, 4210.50\n", "".join(bypass_lines))
 
+    def test_manual_slot_lock_matching_edit_shortcut_and_selected_feedback(self) -> None:
+        """Manual slot lock matches non-RFID and matching-SKU RFID slots, emits feedback, and renders Edit shortcut + checked pill."""
+        spools = [
+            {
+                "id": 74,
+                "remaining_weight": 741.0,
+                "filament": {
+                    "name": "Orange Basic",
+                    "material": "PETG",
+                    "color_hex": "CC8800",
+                    "vendor": {"name": "Kingroon"},
+                },
+            },
+            {
+                "id": 37,
+                "remaining_weight": 204.0,
+                "filament": {
+                    "name": "Spring Leaf",
+                    "material": "PLA",
+                    "color_hex": "89A84F",
+                    "vendor": {"name": "Anycubic"},
+                },
+            },
+        ]
+
+        # Non-RFID slot (sku="") locked with lock_sku="none" matches spool #74
+        slots = [
+            {"tool": 6, "status": "ready", "material": "PETG", "sku": ""},
+            {"tool": 3, "status": "ready", "material": "PLA", "sku": "HPL19-107"},
+        ]
+        locks = {
+            "6": {"slot": 6, "spool_id": 74, "lock_sku": "none"},
+            "3": {"slot": 3, "spool_id": 37, "lock_sku": "HPL19-107"},
+        }
+        enriched, matched = plugin.match_spoolman_to_slots(slots, spools, manual_slot_spools=locks)
+        self.assertEqual(matched, 2)
+        self.assertEqual(enriched[0]["spoolman"]["spool_id"], 74)
+        self.assertEqual(enriched[0]["spoolman"]["assignment_source"], "manual")
+        self.assertEqual(enriched[0]["spoolman"]["match_reason"], "manual_slot_lock")
+        self.assertEqual(enriched[1]["spoolman"]["spool_id"], 37)
+
+        # Different RFID spool inserted into T3 must NOT apply the stale manual lock
+        swapped_slots = [{"tool": 3, "status": "ready", "material": "PLA", "sku": "DIFFERENT-SKU"}]
+        enriched_swapped, matched_swapped = plugin.match_spoolman_to_slots(
+            swapped_slots, spools, manual_slot_spools={"3": {"slot": 3, "spool_id": 37, "lock_sku": "HPL19-107"}}
+        )
+        self.assertEqual(matched_swapped, 0)
+        self.assertNotIn("spoolman", enriched_swapped[0])
+
+        # enrich_ace_status_with_spoolman passes manual_slot_spools from ace_status through
+        st = plugin.PluginState()
+        st.spoolman_url = "http://192.0.2.55:7912"
+        st._spoolman_cache_url = st.spoolman_url
+        st._spoolman_spools = list(spools)
+        st._spoolman_cache_ts = plugin.time.monotonic()
+        ace_out = plugin.enrich_ace_status_with_spoolman(
+            {"slots": [{"tool": 6, "status": "ready", "material": "PETG", "sku": ""}], "manual_slot_spools": {"6": {"slot": 6, "spool_id": 74, "lock_sku": "none"}}},
+            st,
+            force_fetch=False,
+        )
+        self.assertEqual(ace_out["slots"][0]["spoolman"]["spool_id"], 74)
+
+        # _extract_ace_slot_params_from_spool honors explicit temp and falls back to material defaults
+        p_explicit = plugin._extract_ace_slot_params_from_spool(
+            {"id": 99, "filament": {"color_hex": "25b5c9", "material": "PLA", "settings_extruder_temp": 215}}
+        )
+        self.assertEqual(p_explicit, {"color_hex": "#25B5C9", "material": "PLA", "temp": 215})
+        p_petg_def = plugin._extract_ace_slot_params_from_spool(spools[0])
+        self.assertEqual(p_petg_def, {"color_hex": "#CC8800", "material": "PETG", "temp": 235})
+        p_pla_def = plugin._extract_ace_slot_params_from_spool(spools[1])
+        self.assertEqual(p_pla_def, {"color_hex": "#89A84F", "material": "PLA", "temp": 205})
+
+        # _msg_spoolman_macro syncs ACE_SET_SLOT BEFORE SPOOLMAN_MANUAL_SLOT for non-RFID slots
+        call_order = []
+        st.last_ace_status = {
+            "slots": [
+                {"tool": 6, "status": "ready", "material": "Unknown", "sku": "", "rfid": False},
+                {"tool": 3, "status": "ready", "material": "PLA", "sku": "HPL19-107", "rfid": True},
+            ],
+            "manual_slot_spools": locks,
+        }
+        page = plugin.KobraS1AcePageCapability()
+        posted = []
+        page.post_message = posted.append
+        fake_client = mock.MagicMock()
+        fake_client.is_configured = True
+        fake_client.active_url = "http://192.0.2.55"
+        fake_client.set_slot.side_effect = lambda **kw: call_order.append(("set_slot", kw))
+        fake_client.send_gcode.side_effect = lambda cmd, **kw: call_order.append(("send_gcode", cmd))
+        fake_client.query_ace_status.return_value = dict(st.last_ace_status)
+        with mock.patch.object(plugin, "GLOBAL_STATE", st), mock.patch.object(plugin.time, "sleep"):
+            page._msg_spoolman_macro(fake_client, {"macro": "manual_slot", "slot": 6, "spool_id": 74})
+        self.assertEqual(call_order[0][0], "set_slot")
+        self.assertEqual(
+            call_order[0][1],
+            {"tool": 6, "color_hex": "#CC8800", "material": "PETG", "temp": 235, "empty": False, "allow_while_printing": True},
+        )
+        self.assertEqual(call_order[1], ("send_gcode", "SPOOLMAN_MANUAL_SLOT SLOT=6 ID=74"))
+        fb_msgs = [m["sm_modal_feedback"] for m in posted if isinstance(m, dict) and "sm_modal_feedback" in m]
+        self.assertTrue(fb_msgs)
+        self.assertEqual(fb_msgs[-1]["level"], "ok")
+        self.assertIn("PETG", fb_msgs[-1]["text"])
+        self.assertIn("#CC8800", fb_msgs[-1]["text"])
+
+        # RFID slot (rfid=True) and clear lock (spool_id=0) must NOT call set_slot
+        fake_client.set_slot.reset_mock()
+        fake_client.send_gcode.reset_mock()
+        with mock.patch.object(plugin, "GLOBAL_STATE", st), mock.patch.object(plugin.time, "sleep"):
+            page._msg_spoolman_macro(fake_client, {"macro": "manual_slot", "slot": 3, "spool_id": 37})
+            page._msg_spoolman_macro(fake_client, {"macro": "manual_slot", "slot": 6, "spool_id": 0})
+        fake_client.set_slot.assert_not_called()
+        self.assertEqual(
+            [c.args[0] for c in fake_client.send_gcode.call_args_list],
+            ["SPOOLMAN_MANUAL_SLOT SLOT=3 ID=37", "SPOOLMAN_MANUAL_SLOT SLOT=6 ID=0"],
+        )
+
+        # UI contains Edit Slot shortcut, inline Manual Slot feedback, and selected pill/check ring
+        html = plugin.ACE_PLUGIN_HTML_UI
+        for needle in (
+            "btnSlotEditManualSpool",
+            "openManualSlotLockFromSlotEdit",
+            "smManualSlotFeedback",
+            "slot-swatch-ring is-checked",
+            "slot-selected-pill",
+        ):
+            self.assertIn(needle, html)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.3.3 — Manual Slot Lock Fixes, Auto ACE Metadata Sync & Selection Feedback
+
+### Added
+- **Edit Slot → Manual Slot Lock Shortcut:** Added a **`Spoolman: Manual Slot Lock (T<n>)…`** button inside the **Edit Slot** modal (when Spoolman is enabled and slot is `T0–T7`) that jumps straight to **Manual Slot Lock**, pre-selects the slot and any existing lock/spool, and focuses the spool search input.
+- **Auto `ACE_SET_SLOT` Sync on Manual Slot Lock (Non-RFID):** When locking a non-RFID slot (`rfid=False`) to a Spoolman spool via `SPOOLMAN_MANUAL_SLOT`, the plugin automatically extracts **Color**, **Material**, and **Nozzle Temp** (explicit Spoolman temp or material default) and sends `ACE_SET_SLOT` *before* `SPOOLMAN_MANUAL_SLOT`, so Klipper's **Endless Spool** and `Map · Check · Send` immediately know the filament metadata without leaving it on `Unknown`. Real RFID slots and lock clears (`ID=0`) are left untouched.
+- **Inline Feedback Banner in Manual Slot Lock:** Added `#smManualSlotFeedback` (`sm_modal_feedback`) to show live sending, success (including synced material/color/temp), and error states directly inside the modal.
+- **Clear Selected State in Colored Spoolman Pickers:** The active selection across **SKU Mapping**, **Manual Slot Lock** (including `0 — Clear manual lock`), and **External Spool** pickers now shows a solid white check circle (`.slot-swatch-ring.is-checked`), a high-contrast **`✓ Selected`** / **`✓ Gewählt`** pill badge, and a double-contrast border ring.
+
+### Fixed
+- **Manual Slot Lock Display & Matching:** `enrich_ace_status_with_spoolman()` now passes `manual_slot_spools` into `match_spoolman_to_slots()` so slots locked via `SPOOLMAN_MANUAL_SLOT` immediately match and display their assigned Spoolman spool (while still guarding against stale locks if a different RFID spool is inserted).
+- **Manual Slot Dropdown Highlight:** `pickSmManualSlot()` now updates `.is-selected` and `aria-selected` on the slot selector options.
+
 ## v1.3.2 — Live Flush Multiplier, Colored Spoolman Picker & `ACE_CHECK_PRINT_TOOLS` Fix
 
 ### Added

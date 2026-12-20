@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.3.2"
+# version = "1.3.3"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).
@@ -839,6 +839,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.slot_edit.btn_save": "Save Slot",
         "ui.slot_edit.btn_empty": "Mark Empty",
         "ui.slot_edit.btn_cancel": "Cancel",
+        "ui.slot_edit.btn_manual_spool": "Spoolman: Manual Slot Lock (T{slot})…",
+        "ui.sm_mgr.selected_badge": "Selected",
+        "ui.sm_mgr.sending_manual_slot": "Sending SPOOLMAN_MANUAL_SLOT SLOT={slot} ID={id}…",
         "host.slot_edited": "Slot T{slot} updated ({material}, {color}, {temp}°C) via ACE_SET_SLOT.",
         "host.slot_marked_empty": "Slot T{slot} marked empty via ACE_SET_SLOT EMPTY=1.",
         "ui.modal.nozzle_gate.title": "Nozzle Size Mismatch",
@@ -953,6 +956,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sm_mgr.setup_body": "1) Configure [spoolman] with your Spoolman server URL in moonraker.conf and restart Moonraker. 2) Download spoolman_logic.cfg from https://github.com/Kobra-S1/ACEPRO/tree/dev/config into your Klipper config folder. 3) Add [include spoolman_logic.cfg] to printer.cfg and restart Klipper. 4) Use MAP_SKU / UNMAP_SKU here for manufacturer/custom RFID SKUs (spools whose RFID already holds the numeric Spoolman ID work automatically) or SPOOLMAN_MANUAL_SLOT for non-RFID spools.",
         "ui.sm_mgr.not_in_spoolman": "Spool #{id} (not found or archived in Spoolman)",
         "host.spoolman_macro_ok": "Spoolman macro sent: {cmd}",
+        "host.spoolman_manual_slot_synced": "Slot T{slot} locked to Spool #{id} and synced to ACE ({material}, {color}, {temp}°C).",
         "ui.modal.card.backup_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) will probably take over on runout (estimated by ACEPRO rules)",
         "ui.modal.card.backup_tip_driver": "Driver-confirmed backup ({mode}): {slots} ({mat}{rem}) reported by ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) — still {still_short} g short to finish the print",
@@ -1492,6 +1496,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.slot_edit.btn_save": "Slot speichern",
         "ui.slot_edit.btn_empty": "Als leer markieren",
         "ui.slot_edit.btn_cancel": "Abbrechen",
+        "ui.slot_edit.btn_manual_spool": "Spoolman: Manuelle Slot-Sperre (T{slot})…",
+        "ui.sm_mgr.selected_badge": "Gewählt",
+        "ui.sm_mgr.sending_manual_slot": "Sende SPOOLMAN_MANUAL_SLOT SLOT={slot} ID={id}…",
         "host.slot_edited": "Slot T{slot} aktualisiert ({material}, {color}, {temp}°C) via ACE_SET_SLOT.",
         "host.slot_marked_empty": "Slot T{slot} als leer markiert via ACE_SET_SLOT EMPTY=1.",
         "ui.modal.nozzle_gate.title": "Düsengröße weicht ab",
@@ -1606,6 +1613,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sm_mgr.setup_body": "1) In moonraker.conf [spoolman] mit deiner Spoolman-Server-URL eintragen und Moonraker neu starten. 2) spoolman_logic.cfg von https://github.com/Kobra-S1/ACEPRO/tree/dev/config herunterladen und in den Klipper-Config-Ordner legen. 3) [include spoolman_logic.cfg] in printer.cfg einfügen und Klipper neu starten. 4) Danach hier über MAP_SKU / UNMAP_SKU Hersteller-SKUs verknüpfen (reine numerische Spoolman-IDs auf RFID-Tags funktionieren automatisch) oder SPOOLMAN_MANUAL_SLOT für Spulen ohne RFID nutzen.",
         "ui.sm_mgr.not_in_spoolman": "Spule #{id} (in Spoolman nicht gefunden oder archiviert)",
         "host.spoolman_macro_ok": "Spoolman-Makro gesendet: {cmd}",
+        "host.spoolman_manual_slot_synced": "Slot T{slot} auf Spule #{id} gesperrt und ans ACE übertragen ({material}, {color}, {temp}°C).",
         "ui.modal.card.backup_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) übernimmt wahrscheinlich bei leerer Spule (Schätzung nach ACEPRO-Regeln)",
         "ui.modal.card.backup_tip_driver": "Vom Treiber bestätigtes Backup ({mode}): {slots} ({mat}{rem}) laut ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) — es fehlen trotzdem noch {still_short} g für den Druck",
@@ -6274,6 +6282,144 @@ def _select_spool_from_candidates(
     return top_sp, "auto", "fallback", manual_invalidated
 
 
+def _extract_ace_slot_params_from_spool(
+    spool: Dict[str, Any],
+    fallback_slot: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Extract ACE_SET_SLOT parameters (color_hex, material, temp) from a Spoolman spool."""
+    fil = spool.get("filament") if isinstance(spool.get("filament"), dict) else {}
+    fb = fallback_slot if isinstance(fallback_slot, dict) else {}
+
+    # Color hex
+    color_hex = ""
+    raw_color = _clean_spoolman_str(fil.get("color_hex"))
+    if raw_color and _HEX_COLOR_RE.match(raw_color):
+        color_hex = rgb_to_hex(raw_color)
+    if not color_hex:
+        multi_raw = _clean_spoolman_str(fil.get("multi_color_hexes"))
+        first_hex = multi_raw.split(",", 1)[0].strip() if multi_raw else ""
+        if first_hex and _HEX_COLOR_RE.match(first_hex):
+            color_hex = rgb_to_hex(first_hex)
+    if not color_hex:
+        sp_col = _clean_spoolman_str(spool.get("color_hex"))
+        if sp_col and _HEX_COLOR_RE.match(sp_col):
+            color_hex = rgb_to_hex(sp_col)
+    if not color_hex:
+        fb_hex = _clean_spoolman_str(fb.get("color_hex"))
+        if fb_hex and _HEX_COLOR_RE.match(fb_hex) and fb_hex.upper().lstrip("#")[:6] != "000000":
+            color_hex = rgb_to_hex(fb_hex)
+        elif isinstance(fb.get("color"), (list, tuple)) and len(fb.get("color")) >= 3:
+            try:
+                rgb_vals = [int(x) for x in fb["color"][:3]]
+                if any(v > 0 for v in rgb_vals):
+                    color_hex = rgb_to_hex(rgb_vals)
+            except (ValueError, TypeError):
+                pass
+    if not color_hex:
+        color_hex = "#FFFFFF"
+
+    # Material
+    invalid_mats = ("", "unknown", "none", "null", "?", "-")
+    material = _clean_spoolman_str(fil.get("material") or spool.get("material"))
+    if material.lower() in invalid_mats:
+        fb_mat = _clean_spoolman_str(fb.get("material"))
+        material = fb_mat if fb_mat.lower() not in invalid_mats else "PLA"
+
+    # Nozzle temperature
+    temp_val: Optional[int] = None
+    temp_candidates: List[Any] = [
+        fil.get("settings_extruder_temp"),
+        fil.get("extruder_temp"),
+    ]
+    for extra_dict in (fil.get("extra"), spool.get("extra")):
+        if not isinstance(extra_dict, dict):
+            continue
+        lowered = {str(k).strip().lower(): v for k, v in extra_dict.items()}
+        for tkey in ("nozzle_temp", "extruder_temp", "print_temp", "temp"):
+            if tkey in lowered:
+                temp_candidates.append(lowered[tkey])
+    for cand in temp_candidates:
+        if cand is None or isinstance(cand, bool):
+            continue
+        cand_s = str(cand).strip().strip('"').strip("'")
+        if not cand_s:
+            continue
+        try:
+            t_num = float(cand_s)
+            if math.isfinite(t_num) and 1.0 <= t_num <= 300.0:
+                temp_val = int(round(t_num))
+                break
+        except (ValueError, TypeError):
+            pass
+
+    if temp_val is None:
+        mat_up = material.upper()
+        exact_defaults = {
+            "PLA": 205,
+            "PLA+": 210,
+            "PLA_PLUS": 210,
+            "PLA-CF": 215,
+            "PLACF": 215,
+            "SILK": 210,
+            "PETG": 235,
+            "PETG-CF": 245,
+            "PETGCF": 245,
+            "PCTG": 245,
+            "ABS": 240,
+            "ASA": 245,
+            "TPU": 220,
+            "TPE": 220,
+            "PVA": 185,
+            "HIPS": 230,
+            "PC": 260,
+            "PA": 265,
+            "PA-CF": 270,
+            "PACF": 270,
+            "PA6": 265,
+            "PA12": 265,
+            "NYLON": 265,
+        }
+        if mat_up in exact_defaults:
+            temp_val = exact_defaults[mat_up]
+        elif "PETG" in mat_up:
+            temp_val = 235
+        elif "PCTG" in mat_up:
+            temp_val = 245
+        elif "PLA+" in mat_up:
+            temp_val = 210
+        elif "PLA" in mat_up:
+            temp_val = 205
+        elif "ASA" in mat_up:
+            temp_val = 245
+        elif "ABS" in mat_up:
+            temp_val = 240
+        elif "TPU" in mat_up or "FLEX" in mat_up:
+            temp_val = 220
+        elif "PVA" in mat_up:
+            temp_val = 185
+        elif "HIPS" in mat_up:
+            temp_val = 230
+        elif "NYLON" in mat_up or "PA" in mat_up:
+            temp_val = 265
+        elif "PC" in mat_up:
+            temp_val = 260
+        else:
+            try:
+                fb_temp = int(round(float(fb.get("temp") or 0)))
+                if 150 <= fb_temp <= 300:
+                    temp_val = fb_temp
+            except (ValueError, TypeError):
+                pass
+    if temp_val is None:
+        temp_val = 210
+
+    return {
+        "color_hex": color_hex,
+        "material": material,
+        "temp": temp_val,
+    }
+
+
 def match_spoolman_to_slots(
     ace_slots: List[Dict[str, Any]],
     spools: List[Dict[str, Any]],
@@ -6281,6 +6427,7 @@ def match_spoolman_to_slots(
     *,
     invalidated_slots_out: Optional[List[str]] = None,
     sku_map: Optional[Dict[str, int]] = None,
+    manual_slot_spools: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Tuple[List[Dict[str, Any]], int]:
     """
     Match Spoolman spools to ACE Pro slots.
@@ -6348,6 +6495,12 @@ def match_spoolman_to_slots(
                 except (ValueError, TypeError):
                     pass
 
+    manual_slot_locks = manual_slot_spools if isinstance(manual_slot_spools, dict) else {}
+
+    def _norm_lock_sku(raw_v: Any) -> str:
+        val = _clean_spoolman_str(raw_v).strip('"').strip("'").strip()
+        return "" if val.lower() in ("", "none", "null") else val.lower()
+
     for slot in ace_slots or []:
         if not isinstance(slot, dict):
             continue
@@ -6363,17 +6516,38 @@ def match_spoolman_to_slots(
             enriched.append(slot_copy)
             continue
 
+        matched_this_slot = False
+        lock_entry = manual_slot_locks.get(slot_key_str) if slot_key_str else None
+        if isinstance(lock_entry, dict):
+            try:
+                lock_sid = int(lock_entry.get("spool_id") or 0)
+            except (ValueError, TypeError):
+                lock_sid = 0
+            if lock_sid > 0 and _norm_lock_sku(slot_copy.get("sku")) == _norm_lock_sku(lock_entry.get("lock_sku")):
+                lock_hits = _dedupe_and_rank(spools_by_id.get(lock_sid, []))
+                if lock_hits:
+                    chosen_sp = lock_hits[0][0]
+                    slot_copy["spoolman"] = _build_spoolman_slot_info(
+                        chosen_sp,
+                        f"#{lock_sid}",
+                        assignment_source="manual",
+                        match_reason="manual_slot_lock",
+                        candidates=[],
+                    )
+                    matched_count += 1
+                    matched_this_slot = True
+
         slot_keys: List[str] = []
         seen_norm_keys: List[str] = []
-        for key_name in ("sku", "article_number", "code", "name"):
-            raw_k = _clean_spoolman_str(slot_copy.get(key_name))
-            nk = _norm_sku_key(raw_k)
-            if raw_k and nk and nk not in seen_norm_keys:
-                seen_norm_keys.append(nk)
-                slot_keys.append(raw_k)
+        if not matched_this_slot:
+            for key_name in ("sku", "article_number", "code", "name"):
+                raw_k = _clean_spoolman_str(slot_copy.get(key_name))
+                nk = _norm_sku_key(raw_k)
+                if raw_k and nk and nk not in seen_norm_keys:
+                    seen_norm_keys.append(nk)
+                    slot_keys.append(raw_k)
 
-        matched_this_slot = False
-        for raw_k in slot_keys:
+        for raw_k in ([] if matched_this_slot else slot_keys):
             nk = _norm_sku_key(raw_k)
             resolved: List[Tuple[Dict[str, Any], str]] = []
             via_direct_id = False
@@ -6607,6 +6781,7 @@ def enrich_ace_status_with_spoolman(
         manual_selections=manual_snapshot,
         invalidated_slots_out=invalidated_slots,
         sku_map=out.get("sku_map") if isinstance(out.get("sku_map"), dict) else None,
+        manual_slot_spools=out.get("manual_slot_spools") if isinstance(out.get("manual_slot_spools"), dict) else None,
     )
     if invalidated_slots and (connected or not should_fetch):
         pruned_any = False
@@ -14110,6 +14285,42 @@ background: transparent;
 border: 1.5px dashed currentColor;
 box-shadow: none;
 }
+.slot-swatch-ring.is-checked {
+width: 16px;
+height: 16px;
+background: #ffffff;
+color: #0f766e;
+border: 2px solid #ffffff;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+opacity: 1;
+box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.45);
+}
+.slot-swatch-ring.is-checked .ui-icon {
+width: 11px;
+height: 11px;
+stroke-width: 3;
+}
+.slot-selected-pill {
+display: inline-flex;
+align-items: center;
+gap: 3px;
+padding: 2px 7px;
+border-radius: 999px;
+background: rgba(255, 255, 255, 0.94);
+color: #0f172a;
+font-size: 10.5px;
+font-weight: 800;
+box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+white-space: nowrap;
+}
+.slot-selected-pill .ui-icon {
+width: 11px;
+height: 11px;
+stroke-width: 3;
+color: #0f766e;
+}
 .slot-color-trigger-label {
 flex: 1;
 min-width: 0;
@@ -14188,7 +14399,7 @@ border-color: var(--accent);
 }
 .slot-color-option.is-selected {
 border-color: var(--accent);
-box-shadow: inset 0 0 0 2px var(--accent);
+box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px rgba(255, 255, 255, 0.72);
 }
 .slot-opt-main {
 display: flex;
@@ -15901,6 +16112,7 @@ gcode:
 <div id="smManualSpoolDropdown" class="sm-spool-listbox" data-value="0">
 <div id="smManualSpoolMenu" class="sm-spool-listbox-inner" role="listbox"></div>
 </div>
+<div id="smManualSlotFeedback" style="display:none;margin-top:6px;font-size:11.5px;font-weight:700;padding:6px 9px;border-radius:var(--radius-sm);border:1px solid var(--border);"></div>
 <div id="smManualActiveLocks" style="margin-top:6px;font-size:11px;color:var(--muted);"></div>
 </div>
 <div class="guide-acc">
@@ -15975,6 +16187,9 @@ gcode:
 <div style="margin-bottom:14px;">
 <label for="slotEditTempInput" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:5px;" data-i18n="ui.slot_edit.temp_label">Nozzle Temp (°C)</label>
 <input type="number" id="slotEditTempInput" min="1" max="300" value="200" style="width:104px;" />
+</div>
+<div id="slotEditManualSpoolRow" style="display:none;margin-bottom:12px;padding-top:8px;border-top:1px dashed var(--border);">
+<button type="button" id="btnSlotEditManualSpool" class="subtle" style="width:100%;justify-content:center;" onclick="openManualSlotLockFromSlotEdit()">Spoolman: Manual Slot Lock (T0)…</button>
 </div>
 <div class="row" style="justify-content:space-between;align-items:center;margin:0;padding-top:8px;border-top:1px solid var(--border);">
 <button type="button" class="subtle" id="btnSlotEditEmpty" onclick="submitSlotMarkEmpty()" data-i18n="ui.slot_edit.btn_empty">Mark Empty</button>
@@ -19531,10 +19746,10 @@ class="slot-color-option${noneSel ? " is-selected" : ""}"
 style="background-color:${noneBg};color:${noneFg};"
 onclick="selectExternalSpool(null, event)">
 <span class="slot-opt-main">
-<span class="slot-swatch-ring is-empty"></span>
+${noneSel ? `<span class="slot-swatch-ring is-checked">${checkSvgHtml}</span>` : `<span class="slot-swatch-ring is-empty"></span>`}
 <span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: t("ui.modal.ext.no_tracking"), line2: t("ui.modal.ext.no_tracking_sub") })}</span>
 </span>
-<span class="slot-opt-meta">${noneSel ? checkSvgHtml : ""}</span>
+<span class="slot-opt-meta">${noneSel ? `<span class="slot-selected-pill">${checkSvgHtml}${escapeHtml(t("ui.sm_mgr.selected_badge"))}</span>` : ""}</span>
 </button>`
 ];
 sortedSpools.forEach(sp => {
@@ -19552,10 +19767,10 @@ class="slot-color-option${isSelSp ? " is-selected" : ""}"
 style="background-color:${spHex};color:${spFg};"
 onclick="selectExternalSpool(${spId}, event)">
 <span class="slot-opt-main">
-<span class="slot-swatch-ring" style="background:${spHex};"></span>
+${isSelSp ? `<span class="slot-swatch-ring is-checked">${checkSvgHtml}</span>` : `<span class="slot-swatch-ring" style="background:${spHex};"></span>`}
 <span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: sp.display_name || ("#" + spId), line2: subParts.join(" · ") })}</span>
 </span>
-<span class="slot-opt-meta">${isSelSp ? checkSvgHtml : ""}</span>
+<span class="slot-opt-meta">${isSelSp ? `<span class="slot-selected-pill">${checkSvgHtml}${escapeHtml(t("ui.sm_mgr.selected_badge"))}</span>` : ""}</span>
 </button>
 `);
 });
@@ -21460,6 +21675,9 @@ showModalFeedback("ok", okMsg);
 if (msg.sync_orca_feedback && typeof msg.sync_orca_feedback === "object") {
 showSyncOrcaFeedback(msg.sync_orca_feedback);
 }
+if (msg.sm_modal_feedback && typeof msg.sm_modal_feedback === "object") {
+showSmModalFeedback(msg.sm_modal_feedback.level || "info", msg.sm_modal_feedback.text || "");
+}
 if (msg.modal_feedback && typeof msg.modal_feedback === "object") {
 if (msg.modal_feedback.level === "error") {
 _pendingExportFileHandle = null;
@@ -21710,7 +21928,53 @@ actBadge.title = "";
 }
 }
 }
-function openSpoolmanSkuModal(focusSection) {
+function showSmModalFeedback(level, text) {
+const el = document.getElementById("smManualSlotFeedback");
+if (!el) return;
+const msg = String(text || "").trim();
+if (!msg) {
+el.style.display = "none";
+el.textContent = "";
+return;
+}
+const lvl = String(level || "info").toLowerCase();
+el.textContent = msg;
+el.style.display = "block";
+if (lvl === "ok") {
+el.style.background = "var(--ok-bg, rgba(16, 185, 129, 0.14))";
+el.style.borderColor = "var(--ok, #10b981)";
+el.style.color = "var(--ok, #059669)";
+} else if (lvl === "error") {
+el.style.background = "var(--err-bg, rgba(239, 68, 68, 0.14))";
+el.style.borderColor = "var(--err, #ef4444)";
+el.style.color = "var(--err, #dc2626)";
+} else {
+el.style.background = "var(--surface-sub)";
+el.style.borderColor = "var(--border)";
+el.style.color = "var(--fg)";
+}
+}
+function openSpoolmanSkuModal(focusSection, preselectSlot) {
+if (preselectSlot !== undefined && preselectSlot !== null && Number.isFinite(Number(preselectSlot))) {
+const slotIdx = Math.trunc(Number(preselectSlot));
+if (slotIdx >= 0 && slotIdx <= 7) {
+pickSmManualSlot(slotIdx);
+const searchEl = document.getElementById("smManualSpoolSearch");
+if (searchEl) searchEl.value = "";
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const locks = (st.manual_slot_spools && typeof st.manual_slot_spools === "object") ? st.manual_slot_spools : {};
+const curLock = locks[String(slotIdx)];
+const lockSid = curLock ? Number(curLock.spool_id || 0) : 0;
+if (lockSid > 0) {
+const choices = Array.isArray(currentState && currentState.spoolman_spools) ? currentState.spoolman_spools : [];
+const sp = choices.find(c => Number(c.spool_id) === lockSid);
+const lbl = sp ? `#${lockSid} ${sp.display_name || ""}`.trim() : `#${lockSid}`;
+pickSmManualSpool(lockSid, lbl);
+} else {
+pickSmManualSpool(0, t("ui.sm_mgr.clear_slot_opt"));
+}
+}
+}
 renderSpoolmanSkuModal();
 if (typeof renderPresetRulesModal === "function") {
 const prModEl = document.getElementById("presetMappingModal");
@@ -21724,6 +21988,8 @@ if (det) det.open = (focusSection === "setup");
 if (focusSection === "manual") {
 const el = document.getElementById("smManualSlotSection");
 if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+const sIn = document.getElementById("smManualSpoolSearch");
+if (sIn && typeof sIn.focus === "function") setTimeout(() => { try { sIn.focus(); } catch (_e) {} }, 60);
 } else if (focusSection === "active") {
 const inp = document.getElementById("smActiveSearchInput");
 if (inp) inp.focus();
@@ -21871,7 +22137,13 @@ const subLine = subLineOverride !== undefined
 ? subLineOverride
 : [`#${sid}`, c.material || "", remTxt, c.sku ? `SKU: ${c.sku}` : ""].filter(Boolean).join(" · ");
 const checkSvgHtml = `<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
-return `<button type="button" role="option" aria-selected="${isSel ? "true" : "false"}" class="slot-color-option${isSel ? " is-selected" : ""}" style="background-color:${spHex};color:${spFg};" onclick="${onClickExpr}"><span class="slot-opt-main"><span class="slot-swatch-ring" style="background:${spHex};"></span><span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: `#${sid} ${c.display_name || ""}`.trim(), line2: subLine })}</span></span><span class="slot-opt-meta">${isSel ? checkSvgHtml : ""}</span></button>`;
+const ringHtml = isSel
+? `<span class="slot-swatch-ring is-checked">${checkSvgHtml}</span>`
+: `<span class="slot-swatch-ring" style="background:${spHex};"></span>`;
+const metaHtml = isSel
+? `<span class="slot-selected-pill">${checkSvgHtml}${escapeHtml(t("ui.sm_mgr.selected_badge"))}</span>`
+: "";
+return `<button type="button" role="option" aria-selected="${isSel ? "true" : "false"}" class="slot-color-option${isSel ? " is-selected" : ""}" style="background-color:${spHex};color:${spFg};" onclick="${onClickExpr}"><span class="slot-opt-main">${ringHtml}<span class="slot-opt-name">${renderSlotDropdownLabelHtml({ line1: `#${sid} ${c.display_name || ""}`.trim(), line2: subLine })}</span></span><span class="slot-opt-meta">${metaHtml}</span></button>`;
 }
 function renderSmMapSpoolOptions() {
 const mapMenu = document.getElementById("smMapSpoolMenu");
@@ -21907,7 +22179,13 @@ const clearSel = selId === 0;
 const checkSvgHtml = `<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
 const parts = [];
 if (!q.trim()) {
-parts.push(`<button type="button" role="option" aria-selected="${clearSel ? "true" : "false"}" class="slot-color-option${clearSel ? " is-selected" : ""}" style="background-color:#475569;color:#FFFFFF;" onclick="pickSmManualSpool(0, ${clearArg}, event)"><span class="slot-opt-main"><span class="slot-swatch-ring is-empty"></span><span class="slot-opt-name">${escapeHtml(clearLbl)}</span></span><span class="slot-opt-meta">${clearSel ? checkSvgHtml : ""}</span></button>`);
+const clearRingHtml = clearSel
+? `<span class="slot-swatch-ring is-checked">${checkSvgHtml}</span>`
+: `<span class="slot-swatch-ring is-empty"></span>`;
+const clearMetaHtml = clearSel
+? `<span class="slot-selected-pill">${checkSvgHtml}${escapeHtml(t("ui.sm_mgr.selected_badge"))}</span>`
+: "";
+parts.push(`<button type="button" role="option" aria-selected="${clearSel ? "true" : "false"}" class="slot-color-option${clearSel ? " is-selected" : ""}" style="background-color:#475569;color:#FFFFFF;" onclick="pickSmManualSpool(0, ${clearArg}, event)"><span class="slot-opt-main">${clearRingHtml}<span class="slot-opt-name">${escapeHtml(clearLbl)}</span></span><span class="slot-opt-meta">${clearMetaHtml}</span></button>`);
 }
 filtered.slice(0, 120).forEach(c => {
 const sid = Number(c.spool_id);
@@ -21971,10 +22249,19 @@ renderSmMapSpoolOptions();
 }
 function pickSmManualSlot(slotIdx, evt) {
 if (evt) evt.stopPropagation();
+const idx = Math.trunc(Number(slotIdx));
 const dd = document.getElementById("smManualSlotDropdown");
 const lbl = document.getElementById("smManualSlotLabel");
-if (dd) dd.dataset.value = String(slotIdx);
-if (lbl) lbl.textContent = `T${slotIdx}`;
+if (dd) dd.dataset.value = String(idx);
+if (lbl) lbl.textContent = `T${idx}`;
+const menu = document.getElementById("smManualSlotMenu");
+if (menu && menu.querySelectorAll) {
+menu.querySelectorAll(".custom-select-option").forEach(btn => {
+const isSel = Number(btn.dataset && btn.dataset.value) === idx;
+btn.classList.toggle("is-selected", isSel);
+btn.setAttribute("aria-selected", isSel ? "true" : "false");
+});
+}
 closeAllSlotDropdowns();
 }
 function pickSmManualSpool(sid, lbl, evt) {
@@ -22015,7 +22302,10 @@ const spoolDd = document.getElementById("smManualSpoolDropdown");
 const slotIdx = Number((slotDd && slotDd.dataset && slotDd.dataset.value) || 0);
 const sid = Number((spoolDd && spoolDd.dataset && spoolDd.dataset.value) || 0);
 if (!Number.isFinite(slotIdx) || slotIdx < 0 || slotIdx > 7 || !Number.isFinite(sid) || sid < 0) return;
-sendToHost({ type: "spoolman_macro", macro: "manual_slot", slot: Math.trunc(slotIdx), spool_id: Math.trunc(sid) });
+const sInt = Math.trunc(slotIdx);
+const idInt = Math.trunc(sid);
+showSmModalFeedback("info", t("ui.sm_mgr.sending_manual_slot", { slot: sInt, id: idInt }));
+sendToHost({ type: "spoolman_macro", macro: "manual_slot", slot: sInt, spool_id: idInt });
 }
 function runSpoolmanMacro(macroName) {
 sendToHost({ type: "spoolman_macro", macro: String(macroName || "") });
@@ -22075,7 +22365,18 @@ chipWrap.innerHTML = SLOT_EDIT_MATERIAL_PRESETS.map(p => (
 }
 syncSlotEditColor(curHex, "init");
 updateSlotEditChipHighlight();
+const smRow = document.getElementById("slotEditManualSpoolRow");
+const smBtn = document.getElementById("btnSlotEditManualSpool");
+const smEnabled = !!(currentState && currentState.spoolman_status && currentState.spoolman_status.enabled) || !!String((currentState && currentState.spoolman_url) || "").trim();
+if (smRow) smRow.style.display = (smEnabled && _slotEditTool >= 0 && _slotEditTool <= 7) ? "block" : "none";
+if (smBtn) smBtn.textContent = t("ui.slot_edit.btn_manual_spool", { slot: _slotEditTool });
 openDrawer("slotEditModal");
+}
+
+function openManualSlotLockFromSlotEdit() {
+const targetSlot = _slotEditTool;
+closeDrawer("slotEditModal");
+openSpoolmanSkuModal("manual", targetSlot);
 }
 
 function syncSlotEditColor(rawVal, source) {
@@ -24650,6 +24951,8 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 "state": GLOBAL_STATE.to_dict(),
                 "log": err_msg,
             }
+            if msg_type == "spoolman_macro":
+                err_payload["sm_modal_feedback"] = {"level": "error", "text": err_msg}
             if msg_type in (
                 "postprocess_only",
                 "postprocess_and_upload",
@@ -24666,6 +24969,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
         macro = str(data.get("macro") or "").strip().lower()
         clean_sku = lambda raw: re.sub(r"[\r\n\"'\\;{}]", "", str(raw or "")).strip()
         cmd = ""
+        synced_slot_meta: Optional[Dict[str, Any]] = None
         if macro == "map_sku":
             sku = clean_sku(data.get("sku"))
             try:
@@ -24689,6 +24993,60 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             if slot_idx < 0 or slot_idx > 7 or sid < 0:
                 raise ValueError("Slot must be 0..7 and Spoolman ID >= 0.")
             cmd = f"SPOOLMAN_MANUAL_SLOT SLOT={slot_idx} ID={sid}"
+            if sid > 0:
+                with GLOBAL_STATE._lock:
+                    last_st = GLOBAL_STATE.last_ace_status if isinstance(GLOBAL_STATE.last_ace_status, dict) else {}
+                    slots_list = list(last_st.get("slots") or [])
+                    cached_spools = list(getattr(GLOBAL_STATE, "_spoolman_spools", []) or [])
+                    sp_url = SpoolmanClient.normalize_url(getattr(GLOBAL_STATE, "spoolman_url", ""))
+                if not slots_list:
+                    try:
+                        q_st = client.query_ace_status()
+                        if isinstance(q_st, dict):
+                            slots_list = list(q_st.get("slots") or [])
+                    except Exception:
+                        slots_list = []
+                cur_slot = next(
+                    (s for s in slots_list if isinstance(s, dict) and s.get("tool") == slot_idx),
+                    None,
+                )
+                if cur_slot is not None and not bool(cur_slot.get("rfid")):
+                    def _find_spool_by_id(spools_seq: List[Dict[str, Any]], target_id: int) -> Optional[Dict[str, Any]]:
+                        for sp_obj in spools_seq:
+                            if not isinstance(sp_obj, dict) or bool(sp_obj.get("archived")):
+                                continue
+                            raw_id = sp_obj.get("id")
+                            if raw_id is None or isinstance(raw_id, bool):
+                                continue
+                            try:
+                                if int(str(raw_id).strip()) == target_id:
+                                    return sp_obj
+                            except (ValueError, TypeError):
+                                continue
+                        return None
+
+                    target_spool = _find_spool_by_id(cached_spools, sid)
+                    if target_spool is None and sp_url:
+                        try:
+                            fetched_spools = SpoolmanClient(sp_url, timeout=DEFAULT_SPOOLMAN_TIMEOUT).fetch_spools()
+                            with GLOBAL_STATE._lock:
+                                GLOBAL_STATE._spoolman_spools = list(fetched_spools)
+                                GLOBAL_STATE._spoolman_cache_url = sp_url
+                                GLOBAL_STATE._spoolman_cache_ts = time.monotonic()
+                            target_spool = _find_spool_by_id(fetched_spools, sid)
+                        except Exception:
+                            target_spool = None
+                    if target_spool is not None:
+                        slot_meta = _extract_ace_slot_params_from_spool(target_spool, fallback_slot=cur_slot)
+                        client.set_slot(
+                            tool=slot_idx,
+                            color_hex=slot_meta["color_hex"],
+                            material=slot_meta["material"],
+                            temp=slot_meta["temp"],
+                            empty=False,
+                            allow_while_printing=True,
+                        )
+                        synced_slot_meta = slot_meta
         elif macro == "clear_active_spool":
             cmd = "CLEAR_ACTIVE_SPOOL"
         elif macro == "set_active_spool":
@@ -24704,10 +25062,20 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
 
         client.send_gcode(cmd, allow_while_printing=True)
         time.sleep(0.25)
-        self._send_state_and_live_status(
-            client,
-            t("host.spoolman_macro_ok", lang=GLOBAL_STATE.language, cmd=cmd),
-        )
+        if synced_slot_meta is not None:
+            ok_msg = t(
+                "host.spoolman_manual_slot_synced",
+                lang=GLOBAL_STATE.language,
+                slot=slot_idx,
+                id=sid,
+                material=synced_slot_meta["material"],
+                color=synced_slot_meta["color_hex"],
+                temp=synced_slot_meta["temp"],
+            )
+        else:
+            ok_msg = t("host.spoolman_macro_ok", lang=GLOBAL_STATE.language, cmd=cmd)
+        self._send_state_and_live_status(client, ok_msg)
+        self.post_message({"sm_modal_feedback": {"level": "ok", "text": ok_msg}})
 
     def _msg_test_spoolman(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         if "spoolman_url" in data:
