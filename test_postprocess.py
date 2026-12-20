@@ -12066,6 +12066,343 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
             self.assertEqual(res_cancel.status, plugin.orca.PluginResult.FatalError)
             self.assertEqual(events.count("create_window"), 1)
 
+    def test_host_permissions_port80_cache_and_external_spool_actions(self) -> None:
+        """Host permission builder includes bare host, PluginState caches port-80 fallback, and External Spool bar works."""
+        html_ui = plugin.ACE_PLUGIN_HTML_UI
+        self.assertIn('id="externalSpoolMainBar"', html_ui)
+        self.assertIn('id="btnExtMainUnload"', html_ui)
+        self.assertIn('id="btnExtMainLoad"', html_ui)
+
+        urls = plugin._build_host_permission_urls("http://192.0.2.55:7125/server/info", include_port80=True)
+        self.assertIn("http://192.0.2.55", urls)
+        self.assertIn("192.0.2.55", urls)
+
+        # Port-80 fallback URL is cached across get_client() calls and reset when moonraker_url changes
+        st = plugin.PluginState()
+        st.moonraker_url = "http://192.0.2.55:7125"
+        st.enable_port80_fallback = True
+        st._remember_resolved_moonraker_url("http://192.0.2.55:7125", "http://192.0.2.55")
+        c1 = st.get_client()
+        self.assertEqual(c1.active_url, "http://192.0.2.55")
+        self.assertEqual(c1.get_candidate_urls()[0], "http://192.0.2.55")
+        st.apply_dict({"moonraker_url": "http://192.0.2.77:7125"}, apply_gcode_state=False, save=False)
+        c2 = st.get_client()
+        self.assertEqual(c2.active_url, "http://192.0.2.77:7125")
+
+        # External spool actions emit expected Vanilla Klipper macros and enforce print safety
+        page = plugin.KobraS1AcePageCapability()
+        posted = []
+        page.post_message = posted.append
+        fake_client = mock.MagicMock()
+        fake_client.is_configured = True
+        fake_client.active_url = "http://192.0.2.55"
+        fake_client.query_print_stats.return_value = {"state": "standby", "is_printing": False}
+        fake_client.query_ace_status.return_value = {"slots": [], "ace_pro_enabled": False}
+        with mock.patch.object(plugin, "GLOBAL_STATE", st):
+            for act in ("load", "unload", "extrude_50", "cut_tip", "cooldown"):
+                page._msg_external_spool_action(fake_client, {"action": act})
+            sent_gcodes = [c.args[0] for c in fake_client.send_gcode.call_args_list]
+            self.assertEqual(sent_gcodes, ["LOAD_FILAMENT", "UNLOAD_FILAMENT", "INSERT_EXTRUDE_50", "M104 S0"])
+            fake_client.trigger_cut_tip.assert_called_once()
+
+            fake_client.query_ace_status.return_value = {
+                "slots": [],
+                "ace_pro_enabled": False,
+                "print_state": "printing",
+                "is_printing": True,
+            }
+            with self.assertRaises(RuntimeError):
+                page._msg_external_spool_action(fake_client, {"action": "unload", "unlock_override": False})
+
+    def test_live_flush_multiplier_query_setter_and_ui(self):
+        """Optional live flush multiplier Klipper macro detection, mid-print setter, and UI controls."""
+        client = plugin.MoonrakerClient("http://192.0.2.55:7125")
+        queried_paths = []
+
+        def fake_request(method, path, **kwargs):
+            queried_paths.append(path)
+            return {
+                "result": {
+                    "status": {
+                        "ace": {"slots": [{"status": "ready", "material": "PLA", "color": [255, 0, 0], "temp": 210}]},
+                        "print_stats": {"state": "printing"},
+                        "gcode_macro ACE_SET_PURGE_AMOUNT": {"live_multiplier": 0.75},
+                    }
+                }
+            }
+
+        with mock.patch.object(client, "_request_json", side_effect=fake_request):
+            st_norm = client.query_ace_status()
+        self.assertTrue(any("gcode_macro%20ACE_SET_PURGE_AMOUNT" in p for p in queried_paths))
+        self.assertTrue(st_norm["live_flush_multiplier_supported"])
+        self.assertEqual(st_norm["live_flush_multiplier"], 0.75)
+
+        absent_norm = client.normalize_ace_status(
+            {"ace": {"slots": []}, "print_stats": {"state": "standby"}}
+        )
+        self.assertFalse(absent_norm["live_flush_multiplier_supported"])
+        self.assertEqual(absent_norm["live_flush_multiplier"], 1.0)
+
+        with mock.patch.object(client, "send_gcode", return_value={"result": "ok"}) as mock_send:
+            res_val = client.set_live_flush_multiplier(0.8)
+        self.assertEqual(res_val, 0.8)
+        mock_send.assert_called_once_with(
+            "SET_GCODE_VARIABLE MACRO=ACE_SET_PURGE_AMOUNT VARIABLE=live_multiplier VALUE=0.80",
+            allow_while_printing=True,
+            timeout=90.0,
+        )
+
+        # send_gcode must not retry on timeout across candidate URLs (avoids double-sending during toolchange)
+        client_rt = plugin.MoonrakerClient("http://192.0.2.55:7125", enable_port80_fallback=True)
+        with mock.patch.object(plugin.urllib.request, "urlopen", side_effect=TimeoutError("timed out")) as mock_open:
+            with self.assertRaises(ConnectionError):
+                client_rt.send_gcode("SET_GCODE_VARIABLE MACRO=ACE_SET_PURGE_AMOUNT VARIABLE=live_multiplier VALUE=0.60", allow_while_printing=True, timeout=90.0)
+        self.assertEqual(mock_open.call_count, 1)
+
+        # Host message handler updates GLOBAL_STATE.last_ace_status and logs Orca base reference
+        page = plugin.KobraS1AcePageCapability()
+        posted = []
+        page.post_message = posted.append
+        st = plugin.PluginState()
+        st.last_ace_status = {"live_flush_multiplier_supported": True, "live_flush_multiplier": 1.0}
+        fake_client = mock.MagicMock()
+        fake_client.is_configured = True
+        fake_client.active_url = "http://192.0.2.55"
+        fake_client.set_live_flush_multiplier.return_value = 0.46
+        fake_client.query_ace_status.return_value = {
+            "slots": [],
+            "live_flush_multiplier_supported": True,
+            "live_flush_multiplier": 0.46,
+        }
+        with mock.patch.object(plugin, "GLOBAL_STATE", st):
+            page._msg_set_live_flush_multiplier(
+                fake_client,
+                {"multiplier": 0.46, "effective_multiplier": 0.6, "base_multiplier": 1.3},
+            )
+        fake_client.set_live_flush_multiplier.assert_called_once_with(0.46)
+        self.assertEqual(st.last_ace_status["live_flush_multiplier"], 0.46)
+        log_texts = [str(m.get("log", "")) for m in posted if isinstance(m, dict)]
+        self.assertTrue(any("0.6" in txt and "1.3" in txt and "0.46" in txt for txt in log_texts))
+
+        html = plugin.ACE_PLUGIN_HTML_UI
+        for needle in (
+            "headerLiveFlushDropdown",
+            "liveFlushMacroDetails",
+            "toggleHeaderLiveFlushDropdown",
+            "selectHeaderLiveFlush",
+            "applyCustomLiveFlush",
+            "openLiveFlushSetupInSettings",
+            "getBaseOrcaFlushMultiplier",
+            "ACE Live Flush:",
+            "_ACE_SET_PURGE_AMOUNT_BASE",
+        ):
+            self.assertIn(needle, html)
+
+    def test_remap_filament_used_mm_for_ace_check_print_tools(self) -> None:
+        """Remaps '; filament used [mm]' to physical ACE tools so ACE_CHECK_PRINT_TOOLS accepts remapped slots (e.g. T5->T2)."""
+        import re
+
+        acepro_fu_re = re.compile(r"^;\s*filament used \[mm\]\s*=\s*(.+?)\s*$", re.M)
+
+        def acepro_tools_from_summary(text: str):
+            found = acepro_fu_re.findall(text)
+            lengths = [float(v) for v in found[-1].split(",")]
+            return [idx for idx, val in enumerate(lengths) if val > 0.0]
+
+        base_lines = [
+            "; generated by OrcaSlicer 2.5.3\n",
+            "; filament_type = PLA;PLA;PLA;PLA;PLA;PLA\n",
+            "; filament_colour = #111111;#222222;#333333;#444444;#555555;#666666\n",
+            "; filament_diameter = 1.75, 1.75, 1.75, 1.75, 1.75, 1.75\n",
+            "; flush_multiplier = 1.0\n",
+            "; flush_volumes_matrix = " + ",".join("100" if i != j else "0" for i in range(6) for j in range(6)) + "\n",
+            "; flush_volumes_vector = 100,100,100,100,100,100\n",
+            "; EXECUTABLE_BLOCK_START\n",
+            "G9111 bedTemp=60 extruderTemp=220 tool=5\n",
+            "T5\n",
+            "G1 X10 Y10 E5.0\n",
+            "; EXECUTABLE_BLOCK_END\n",
+            "; filament used [mm] = 0.00, 0.00, 0.00, 0.00, 0.00, 4210.50\n",
+        ]
+
+        # Scenario 1: T5 -> T2 on 1xACE (moosbewohner bug)
+        patched_lines, _info = plugin.process_gcode(
+            base_lines,
+            tool_map={5: 2},
+            bed_leveling=True,
+            skip_purge_for_already_loaded_tool=True,
+        )
+        patched_text = "".join(patched_lines)
+        self.assertIn("G9111 bedTemp=60 extruderTemp=220 tool=2", patched_text)
+        self.assertIn("T2\n", patched_text)
+        self.assertIn("; filament used [mm] = 0.00, 0.00, 4210.50\n", patched_text)
+        self.assertEqual(acepro_tools_from_summary(patched_text), [2])
+
+        # Scenario 2: Reversibility (parse_slicer_filaments recovers original extruder 5; re-patching restores/remaps cleanly)
+        parsed = plugin.parse_slicer_filaments(patched_lines)
+        used_parsed = [f for f in parsed if f["used"]]
+        self.assertEqual([f["slicer_tool"] for f in used_parsed], [5])
+        self.assertAlmostEqual(used_parsed[0]["used_mm"], 4210.50, places=2)
+
+        repatched_t1, _ = plugin.process_gcode(patched_lines, tool_map={5: 1})
+        self.assertIn("; filament used [mm] = 0.00, 4210.50\n", "".join(repatched_t1))
+        self.assertEqual(acepro_tools_from_summary("".join(repatched_t1)), [1])
+
+        repatched_ident, _ = plugin.process_gcode(patched_lines, tool_map={5: 5})
+        self.assertIn("; filament used [mm] = 0.00, 0.00, 0.00, 0.00, 0.00, 4210.50\n", "".join(repatched_ident))
+        self.assertEqual(acepro_tools_from_summary("".join(repatched_ident)), [5])
+
+        # Scenario 3: Shared target slot accumulates lengths and clears unused source slots
+        shared_lines = [
+            "; generated by OrcaSlicer 2.5.3\n",
+            "; filament_type = PLA;PLA;PLA;PLA\n",
+            "; filament_diameter = 1.75, 1.75, 1.75, 1.75\n",
+            "; flush_multiplier = 1.0\n",
+            "; flush_volumes_matrix = " + ",".join("100" if i != j else "0" for i in range(4) for j in range(4)) + "\n",
+            "; flush_volumes_vector = 100,100,100,100\n",
+            "; EXECUTABLE_BLOCK_START\n",
+            "G9111 tool=0\n",
+            "T0\n",
+            "T3\n",
+            "; EXECUTABLE_BLOCK_END\n",
+            "; filament used [mm] = 120.50, 0.00, 0.00, 80.25\n",
+        ]
+        shared_patched, _ = plugin.process_gcode(shared_lines, tool_map={0: 2, 3: 2})
+        shared_text = "".join(shared_patched)
+        self.assertIn("; filament used [mm] = 0.00, 0.00, 200.75\n", shared_text)
+        self.assertEqual(acepro_tools_from_summary(shared_text), [2])
+
+        # Scenario 4: ace_bypass=True keeps '; filament used [mm]' unchanged
+        bypass_lines, _ = plugin.process_gcode(base_lines, tool_map={5: 2}, ace_bypass=True)
+        self.assertIn("; filament used [mm] = 0.00, 0.00, 0.00, 0.00, 0.00, 4210.50\n", "".join(bypass_lines))
+
+    def test_manual_slot_lock_matching_edit_shortcut_and_selected_feedback(self) -> None:
+        """Manual slot lock matches non-RFID and matching-SKU RFID slots, emits feedback, and renders Edit shortcut + checked pill."""
+        spools = [
+            {
+                "id": 74,
+                "remaining_weight": 741.0,
+                "filament": {
+                    "name": "Orange Basic",
+                    "material": "PETG",
+                    "color_hex": "CC8800",
+                    "vendor": {"name": "Kingroon"},
+                },
+            },
+            {
+                "id": 37,
+                "remaining_weight": 204.0,
+                "filament": {
+                    "name": "Spring Leaf",
+                    "material": "PLA",
+                    "color_hex": "89A84F",
+                    "vendor": {"name": "Anycubic"},
+                },
+            },
+        ]
+
+        # Non-RFID slot (sku="") locked with lock_sku="none" matches spool #74
+        slots = [
+            {"tool": 6, "status": "ready", "material": "PETG", "sku": ""},
+            {"tool": 3, "status": "ready", "material": "PLA", "sku": "HPL19-107"},
+        ]
+        locks = {
+            "6": {"slot": 6, "spool_id": 74, "lock_sku": "none"},
+            "3": {"slot": 3, "spool_id": 37, "lock_sku": "HPL19-107"},
+        }
+        enriched, matched = plugin.match_spoolman_to_slots(slots, spools, manual_slot_spools=locks)
+        self.assertEqual(matched, 2)
+        self.assertEqual(enriched[0]["spoolman"]["spool_id"], 74)
+        self.assertEqual(enriched[0]["spoolman"]["assignment_source"], "manual")
+        self.assertEqual(enriched[0]["spoolman"]["match_reason"], "manual_slot_lock")
+        self.assertEqual(enriched[1]["spoolman"]["spool_id"], 37)
+
+        # Different RFID spool inserted into T3 must NOT apply the stale manual lock
+        swapped_slots = [{"tool": 3, "status": "ready", "material": "PLA", "sku": "DIFFERENT-SKU"}]
+        enriched_swapped, matched_swapped = plugin.match_spoolman_to_slots(
+            swapped_slots, spools, manual_slot_spools={"3": {"slot": 3, "spool_id": 37, "lock_sku": "HPL19-107"}}
+        )
+        self.assertEqual(matched_swapped, 0)
+        self.assertNotIn("spoolman", enriched_swapped[0])
+
+        # enrich_ace_status_with_spoolman passes manual_slot_spools from ace_status through
+        st = plugin.PluginState()
+        st.spoolman_url = "http://192.0.2.55:7912"
+        st._spoolman_cache_url = st.spoolman_url
+        st._spoolman_spools = list(spools)
+        st._spoolman_cache_ts = plugin.time.monotonic()
+        ace_out = plugin.enrich_ace_status_with_spoolman(
+            {"slots": [{"tool": 6, "status": "ready", "material": "PETG", "sku": ""}], "manual_slot_spools": {"6": {"slot": 6, "spool_id": 74, "lock_sku": "none"}}},
+            st,
+            force_fetch=False,
+        )
+        self.assertEqual(ace_out["slots"][0]["spoolman"]["spool_id"], 74)
+
+        # _extract_ace_slot_params_from_spool honors explicit temp and falls back to material defaults
+        p_explicit = plugin._extract_ace_slot_params_from_spool(
+            {"id": 99, "filament": {"color_hex": "25b5c9", "material": "PLA", "settings_extruder_temp": 215}}
+        )
+        self.assertEqual(p_explicit, {"color_hex": "#25B5C9", "material": "PLA", "temp": 215})
+        p_petg_def = plugin._extract_ace_slot_params_from_spool(spools[0])
+        self.assertEqual(p_petg_def, {"color_hex": "#CC8800", "material": "PETG", "temp": 235})
+        p_pla_def = plugin._extract_ace_slot_params_from_spool(spools[1])
+        self.assertEqual(p_pla_def, {"color_hex": "#89A84F", "material": "PLA", "temp": 205})
+
+        # _msg_spoolman_macro syncs ACE_SET_SLOT BEFORE SPOOLMAN_MANUAL_SLOT for non-RFID slots
+        call_order = []
+        st.last_ace_status = {
+            "slots": [
+                {"tool": 6, "status": "ready", "material": "Unknown", "sku": "", "rfid": False},
+                {"tool": 3, "status": "ready", "material": "PLA", "sku": "HPL19-107", "rfid": True},
+            ],
+            "manual_slot_spools": locks,
+        }
+        page = plugin.KobraS1AcePageCapability()
+        posted = []
+        page.post_message = posted.append
+        fake_client = mock.MagicMock()
+        fake_client.is_configured = True
+        fake_client.active_url = "http://192.0.2.55"
+        fake_client.set_slot.side_effect = lambda **kw: call_order.append(("set_slot", kw))
+        fake_client.send_gcode.side_effect = lambda cmd, **kw: call_order.append(("send_gcode", cmd))
+        fake_client.query_ace_status.return_value = dict(st.last_ace_status)
+        with mock.patch.object(plugin, "GLOBAL_STATE", st), mock.patch.object(plugin.time, "sleep"):
+            page._msg_spoolman_macro(fake_client, {"macro": "manual_slot", "slot": 6, "spool_id": 74})
+        self.assertEqual(call_order[0][0], "set_slot")
+        self.assertEqual(
+            call_order[0][1],
+            {"tool": 6, "color_hex": "#CC8800", "material": "PETG", "temp": 235, "empty": False, "allow_while_printing": True},
+        )
+        self.assertEqual(call_order[1], ("send_gcode", "SPOOLMAN_MANUAL_SLOT SLOT=6 ID=74"))
+        fb_msgs = [m["sm_modal_feedback"] for m in posted if isinstance(m, dict) and "sm_modal_feedback" in m]
+        self.assertTrue(fb_msgs)
+        self.assertEqual(fb_msgs[-1]["level"], "ok")
+        self.assertIn("PETG", fb_msgs[-1]["text"])
+        self.assertIn("#CC8800", fb_msgs[-1]["text"])
+
+        # RFID slot (rfid=True) and clear lock (spool_id=0) must NOT call set_slot
+        fake_client.set_slot.reset_mock()
+        fake_client.send_gcode.reset_mock()
+        with mock.patch.object(plugin, "GLOBAL_STATE", st), mock.patch.object(plugin.time, "sleep"):
+            page._msg_spoolman_macro(fake_client, {"macro": "manual_slot", "slot": 3, "spool_id": 37})
+            page._msg_spoolman_macro(fake_client, {"macro": "manual_slot", "slot": 6, "spool_id": 0})
+        fake_client.set_slot.assert_not_called()
+        self.assertEqual(
+            [c.args[0] for c in fake_client.send_gcode.call_args_list],
+            ["SPOOLMAN_MANUAL_SLOT SLOT=3 ID=37", "SPOOLMAN_MANUAL_SLOT SLOT=6 ID=0"],
+        )
+
+        # UI contains Edit Slot shortcut, inline Manual Slot feedback, and selected pill/check ring
+        html = plugin.ACE_PLUGIN_HTML_UI
+        for needle in (
+            "btnSlotEditManualSpool",
+            "openManualSlotLockFromSlotEdit",
+            "smManualSlotFeedback",
+            "slot-swatch-ring is-checked",
+            "slot-selected-pill",
+        ):
+            self.assertIn(needle, html)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

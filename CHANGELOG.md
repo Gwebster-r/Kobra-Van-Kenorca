@@ -1,5 +1,57 @@
 # Changelog
 
+## v1.3.5 — Orca-Referenced Live Flush Multiplier, Always-Visible Setup Guide & Toolchange Hardening
+
+### Added
+- **OrcaSlicer Base Reference for Live Flush (`Flush: …× ▾`):** Automatically reads `; flush_multiplier` from the active sliced G-code (e.g. `1.3× (Orca)`) and scales the header readout and presets around that real Orca value while computing the exact Klipper ratio (`0.0–5.0`) under the hood.
+- **Always-Visible Header Control & Inline Setup Guide:** `Flush: …× ▾` is now always visible whenever Moonraker and ACE are online. If `[gcode_macro ACE_SET_PURGE_AMOUNT]` is not yet installed, clicking the gray badge opens a compact setup card with **Copy Klipper Macro** and **Open Setup in Settings**, recommending `spoolman_logic.cfg` (or `ace.cfg` / `printer.cfg` if not using Spoolman).
+- **Console Echo in Klipper Macro Snippet:** Updated the copyable `[gcode_macro ACE_SET_PURGE_AMOUNT]` template in **Settings → Behavior** and `USER_GUIDE.md` with an `ACE Live Flush: ...` console message whenever the live multiplier differs from `1.0`.
+
+### Fixed
+- **Mid-Toolchange HTTP Timeout & Double-Send Prevention:** `MoonrakerClient.set_live_flush_multiplier()` now uses a `90s` timeout (`timeout=90.0`) so changes sent during a running 45–60s ACE toolchange wait cleanly for Klipper's G-code queue without timing out, and `send_gcode()` disables timeout fallback retries (`retry_on_timeout=False`) to prevent duplicate G-code execution across ports.
+
+## v1.3.3 — Manual Slot Lock Fixes, Auto ACE Metadata Sync & Selection Feedback
+
+### Added
+- **Edit Slot → Manual Slot Lock Shortcut:** Added a **`Spoolman: Manual Slot Lock (T<n>)…`** button inside the **Edit Slot** modal (when Spoolman is enabled and slot is `T0–T7`) that jumps straight to **Manual Slot Lock**, pre-selects the slot and any existing lock/spool, and focuses the spool search input.
+- **Auto `ACE_SET_SLOT` Sync on Manual Slot Lock (Non-RFID):** When locking a non-RFID slot (`rfid=False`) to a Spoolman spool via `SPOOLMAN_MANUAL_SLOT`, the plugin automatically extracts **Color**, **Material**, and **Nozzle Temp** (explicit Spoolman temp or material default) and sends `ACE_SET_SLOT` *before* `SPOOLMAN_MANUAL_SLOT`, so Klipper's **Endless Spool** and `Map · Check · Send` immediately know the filament metadata without leaving it on `Unknown`. Real RFID slots and lock clears (`ID=0`) are left untouched.
+- **Inline Feedback Banner in Manual Slot Lock:** Added `#smManualSlotFeedback` (`sm_modal_feedback`) to show live sending, success (including synced material/color/temp), and error states directly inside the modal.
+- **Clear Selected State in Colored Spoolman Pickers:** The active selection across **SKU Mapping**, **Manual Slot Lock** (including `0 — Clear manual lock`), and **External Spool** pickers now shows a solid white check circle (`.slot-swatch-ring.is-checked`), a high-contrast **`✓ Selected`** / **`✓ Gewählt`** pill badge, and a double-contrast border ring.
+
+### Fixed
+- **Manual Slot Lock Display & Matching:** `enrich_ace_status_with_spoolman()` now passes `manual_slot_spools` into `match_spoolman_to_slots()` so slots locked via `SPOOLMAN_MANUAL_SLOT` immediately match and display their assigned Spoolman spool (while still guarding against stale locks if a different RFID spool is inserted).
+- **Manual Slot Dropdown Highlight:** `pickSmManualSlot()` now updates `.is-selected` and `aria-selected` on the slot selector options.
+
+## v1.3.2 — Live Flush Multiplier, Colored Spoolman Picker & `ACE_CHECK_PRINT_TOOLS` Fix
+
+### Added
+- **Live Flush Multiplier (`Flush: 1.0× ▾`, Mid-Print Adjustable):**
+  - When Klipper's `gcode_macro ACE_SET_PURGE_AMOUNT` exposes `live_multiplier`, a live **`Flush: 1.0× ▾`** dropdown appears in the header (presets `0.5×`–`2.0×` plus custom `0–3.0` input) that updates `live_multiplier` mid-print without pausing (`SET_GCODE_VARIABLE ... allow_while_printing=True`) and takes effect from the next toolchange.
+  - Automatically resets `live_multiplier` back to `1.0` when starting a new print via the plugin, and includes a collapsible setup card with status detection (`✓ Active` / `Optional — not detected`) and a copy button under **Settings → Behavior**.
+  - **Optional Klipper Macro (`printer.cfg` or included `user.cfg`):**
+    ```ini
+    [gcode_macro ACE_SET_PURGE_AMOUNT]
+    rename_existing: _ACE_SET_PURGE_AMOUNT_BASE
+    variable_live_multiplier: 1.0
+    gcode:
+      {% set mult = printer["gcode_macro ACE_SET_PURGE_AMOUNT"].live_multiplier|float %}
+      {% set p_len = (" PURGELENGTH=%.2f" % (params.PURGELENGTH|float * mult)) if 'PURGELENGTH' in params else "" %}
+      {% set p_spd = (" PURGESPEED=" ~ params.PURGESPEED) if 'PURGESPEED' in params else "" %}
+      {% set p_ins = (" INSTANCE=" ~ params.INSTANCE) if 'INSTANCE' in params else "" %}
+      _ACE_SET_PURGE_AMOUNT_BASE{p_len}{p_spd}{p_ins}
+    ```
+    Add this block to `printer.cfg` (or an included file such as `user.cfg` placed after `[ace]` / `ace*.cfg`) and run `FIRMWARE_RESTART`. Every `ACE_SET_PURGE_AMOUNT PURGELENGTH=...` command in the sliced G-code is scaled dynamically by `live_multiplier` while preserving `PURGESPEED` and `INSTANCE`.
+- **Searchable Colored Spool Lists (`Spoolman Logic`):** Replaced floating dropdowns in **Add / Update SKU Mapping** and **Manual Slot Lock** with inline search inputs and colored filament swatch listboxes matching the active spool colors.
+
+### Fixed
+- **`ACE_CHECK_PRINT_TOOLS` Refusal on Remapped Tools:** `process_gcode()` now also remaps OrcaSlicer's `; filament used [mm] = ...` summary line to the physical ACE target slots (accumulating shared slots and clearing unused source slots), with full reversibility via `@ORCA_REVERSIBLE_META` (`origFilamentUsedMm`). Prevents false `beyond the ACE tools` / empty-slot aborts when e.g. Orca filament `T5` or `T8` is mapped to physical slot `T2` or `T7`.
+
+## v1.3.1 — Host Permission Reduction & External Spool Control Bar
+
+### Added
+- **External Spool Control Bar (ACE Pro OFF):** When ACE Pro is turned off via `⏻`, a dedicated **External Spool** control bar appears in the `⚕ Kobra` tab with print-safety-guarded actions for **Load Filament** (`LOAD_FILAMENT`), **Unload Filament** (`UNLOAD_FILAMENT`), **Extrude +50mm** (`INSERT_EXTRUDE_50`), **Cut Tip** (`CUT_TIP`), and **Cooldown** (`M104 S0`), while disabling `Sync → Orca` for inactive ACE slots.
+- **Upfront Printer Host Discovery & Port-80 Fallback Cache:** Reads the active OrcaSlicer printer preset's `print_host` during `register_capabilities()`, includes bare host entries in `_build_host_permission_urls()` to reduce repeated first-run permission prompts, and caches the working port-80/7125 Moonraker URL per profile.
+
 ## v1.3.0 — OrcaSlicer Filament Sync, Backup & Transfer, Header Endless Spool & Loading UX
 
 ### Added
