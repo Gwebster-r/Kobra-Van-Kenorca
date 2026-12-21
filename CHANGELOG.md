@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.3.6 — Header Nozzle Switcher, Mapping `T<n>` Labels & Redesigned Spoolman Manager
+
+### Added
+- **Header Nozzle Diameter Switcher (`Nozzle: 0.4 mm ▾`, No Klipper Macro Needed):**
+  - Change `[extruder] nozzle_diameter` directly from the top status bar (presets `0.2`–`1.0 mm` + custom `0.1–2.0 mm`) via Moonraker's config file API (`/server/files/config/...` + `/server/files/upload` with `root=config`) and `/printer/firmware_restart`.
+  - Automatically follows `[include ...]` files from `printer.cfg` (e.g. `printer_KS1.cfg`, `user.cfg`), preserves comments and `#*# SAVE_CONFIG`, blocks during active prints, shows an in-app **FIRMWARE_RESTART confirmation dialog** before applying, and refreshes live status after restart.
+- **Physical Tool Numbers (`T<n>`) in Mapping Dropdown:** Both the target slot trigger button and dropdown options in `Map · Check · Send` now prefix physical slot numbers (e.g. `T4 · ANYCUBIC Spring Leaf`, `T2 · PETG`).
+- **Collapsible Spoolman Manager & Full-Color Spool Icons:**
+  - All 5 sections in **Spoolman Logic — SKU & Slot Manager** are now collapsible accordions (collapsed by default on open; auto-opens **Change Active Spool** from `Change Spool`, **Manual Slot** from `Edit Slot → Manual Slot` / `Manual Slot`, and **Setup Guide** from `Setup Guide`).
+  - **Setup Guide** summary now shows a live **`✓ All Setup`** (green) or **`⚠ Not Setup`** (orange) status badge even while collapsed.
+  - Clearer section naming (**Change Active Spool**, **Stored in SKU Translator**, **Add to SKU Translator**, **Manual Slot**) and unified neutral rows with a larger **`28×28 px` always-full filament spool SVG icon** across all Spoolman lists.
+
+### Fixed
+- **`upload_gcode()` Timeout Handling:** Removed undefined `retry_on_timeout` reference in `MoonrakerClient.upload_gcode()` timeout handler so upload timeouts abort cleanly without `NameError`.
+
 ## v1.3.5 — Orca-Referenced Live Flush Multiplier, Always-Visible Setup Guide & Toolchange Hardening
 
 ### Added

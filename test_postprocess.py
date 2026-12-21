@@ -1691,8 +1691,8 @@ class TestKobraS1AcePlugin(unittest.TestCase):
         self.assertIn("slot-color-trigger", html)
         self.assertIn("slot-color-menu", html)
         self.assertIn("slot-color-option", html)
-        self.assertIn("return { line1: spName, line2: matLabel };", html)
-        self.assertIn("return { line1: matLabel, line2: colorText };", html)
+        self.assertIn("return { line1: `T${tIdx} · ${spName}`, line2: matLabel };", html)
+        self.assertIn("return { line1: `T${tIdx} · ${matLabel}`, line2: colorText };", html)
 
         # Verify redundant .fil-swatch-lg was removed from .fil-target-col
         target_col_block = html.split('<div class="fil-target-col">', 1)[1].split("</div>\n          </div>", 1)[0]
@@ -7677,10 +7677,10 @@ print(JSON.stringify({ enCard, enSlot0, enSlot1, enSummary, deCard, deSlot0, mis
         self.assertNotIn("White (#FFFFFF)", out["enCard"])
         self.assertNotIn("spoolman-pill", out["enCard"])
         self.assertNotIn("850.0 g left", out["enCard"])
-        self.assertIn('<span class="slot-lbl-primary">ANYCUBIC Spring Leaf</span><span class="slot-lbl-secondary">PLA</span>', out["enCard"])
-        self.assertIn('<span class="slot-lbl-primary">PLA</span><span class="slot-lbl-secondary">Red</span>', out["enCard"])
-        self.assertIn('<span class="slot-lbl-primary">PETG</span><span class="slot-lbl-secondary">Orange</span>', out["enCard"])
-        self.assertIn('<span class="slot-lbl-primary">PLA</span><span class="slot-lbl-secondary">Green</span>', out["enCard"])
+        self.assertIn('<span class="slot-lbl-primary">T4 · ANYCUBIC Spring Leaf</span><span class="slot-lbl-secondary">PLA</span>', out["enCard"])
+        self.assertIn('<span class="slot-lbl-primary">T3 · PLA</span><span class="slot-lbl-secondary">Red</span>', out["enCard"])
+        self.assertIn('<span class="slot-lbl-primary">T2 · PETG</span><span class="slot-lbl-secondary">Orange</span>', out["enCard"])
+        self.assertIn('<span class="slot-lbl-primary">T0 · PLA</span><span class="slot-lbl-secondary">Green</span>', out["enCard"])
         self.assertNotIn("850g", out["enCard"])
         self.assertNotIn("(85%)", out["enCard"])
         self.assertIn("prediction-bar-track", out["enCard"])
@@ -7699,8 +7699,8 @@ print(JSON.stringify({ enCard, enSlot0, enSlot1, enSummary, deCard, deSlot0, mis
         self.assertNotIn("Weiß (#FFFFFF)", out["deCard"])
         self.assertNotIn("fil-card-sub", out["deCard"])
         self.assertNotIn("spoolman-pill", out["deCard"])
-        self.assertIn('<span class="slot-lbl-primary">PLA</span><span class="slot-lbl-secondary">Rot</span>', out["deCard"])
-        self.assertIn('<span class="slot-lbl-primary">PLA</span><span class="slot-lbl-secondary">Grün</span>', out["deCard"])
+        self.assertIn('<span class="slot-lbl-primary">T3 · PLA</span><span class="slot-lbl-secondary">Rot</span>', out["deCard"])
+        self.assertIn('<span class="slot-lbl-primary">T0 · PLA</span><span class="slot-lbl-secondary">Grün</span>', out["deCard"])
         self.assertIn("Grün", out["deSlot0"])
 
         # Verify mismatch card renders orange ! badge + inline red reason text with single data-tooltip (no native title)
@@ -12398,8 +12398,65 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
             "btnSlotEditManualSpool",
             "openManualSlotLockFromSlotEdit",
             "smManualSlotFeedback",
+            "smManualDetails",
+            "smSetupStatusBadge",
+            "buildFullSpoolSvg",
+            "sm-spool-row",
             "slot-swatch-ring is-checked",
             "slot-selected-pill",
+        ):
+            self.assertIn(needle, html)
+
+    def test_mapping_tool_prefix_and_nozzle_diameter_config_update(self) -> None:
+        """Mapping dropdown labels include T<n>, and nozzle_diameter updates printer.cfg/[include] safely."""
+        cfg_sample = (
+            "[stepper_x]\n"
+            "step_pin: PA0\n\n"
+            "[extruder]\n"
+            "nozzle_diameter : 0.400 # stock nozzle\n"
+            "filament_diameter: 1.750\n\n"
+            "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
+            "#*# [extruder]\n"
+            "#*# nozzle_diameter: 0.400\n"
+        )
+        patched, old_val, found = plugin._patch_nozzle_diameter_in_cfg(cfg_sample, 0.6)
+        self.assertTrue(found)
+        self.assertEqual(old_val, 0.4)
+        self.assertIn("nozzle_diameter : 0.600 # stock nozzle\n", patched)
+        # SAVE_CONFIG block must stay untouched
+        self.assertIn("#*# nozzle_diameter: 0.400\n", patched)
+
+        # Client follows [include printer_KS1.cfg], uploads to config root, and triggers FIRMWARE_RESTART
+        client = plugin.MoonrakerClient("http://192.0.2.55:7125")
+        files = {
+            "printer.cfg": "[include printer_KS1.cfg]\n",
+            "printer_KS1.cfg": cfg_sample,
+        }
+        uploaded = []
+        with mock.patch.object(client, "ensure_print_safe", return_value={}), \
+             mock.patch.object(client, "get_config_file", side_effect=lambda fn: files[fn]), \
+             mock.patch.object(client, "upload_config_file", side_effect=lambda fn, txt: uploaded.append((fn, txt)) or {}), \
+             mock.patch.object(client, "firmware_restart", return_value={}) as mock_restart:
+            res = client.set_printer_nozzle_diameter(0.6)
+        self.assertEqual(res, {"file": "printer_KS1.cfg", "old_diameter": 0.4, "new_diameter": 0.6})
+        self.assertEqual(len(uploaded), 1)
+        self.assertEqual(uploaded[0][0], "printer_KS1.cfg")
+        self.assertIn("nozzle_diameter : 0.600 # stock nozzle\n", uploaded[0][1])
+        mock_restart.assert_called_once()
+
+        # Blocks when printing
+        with mock.patch.object(client, "query_ace_status", return_value={"is_printing": True, "print_state": "printing"}):
+            with self.assertRaises(RuntimeError):
+                client.set_printer_nozzle_diameter(0.6)
+
+        html = plugin.ACE_PLUGIN_HTML_UI
+        for needle in (
+            "headerNozzleDropdown",
+            "toggleHeaderNozzleDropdown",
+            "selectHeaderNozzle",
+            "applyCustomNozzle",
+            "T${tIdx} · ${spName}",
+            "T${tIdx} · ${matLabel}",
         ):
             self.assertIn(needle, html)
 
