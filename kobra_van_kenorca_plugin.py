@@ -48,6 +48,7 @@ Features:
 import base64
 import hashlib
 import html
+import http.client
 import io
 import json
 import math
@@ -64,7 +65,7 @@ import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 try:
     import encodings.idna  # noqa: F401 - preload IDNA codec on main thread before HTTP workers start
@@ -274,7 +275,7 @@ SUPPORTED_ACE_COUNTS = ("auto", "1", "2", "3", "4")
 DEFAULT_ACE_COUNT = "auto"
 DEFAULT_PRINTER_ID = "default"
 DEFAULT_PRINTER_NAME = "Kobra S1"
-SUPPORTED_THEMES = ("auto", "dark", "light", "kobraorca")
+SUPPORTED_THEMES = ("auto", "dark", "oled", "light", "kobraorca")
 DEFAULT_THEME_MODE = "auto"
 SUPPORTED_COLOR_SCHEMES = (
     "teal",
@@ -368,6 +369,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "header.theme.auto": "Auto",
         "header.theme.light": "Light",
         "header.theme.dark": "Dark",
+        "header.theme.oled": "OLED",
         "header.theme.kobraorca": "KobraOrca",
 
 
@@ -679,7 +681,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.pred.reason_unreliable": "Prediction cannot be reliably determined.",
         "ui.settings.appearance.theme_label": "Theme Mode",
         "ui.settings.appearance.scheme_label": "Accent Color Scheme (8 Palettes)",
-        "ui.settings.appearance.note": "Accent colors adapt buttons, highlights, and status controls across Light, Dark, Auto, and KobraOrca without altering ACE filament colors.",
+        "ui.settings.appearance.note": "Accent colors adapt buttons, highlights, and status controls across Light, Dark, OLED, Auto, and KobraOrca without altering ACE filament colors.",
         "ui.settings.scheme.teal": "Orca Teal",
         "ui.settings.scheme.ocean": "Ocean Blue",
         "ui.settings.scheme.amber": "Warm Amber",
@@ -888,9 +890,11 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.preset_rules.mat_ph": "Material (e.g. PLA, PETG)",
         "ui.preset_rules.sku_ph": "SKU (optional)",
         "ui.preset_rules.nozzle_ph": "Nozzle (e.g. 0.4)",
+        "ui.preset_rules.color_ph": "Color (opt., e.g. Black, #000000)",
         "ui.preset_rules.preset_ph": "Search or select OrcaSlicer preset…",
         "ui.preset_rules.btn_add": "Add Rule",
         "ui.preset_rules.empty": "No custom preset rules yet. Smart Auto-Match and Spoolman 'orca_preset' already work automatically.",
+        "ui.preset_rules.chk_unknown_generic": "Add Generic default rules for common materials (PLA, PETG, ABS, TPU, ASA, PA, PA-CF, PC, PLA-CF, PVA)",
         "ui.preset_rules.col_match": "Match Criteria",
         "ui.preset_rules.col_preset": "OrcaSlicer Preset",
         "host.sync_orca_done": "Synced {count} ACE slot(s) to OrcaSlicer: {summary}",
@@ -903,6 +907,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.progress.reading_gcode": "Reading & calculating G-code…",
         "ui.progress.calculating": "Calculating purge & patching G-code…",
         "ui.progress.sending": "Sending to printer ({mb} MB)…",
+        "ui.progress.processing_moonraker": "Moonraker processing {mb} MB…",
         "ui.progress.starting": "Starting print on printer…",
         "ui.progress.exporting": "Preparing patched G-code export…",
         "ui.progress.done": "Done!",
@@ -1042,6 +1047,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "header.theme.auto": "Auto",
         "header.theme.light": "Hell",
         "header.theme.dark": "Dunkel",
+        "header.theme.oled": "OLED",
         "header.theme.kobraorca": "KobraOrca",
 
 
@@ -1353,7 +1359,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.pred.reason_unreliable": "Prognose nicht zuverlässig bestimmbar.",
         "ui.settings.appearance.theme_label": "Theme-Modus",
         "ui.settings.appearance.scheme_label": "Akzent-Farbschema (8 Paletten)",
-        "ui.settings.appearance.note": "Akzentfarben passen Schaltflächen, Hervorhebungen und Status-Elemente in Hell, Dunkel, Auto und KobraOrca an, ohne ACE-Filamentfarben zu verändern.",
+        "ui.settings.appearance.note": "Akzentfarben passen Schaltflächen, Hervorhebungen und Status-Elemente in Hell, Dunkel, OLED, Auto und KobraOrca an, ohne ACE-Filamentfarben zu verändern.",
         "ui.settings.scheme.teal": "Orca Teal",
         "ui.settings.scheme.ocean": "Ozeanblau",
         "ui.settings.scheme.amber": "Bernstein",
@@ -1562,9 +1568,11 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.preset_rules.mat_ph": "Material (z. B. PLA, PETG)",
         "ui.preset_rules.sku_ph": "SKU (optional)",
         "ui.preset_rules.nozzle_ph": "Düse (z. B. 0.4)",
+        "ui.preset_rules.color_ph": "Farbe (opt., z. B. Schwarz, #000000)",
         "ui.preset_rules.preset_ph": "OrcaSlicer-Preset suchen oder wählen…",
         "ui.preset_rules.btn_add": "Regel hinzufügen",
         "ui.preset_rules.empty": "Noch keine eigenen Preset-Regeln. Smart Auto-Match und Spoolman ‚orca_preset‘ funktionieren bereits automatisch.",
+        "ui.preset_rules.chk_unknown_generic": "Generic-Standardregeln für übliche Materialien anlegen (PLA, PETG, ABS, TPU, ASA, PA, PA-CF, PC, PLA-CF, PVA)",
         "ui.preset_rules.col_match": "Kriterium",
         "ui.preset_rules.col_preset": "OrcaSlicer-Preset",
         "host.sync_orca_done": "{count} ACE-Slot(s) nach OrcaSlicer synchronisiert: {summary}",
@@ -1577,6 +1585,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.progress.reading_gcode": "G-Code wird gelesen & berechnet…",
         "ui.progress.calculating": "Berechne Purge & patche G-Code…",
         "ui.progress.sending": "Sende an Drucker ({mb} MB)…",
+        "ui.progress.processing_moonraker": "Moonraker verarbeitet {mb} MB…",
         "ui.progress.starting": "Starte Druck am Drucker…",
         "ui.progress.exporting": "Bereite gepatchten G-Code-Export vor…",
         "ui.progress.done": "Fertig!",
@@ -2849,6 +2858,14 @@ def resolve_orca_filament_preset(
     slot_mat = str(slot.get("material") or sp_info.get("material") or "").strip()
     slot_mat_up = slot_mat.upper()
     slot_fam = _normalize_material_family(slot_mat_up)
+    slot_hex = rgb_to_hex(sp_info.get("color_hex") or slot.get("hex_color") or slot.get("color") or "")
+    slot_color_de = classify_german_color_name(slot_hex) if slot_hex else ""
+    slot_color_en = translate_color_name(slot_color_de, lang="en") if slot_color_de else ""
+    slot_color_names_low = {
+        nm.lower()
+        for nm in (slot_color_de, slot_color_en)
+        if nm
+    }
     noz_toks = _nozzle_tokens(active_nozzle)
 
     # Tier 1: Spoolman explicit extra field
@@ -2876,15 +2893,43 @@ def resolve_orca_filament_preset(
         r_vendor = str(rule.get("vendor") or "").strip().lower()
         r_mat = str(rule.get("material") or "").strip().upper()
         r_noz = str(rule.get("nozzle") or "").strip()
+        r_color = str(rule.get("color") or "").strip()
 
         if r_sku and r_sku != slot_sku:
             continue
         if r_vendor and (not slot_vendor or r_vendor not in slot_vendor.lower()):
             continue
+        if r_color:
+            color_ok = False
+            if re.fullmatch(r"#?[0-9a-fA-F]{6}", r_color):
+                if slot_hex:
+                    r_hex = rgb_to_hex(r_color)
+                    if r_hex == slot_hex:
+                        color_ok = True
+                    else:
+                        sr, sg, sb = hex_to_rgb(slot_hex)
+                        rr, rg, rb = hex_to_rgb(r_hex)
+                        if math.sqrt((sr - rr) ** 2 + (sg - rg) ** 2 + (sb - rb) ** 2) <= 45.0:
+                            color_ok = True
+            elif slot_color_names_low:
+                r_candidates = {
+                    r_color.lower(),
+                    translate_color_name(r_color, lang="de").lower(),
+                    translate_color_name(r_color, lang="en").lower(),
+                }
+                for rc in r_candidates:
+                    if not rc:
+                        continue
+                    if any(rc == sn or rc in sn for sn in slot_color_names_low):
+                        color_ok = True
+                        break
+            if not color_ok:
+                continue
         if r_mat:
             r_fam = _normalize_material_family(r_mat)
             mat_ok = (
                 slot_mat_up == r_mat
+                or (r_mat == "UNKNOWN" and not slot_mat_up)
                 or (slot_mat_up and r_mat in slot_mat_up)
                 or (bool(slot_fam) and bool(r_fam) and slot_fam == r_fam)
             )
@@ -2895,7 +2940,13 @@ def resolve_orca_filament_preset(
             if r_noz_toks and not any(t_n in noz_toks for t_n in r_noz_toks):
                 continue
 
-        spec = (100 if r_sku else 0) + (40 if r_vendor else 0) + (20 if r_mat else 0) + (10 if r_noz else 0)
+        spec = (
+            (100 if r_sku else 0)
+            + (40 if r_vendor else 0)
+            + (30 if r_color else 0)
+            + (20 if r_mat else 0)
+            + (10 if r_noz else 0)
+        )
         if spec > best_rule_score and spec > 0:
             best_rule_score = spec
             best_rule_preset = r_preset
@@ -2997,6 +3048,17 @@ def sync_ace_slots_to_orca_project(
                 if not color_applied:
                     tx = begin_fn(orca_slot, preset_name)
                     tx.commit()
+                if color_hex and not color_applied and fil_ns is not None:
+                    for setter_name in ("set_slot_colour", "set_slot_color", "set_filament_colour"):
+                        setter_fn = getattr(fil_ns, setter_name, None)
+                        if not callable(setter_fn):
+                            continue
+                        try:
+                            setter_fn(orca_slot, color_hex)
+                            color_applied = True
+                            break
+                        except Exception:
+                            continue
                 synced.append(
                     {
                         "tool": tool_idx,
@@ -5954,8 +6016,9 @@ class MoonrakerClient:
         filename: str,
         gcode_content: str,
         start_print: bool = False,
+        progress_cb: Optional[Callable[[int, int], None]] = None,
     ) -> Dict[str, Any]:
-        """Upload patched G-code to Moonraker `/server/files/upload` via Multipart-POST."""
+        """Upload patched G-code to Moonraker `/server/files/upload` via streamed Multipart-POST."""
         if not self.is_configured:
             raise ConnectionError("Moonraker URL is not configured")
         if start_print:
@@ -5966,33 +6029,92 @@ class MoonrakerClient:
             content_bytes=content_bytes,
             start_print=start_print,
         )
+        total_bytes = len(body)
+        chunk_size = 65536
+        upload_timeout = max(self.timeout, 300.0)
         last_error: Optional[Exception] = None
+
+        def _notify_progress(sent_bytes: int) -> None:
+            if progress_cb is None:
+                return
+            try:
+                progress_cb(sent_bytes, total_bytes)
+            except Exception:
+                pass
 
         for base in self.get_candidate_urls():
             url = f"{base}/server/files/upload"
+            parsed_url = urllib.parse.urlsplit(url)
+            host = parsed_url.hostname or ""
+            is_https = parsed_url.scheme.lower() == "https"
+            port = parsed_url.port or (443 if is_https else 80)
+            req_path = parsed_url.path or "/server/files/upload"
+            if parsed_url.query:
+                req_path = f"{req_path}?{parsed_url.query}"
+
             headers = self._headers(content_type=content_type)
-            headers["Content-Length"] = str(len(body))
-            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            headers["Content-Length"] = str(total_bytes)
+            conn: Optional[http.client.HTTPConnection] = None
             try:
-                with urllib.request.urlopen(req, timeout=max(self.timeout, 30.0)) as resp:
+                conn = (
+                    http.client.HTTPSConnection(host, port, timeout=upload_timeout)
+                    if is_https
+                    else http.client.HTTPConnection(host, port, timeout=upload_timeout)
+                )
+                conn.putrequest("POST", req_path)
+                for hk, hv in headers.items():
+                    conn.putheader(hk, hv)
+                conn.endheaders()
+
+                view = memoryview(body)
+                sent = 0
+                last_emit = 0.0
+                _notify_progress(0)
+                while sent < total_bytes:
+                    end = min(sent + chunk_size, total_bytes)
+                    conn.send(view[sent:end])
+                    sent = end
+                    now = time.monotonic()
+                    if sent >= total_bytes or (now - last_emit) >= 0.25:
+                        last_emit = now
+                        _notify_progress(sent)
+
+                resp = conn.getresponse()
+                raw = resp.read()
+                if resp.status >= 400:
                     self.active_url = base
-                    raw = resp.read()
-                    if not raw:
-                        return {"result": {"item": {"path": filename}, "print_started": start_print}}
-                    return json.loads(raw.decode("utf-8", errors="replace"))
-            except urllib.error.HTTPError as exc:
-                self.active_url = base
-                err_detail = self._extract_http_error_detail(exc)
-                if exc.code == 403:
-                    raise RuntimeError(
-                        t(
-                            "moonraker.upload_403",
-                            lang=GLOBAL_STATE.language,
-                            detail=err_detail,
+                    raw_text = raw.decode("utf-8", errors="replace").strip()
+                    err_detail = raw_text or str(resp.reason or "")
+                    if raw_text:
+                        try:
+                            err_obj = json.loads(raw_text)
+                            if isinstance(err_obj, dict):
+                                err_field = err_obj.get("error")
+                                if isinstance(err_field, dict) and err_field.get("message"):
+                                    err_detail = str(err_field["message"])
+                                elif isinstance(err_field, str) and err_field.strip():
+                                    err_detail = err_field.strip()
+                                elif err_obj.get("message"):
+                                    err_detail = str(err_obj["message"])
+                        except Exception:
+                            pass
+                    if resp.status == 403:
+                        raise RuntimeError(
+                            t(
+                                "moonraker.upload_403",
+                                lang=GLOBAL_STATE.language,
+                                detail=err_detail,
+                            )
                         )
-                    ) from exc
-                raise RuntimeError(f"Moonraker upload HTTP {exc.code}: {err_detail}") from exc
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                    raise RuntimeError(f"Moonraker upload HTTP {resp.status}: {err_detail}")
+
+                self.active_url = base
+                if not raw:
+                    return {"result": {"item": {"path": filename}, "print_started": start_print}}
+                return json.loads(raw.decode("utf-8", errors="replace"))
+            except RuntimeError:
+                raise
+            except (http.client.HTTPException, urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_error = exc
                 is_timeout = (
                     isinstance(exc, TimeoutError)
@@ -6002,6 +6124,12 @@ class MoonrakerClient:
                 if is_timeout:
                     break
                 continue
+            finally:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
 
         raise ConnectionError(
             f"Failed to upload G-code to Moonraker ({', '.join(self.get_candidate_urls())}): {last_error}"
@@ -6962,7 +7090,7 @@ def enrich_ace_status_with_spoolman(
         return out
 
     spools = cached_spools
-    connected = bool(cached_spools and cached_ts > 0.0)
+    connected = bool(cached_ts > 0.0)
     err_msg = ""
     now = time.monotonic()
     should_fetch = force_fetch or cached_url != sp_url or (now - cached_ts) > 15.0 or cached_ts <= 0.0
@@ -6980,6 +7108,9 @@ def enrich_ace_status_with_spoolman(
         except Exception as exc:
             connected = False
             err_msg = str(exc)
+            with st._lock:
+                if expected_epoch is None or getattr(st, "profile_epoch", 0) == expected_epoch:
+                    st._spoolman_cache_ts = 0.0
 
     invalidated_slots: List[str] = []
     enriched_slots, matched_count = match_spoolman_to_slots(
@@ -8042,7 +8173,7 @@ class PluginState:
         color_scheme: Any = None,
         save: bool = True,
     ) -> Tuple[str, str]:
-        """Update theme_mode (`auto`|`dark`|`light`|`kobraorca`) and/or color_scheme cleanly and persist."""
+        """Update theme_mode (`auto`|`dark`|`oled`|`light`|`kobraorca`) and/or color_scheme cleanly and persist."""
         with self._lock:
             if theme_mode is not None:
                 tm = str(theme_mode).strip().lower()
@@ -9132,6 +9263,7 @@ class PluginState:
                             "material": str(item.get("material") or "").strip(),
                             "sku": str(item.get("sku") or "").strip(),
                             "nozzle": str(item.get("nozzle") or "").strip(),
+                            "color": str(item.get("color") or "").strip(),
                             "preset": preset_val,
                         }
                     )
@@ -13030,6 +13162,9 @@ ACE_PLUGIN_HTML_UI = """<!DOCTYPE html>
 --info: #4db6ac;
 --info-bg: rgba(0, 150, 136, 0.16);
 --accent-soft: rgba(0, 150, 136, 0.16);
+--btn-sec-bg: rgba(0, 150, 136, 0.16);
+--btn-sec-hover: rgba(0, 150, 136, 0.28);
+--btn-sec-border: rgba(77, 182, 172, 0.36);
 --radius: 6px;
 --radius-sm: 4px;
 }
@@ -13071,6 +13206,9 @@ html[data-resolved="light"] {
 --info: #00796b;
 --info-bg: rgba(0, 150, 136, 0.12);
 --accent-soft: rgba(0, 150, 136, 0.12);
+--btn-sec-bg: rgba(0, 121, 107, 0.10);
+--btn-sec-hover: rgba(0, 121, 107, 0.18);
+--btn-sec-border: rgba(0, 121, 107, 0.32);
 }
 html[data-theme="dark"] {
 --bg: #262928;
@@ -13104,6 +13242,45 @@ html[data-theme="dark"] {
 --info: #4db6ac;
 --info-bg: rgba(0, 150, 136, 0.16);
 --accent-soft: rgba(0, 150, 136, 0.16);
+--btn-sec-bg: rgba(0, 150, 136, 0.16);
+--btn-sec-hover: rgba(0, 150, 136, 0.28);
+--btn-sec-border: rgba(77, 182, 172, 0.36);
+}
+html[data-theme="oled"] {
+--bg: #000000;
+--bg-deep: #000000;
+--surface: #000000;
+--surface-card: #040404;
+--surface-2: #000000;
+--surface-sub: #0a0a0a;
+--surface-3: #101010;
+--surface-input: #050505;
+--input-bg: #050505;
+--surface-hover: #141414;
+--surface-panel: #000000;
+--log-bg: #000000;
+--border: #24282b;
+--fg: #f3f5f4;
+--text: #f3f5f4;
+--muted: #98a29e;
+--accent: #009688;
+--accent-hover: #00a696;
+--accent-active: #00796b;
+--accent-fg: #ffffff;
+--badge-ok-bg: rgba(0, 150, 136, 0.18);
+--badge-ok-fg: #00a696;
+--badge-ok-border: rgba(0, 150, 136, 0.42);
+--tooltip-bg: rgba(0, 0, 0, 0.98);
+--tooltip-fg: #f3f5f4;
+--tooltip-shadow: 0 8px 24px rgba(0, 0, 0, 0.90);
+--ok: #00a696;
+--ok-bg: rgba(0, 150, 136, 0.18);
+--info: #4db6ac;
+--info-bg: rgba(0, 150, 136, 0.18);
+--accent-soft: rgba(0, 150, 136, 0.18);
+--btn-sec-bg: rgba(0, 150, 136, 0.16);
+--btn-sec-hover: rgba(0, 150, 136, 0.28);
+--btn-sec-border: rgba(77, 182, 172, 0.36);
 }
 html[data-theme="light"] {
 --bg: #f3f4f6;
@@ -13137,6 +13314,9 @@ html[data-theme="light"] {
 --info: #00796b;
 --info-bg: rgba(0, 150, 136, 0.12);
 --accent-soft: rgba(0, 150, 136, 0.12);
+--btn-sec-bg: rgba(0, 121, 107, 0.10);
+--btn-sec-hover: rgba(0, 121, 107, 0.18);
+--btn-sec-border: rgba(0, 121, 107, 0.32);
 }
 html[data-scheme="teal"] {
 --accent: #009688;
@@ -13146,6 +13326,14 @@ html[data-scheme="teal"] {
 --accent-soft: rgba(0, 150, 136, 0.16);
 --info: #4db6ac;
 --info-bg: rgba(0, 150, 136, 0.16);
+--ok: #00a696;
+--ok-bg: rgba(0, 150, 136, 0.16);
+--badge-ok-bg: rgba(0, 150, 136, 0.16);
+--badge-ok-fg: #00a696;
+--badge-ok-border: rgba(0, 150, 136, 0.36);
+--btn-sec-bg: rgba(0, 150, 136, 0.18);
+--btn-sec-hover: rgba(0, 150, 136, 0.30);
+--btn-sec-border: rgba(77, 182, 172, 0.38);
 }
 html[data-resolved="light"][data-scheme="teal"] {
 --accent: #00796b;
@@ -13155,6 +13343,14 @@ html[data-resolved="light"][data-scheme="teal"] {
 --accent-soft: rgba(0, 121, 107, 0.12);
 --info: #00796b;
 --info-bg: rgba(0, 121, 107, 0.12);
+--ok: #00796b;
+--ok-bg: rgba(0, 121, 107, 0.12);
+--badge-ok-bg: rgba(0, 121, 107, 0.12);
+--badge-ok-fg: #00796b;
+--badge-ok-border: rgba(0, 121, 107, 0.32);
+--btn-sec-bg: rgba(0, 121, 107, 0.10);
+--btn-sec-hover: rgba(0, 121, 107, 0.18);
+--btn-sec-border: rgba(0, 121, 107, 0.34);
 }
 html[data-scheme="ocean"] {
 --accent: #2563eb;
@@ -13164,6 +13360,14 @@ html[data-scheme="ocean"] {
 --accent-soft: rgba(37, 99, 235, 0.18);
 --info: #60a5fa;
 --info-bg: rgba(37, 99, 235, 0.18);
+--ok: #60a5fa;
+--ok-bg: rgba(37, 99, 235, 0.18);
+--badge-ok-bg: rgba(37, 99, 235, 0.18);
+--badge-ok-fg: #93c5fd;
+--badge-ok-border: rgba(96, 165, 250, 0.42);
+--btn-sec-bg: rgba(37, 99, 235, 0.20);
+--btn-sec-hover: rgba(37, 99, 235, 0.32);
+--btn-sec-border: rgba(96, 165, 250, 0.40);
 }
 html[data-resolved="light"][data-scheme="ocean"] {
 --accent: #1d4ed8;
@@ -13173,6 +13377,14 @@ html[data-resolved="light"][data-scheme="ocean"] {
 --accent-soft: rgba(29, 78, 216, 0.12);
 --info: #1d4ed8;
 --info-bg: rgba(29, 78, 216, 0.12);
+--ok: #1d4ed8;
+--ok-bg: rgba(29, 78, 216, 0.12);
+--badge-ok-bg: rgba(29, 78, 216, 0.12);
+--badge-ok-fg: #1d4ed8;
+--badge-ok-border: rgba(29, 78, 216, 0.34);
+--btn-sec-bg: rgba(29, 78, 216, 0.10);
+--btn-sec-hover: rgba(29, 78, 216, 0.18);
+--btn-sec-border: rgba(29, 78, 216, 0.34);
 }
 html[data-scheme="amber"] {
 --accent: #d97706;
@@ -13182,6 +13394,14 @@ html[data-scheme="amber"] {
 --accent-soft: rgba(217, 119, 6, 0.18);
 --info: #fbbf24;
 --info-bg: rgba(217, 119, 6, 0.18);
+--ok: #fbbf24;
+--ok-bg: rgba(217, 119, 6, 0.18);
+--badge-ok-bg: rgba(217, 119, 6, 0.18);
+--badge-ok-fg: #fcd34d;
+--badge-ok-border: rgba(251, 191, 36, 0.42);
+--btn-sec-bg: rgba(217, 119, 6, 0.20);
+--btn-sec-hover: rgba(217, 119, 6, 0.32);
+--btn-sec-border: rgba(251, 191, 36, 0.40);
 }
 html[data-resolved="light"][data-scheme="amber"] {
 --accent: #b45309;
@@ -13191,6 +13411,14 @@ html[data-resolved="light"][data-scheme="amber"] {
 --accent-soft: rgba(180, 83, 9, 0.12);
 --info: #b45309;
 --info-bg: rgba(180, 83, 9, 0.12);
+--ok: #b45309;
+--ok-bg: rgba(180, 83, 9, 0.12);
+--badge-ok-bg: rgba(180, 83, 9, 0.12);
+--badge-ok-fg: #b45309;
+--badge-ok-border: rgba(180, 83, 9, 0.34);
+--btn-sec-bg: rgba(180, 83, 9, 0.10);
+--btn-sec-hover: rgba(180, 83, 9, 0.18);
+--btn-sec-border: rgba(180, 83, 9, 0.34);
 }
 html[data-scheme="coral"] {
 --accent: #e11d48;
@@ -13200,6 +13428,14 @@ html[data-scheme="coral"] {
 --accent-soft: rgba(225, 29, 72, 0.18);
 --info: #fb7185;
 --info-bg: rgba(225, 29, 72, 0.18);
+--ok: #fb7185;
+--ok-bg: rgba(225, 29, 72, 0.18);
+--badge-ok-bg: rgba(225, 29, 72, 0.18);
+--badge-ok-fg: #fda4af;
+--badge-ok-border: rgba(251, 113, 133, 0.42);
+--btn-sec-bg: rgba(225, 29, 72, 0.20);
+--btn-sec-hover: rgba(225, 29, 72, 0.32);
+--btn-sec-border: rgba(251, 113, 133, 0.40);
 }
 html[data-resolved="light"][data-scheme="coral"] {
 --accent: #be123c;
@@ -13209,6 +13445,14 @@ html[data-resolved="light"][data-scheme="coral"] {
 --accent-soft: rgba(190, 18, 60, 0.12);
 --info: #be123c;
 --info-bg: rgba(190, 18, 60, 0.12);
+--ok: #be123c;
+--ok-bg: rgba(190, 18, 60, 0.12);
+--badge-ok-bg: rgba(190, 18, 60, 0.12);
+--badge-ok-fg: #be123c;
+--badge-ok-border: rgba(190, 18, 60, 0.34);
+--btn-sec-bg: rgba(190, 18, 60, 0.10);
+--btn-sec-hover: rgba(190, 18, 60, 0.18);
+--btn-sec-border: rgba(190, 18, 60, 0.34);
 }
 html[data-scheme="forest"] {
 --accent: #16a34a;
@@ -13218,6 +13462,14 @@ html[data-scheme="forest"] {
 --accent-soft: rgba(22, 163, 74, 0.18);
 --info: #4ade80;
 --info-bg: rgba(22, 163, 74, 0.18);
+--ok: #4ade80;
+--ok-bg: rgba(22, 163, 74, 0.18);
+--badge-ok-bg: rgba(22, 163, 74, 0.18);
+--badge-ok-fg: #86efac;
+--badge-ok-border: rgba(74, 222, 128, 0.42);
+--btn-sec-bg: rgba(22, 163, 74, 0.20);
+--btn-sec-hover: rgba(22, 163, 74, 0.32);
+--btn-sec-border: rgba(74, 222, 128, 0.40);
 }
 html[data-resolved="light"][data-scheme="forest"] {
 --accent: #15803d;
@@ -13227,6 +13479,14 @@ html[data-resolved="light"][data-scheme="forest"] {
 --accent-soft: rgba(21, 128, 61, 0.12);
 --info: #15803d;
 --info-bg: rgba(21, 128, 61, 0.12);
+--ok: #15803d;
+--ok-bg: rgba(21, 128, 61, 0.12);
+--badge-ok-bg: rgba(21, 128, 61, 0.12);
+--badge-ok-fg: #15803d;
+--badge-ok-border: rgba(21, 128, 61, 0.34);
+--btn-sec-bg: rgba(21, 128, 61, 0.10);
+--btn-sec-hover: rgba(21, 128, 61, 0.18);
+--btn-sec-border: rgba(21, 128, 61, 0.34);
 }
 html[data-scheme="violet"] {
 --accent: #7c3aed;
@@ -13236,6 +13496,14 @@ html[data-scheme="violet"] {
 --accent-soft: rgba(124, 58, 237, 0.18);
 --info: #a78bfa;
 --info-bg: rgba(124, 58, 237, 0.18);
+--ok: #a78bfa;
+--ok-bg: rgba(124, 58, 237, 0.18);
+--badge-ok-bg: rgba(124, 58, 237, 0.18);
+--badge-ok-fg: #c4b5fd;
+--badge-ok-border: rgba(167, 139, 250, 0.44);
+--btn-sec-bg: rgba(124, 58, 237, 0.22);
+--btn-sec-hover: rgba(124, 58, 237, 0.34);
+--btn-sec-border: rgba(167, 139, 250, 0.42);
 }
 html[data-resolved="light"][data-scheme="violet"] {
 --accent: #6d28d9;
@@ -13245,6 +13513,14 @@ html[data-resolved="light"][data-scheme="violet"] {
 --accent-soft: rgba(109, 40, 217, 0.12);
 --info: #6d28d9;
 --info-bg: rgba(109, 40, 217, 0.12);
+--ok: #6d28d9;
+--ok-bg: rgba(109, 40, 217, 0.12);
+--badge-ok-bg: rgba(109, 40, 217, 0.12);
+--badge-ok-fg: #6d28d9;
+--badge-ok-border: rgba(109, 40, 217, 0.34);
+--btn-sec-bg: rgba(109, 40, 217, 0.10);
+--btn-sec-hover: rgba(109, 40, 217, 0.18);
+--btn-sec-border: rgba(109, 40, 217, 0.34);
 }
 html[data-scheme="cyan"] {
 --accent: #0891b2;
@@ -13254,6 +13530,14 @@ html[data-scheme="cyan"] {
 --accent-soft: rgba(8, 145, 178, 0.18);
 --info: #22d3ee;
 --info-bg: rgba(8, 145, 178, 0.18);
+--ok: #22d3ee;
+--ok-bg: rgba(8, 145, 178, 0.18);
+--badge-ok-bg: rgba(8, 145, 178, 0.18);
+--badge-ok-fg: #67e8f9;
+--badge-ok-border: rgba(34, 211, 238, 0.42);
+--btn-sec-bg: rgba(8, 145, 178, 0.20);
+--btn-sec-hover: rgba(8, 145, 178, 0.32);
+--btn-sec-border: rgba(34, 211, 238, 0.40);
 }
 html[data-resolved="light"][data-scheme="cyan"] {
 --accent: #0e7490;
@@ -13263,6 +13547,14 @@ html[data-resolved="light"][data-scheme="cyan"] {
 --accent-soft: rgba(14, 116, 144, 0.12);
 --info: #0e7490;
 --info-bg: rgba(14, 116, 144, 0.12);
+--ok: #0e7490;
+--ok-bg: rgba(14, 116, 144, 0.12);
+--badge-ok-bg: rgba(14, 116, 144, 0.12);
+--badge-ok-fg: #0e7490;
+--badge-ok-border: rgba(14, 116, 144, 0.34);
+--btn-sec-bg: rgba(14, 116, 144, 0.10);
+--btn-sec-hover: rgba(14, 116, 144, 0.18);
+--btn-sec-border: rgba(14, 116, 144, 0.34);
 }
 html[data-scheme="graphite"] {
 --accent: #64748b;
@@ -13272,6 +13564,14 @@ html[data-scheme="graphite"] {
 --accent-soft: rgba(148, 163, 184, 0.18);
 --info: #cbd5e1;
 --info-bg: rgba(148, 163, 184, 0.18);
+--ok: #cbd5e1;
+--ok-bg: rgba(148, 163, 184, 0.18);
+--badge-ok-bg: rgba(148, 163, 184, 0.18);
+--badge-ok-fg: #e2e8f0;
+--badge-ok-border: rgba(148, 163, 184, 0.42);
+--btn-sec-bg: rgba(100, 116, 139, 0.24);
+--btn-sec-hover: rgba(100, 116, 139, 0.36);
+--btn-sec-border: rgba(148, 163, 184, 0.40);
 }
 html[data-resolved="light"][data-scheme="graphite"] {
 --accent: #334155;
@@ -13281,6 +13581,14 @@ html[data-resolved="light"][data-scheme="graphite"] {
 --accent-soft: rgba(51, 65, 85, 0.12);
 --info: #334155;
 --info-bg: rgba(51, 65, 85, 0.12);
+--ok: #334155;
+--ok-bg: rgba(51, 65, 85, 0.12);
+--badge-ok-bg: rgba(51, 65, 85, 0.12);
+--badge-ok-fg: #334155;
+--badge-ok-border: rgba(51, 65, 85, 0.34);
+--btn-sec-bg: rgba(51, 65, 85, 0.10);
+--btn-sec-hover: rgba(51, 65, 85, 0.18);
+--btn-sec-border: rgba(51, 65, 85, 0.34);
 }
 html[data-theme="kobraorca"],
 html[data-theme="kobraorca"][data-scheme] {
@@ -13312,6 +13620,9 @@ html[data-theme="kobraorca"][data-scheme] {
 --badge-ok-border: rgba(34, 211, 238, 0.42);
 --info: #22d3ee;
 --info-bg: rgba(24, 182, 201, 0.16);
+--btn-sec-bg: rgba(24, 182, 201, 0.16);
+--btn-sec-hover: rgba(24, 182, 201, 0.28);
+--btn-sec-border: rgba(34, 211, 238, 0.36);
 --warn: #e5b54f;
 --warn-bg: rgba(229, 181, 79, 0.16);
 --warn-fg: #f0c96b;
@@ -13611,7 +13922,7 @@ border-radius: var(--radius-sm);
 padding: 2px;
 gap: 2px;
 }
-.segmented button {
+html body .segmented button {
 border: 0;
 background: transparent;
 color: var(--muted);
@@ -13621,7 +13932,11 @@ font-weight: 600;
 border-radius: var(--radius-sm);
 cursor: pointer;
 }
-.segmented button.active {
+html body .segmented button:hover {
+background: var(--surface-hover);
+color: var(--fg);
+}
+html body .segmented button.active {
 background: var(--accent);
 color: var(--accent-fg);
 }
@@ -13668,7 +13983,7 @@ background: var(--danger-bg);
 border-color: var(--danger);
 color: var(--danger-fg);
 }
-.safety-unlock-btn {
+html body .safety-unlock-btn {
 padding: 2px 8px;
 font-size: 11px;
 font-weight: 700;
@@ -13678,7 +13993,7 @@ color: var(--fg);
 border: 1px solid var(--warn);
 cursor: pointer;
 }
-.safety-banner.is-unlocked .safety-unlock-btn {
+html body .safety-banner.is-unlocked .safety-unlock-btn {
 border-color: var(--danger);
 color: var(--danger-fg);
 background: var(--danger-bg);
@@ -13762,14 +14077,14 @@ outline: none;
 border-color: var(--accent);
 }
 input[type="number"] { width: 68px; }
-button {
+html body button {
 display: inline-flex;
 align-items: center;
 justify-content: center;
 gap: 5px;
-background: var(--surface-sub);
+background: var(--btn-sec-bg, var(--surface-sub));
 color: var(--fg);
-border: 1px solid var(--border);
+border: 1px solid var(--btn-sec-border, var(--border));
 border-radius: var(--radius-sm);
 padding: 5px 10px;
 cursor: pointer;
@@ -13779,31 +14094,32 @@ font-family: var(--font);
 transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
 white-space: nowrap;
 }
-button:hover { background: var(--surface-hover); border-color: var(--accent); }
-button.primary {
+html body button:hover { background: var(--btn-sec-hover, var(--surface-hover)); border-color: var(--accent); }
+html body button.primary {
 background: var(--accent);
 color: var(--accent-fg);
 border-color: var(--accent);
 }
-button.primary:hover {
+html body button.primary:hover {
 background: var(--accent-hover, #00a696);
 border-color: var(--accent-hover, #00a696);
 }
-button.primary:active {
+html body button.primary:active {
 background: var(--accent-active, #00796b);
 border-color: var(--accent-active, #00796b);
 }
-button.is-original {
+html body button.is-original {
 border-color: var(--accent);
 background: var(--accent-soft);
 color: var(--fg);
 }
-button.warn { border-color: var(--warn); color: var(--warn); }
-button.warn:hover { background: var(--warn-bg); border-color: var(--warn); }
-button.danger { border-color: var(--danger); color: var(--danger); }
-button.danger:hover { background: var(--danger-bg); border-color: var(--danger); }
-button.subtle { padding: 4px 8px; font-size: 11px; color: var(--muted); }
-button:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
+html body button.warn { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+html body button.warn:hover { background: rgba(245, 158, 11, 0.24); border-color: var(--warn); }
+html body button.danger { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+html body button.danger:hover { background: rgba(239, 68, 68, 0.26); border-color: var(--danger); }
+html body button.subtle { padding: 4px 8px; font-size: 11px; background: var(--surface-sub); border-color: var(--border); color: var(--muted); }
+html body button.subtle:hover { background: var(--surface-hover); border-color: var(--accent); color: var(--fg); }
+html body button:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
 .divider { border: 0; border-top: 1px solid var(--border); margin: 8px 0; }
 .badge {
 display: inline-flex;
@@ -13815,7 +14131,7 @@ font-size: 11px;
 font-weight: 600;
 white-space: nowrap;
 }
-.badge.ready, .badge.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid rgba(0, 150, 136, 0.32); }
+.badge.ready, .badge.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--badge-ok-border, rgba(0, 150, 136, 0.32)); }
 .badge.loaded { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
 .badge.empty { background: var(--surface-sub); color: var(--muted); border: 1px solid var(--border); }
 .badge.drying, .badge.warn { background: var(--warn-bg); color: var(--warn); }
@@ -13974,25 +14290,25 @@ flex-shrink: 0;
 }
 .slot-meta { font-size: 11px; color: var(--muted); }
 .slot-actions { display: flex; gap: 5px; flex-wrap: wrap; margin-top: auto; padding-top: 5px; border-top: 1px solid var(--border); }
-.slot-actions button { flex: 1; padding: 4px 6px; font-size: 11px; min-width: 44px; }
-.slot-actions button.btn-full-unload {
+html body .slot-actions button { flex: 1; padding: 4px 6px; font-size: 11px; min-width: 44px; }
+html body .slot-actions button.btn-full-unload {
 background: rgba(220, 38, 38, 0.15);
 color: var(--danger);
 border-color: rgba(220, 38, 38, 0.45);
 font-weight: 600;
 }
-.slot-actions button.btn-full-unload:hover:not(:disabled) {
+html body .slot-actions button.btn-full-unload:hover:not(:disabled) {
 background: rgba(220, 38, 38, 0.26);
 border-color: var(--danger);
 }
-.slot-actions button.btn-assist-on {
+html body .slot-actions button.btn-assist-on {
 background: var(--ok-bg);
 color: var(--ok);
 border-color: var(--badge-ok-border);
 font-weight: 700;
 box-shadow: 0 0 8px var(--ok-bg);
 }
-.slot-actions button.btn-assist-on:hover:not(:disabled) {
+html body .slot-actions button.btn-assist-on:hover:not(:disabled) {
 background: var(--accent-soft);
 border-color: var(--ok);
 }
@@ -14199,10 +14515,10 @@ transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
 border-color: var(--accent);
 background: rgba(31, 34, 33, 0.98);
 }
-.thumb-mode-badge.is-original {
+html body .thumb-mode-badge.is-original {
 border-color: var(--accent);
-background: rgba(0, 121, 107, 0.92);
-color: #ffffff;
+background: var(--accent);
+color: var(--accent-fg);
 }
 html[data-resolved="light"] .thumb-mode-badge {
 border-color: rgba(38, 41, 40, 0.28);
@@ -14210,10 +14526,10 @@ background: rgba(38, 41, 40, 0.86);
 color: #ffffff;
 box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
 }
-html[data-resolved="light"] .thumb-mode-badge.is-original {
-border-color: #00796b;
-background: rgba(0, 121, 107, 0.94);
-color: #ffffff;
+html[data-resolved="light"] body .thumb-mode-badge.is-original {
+border-color: var(--accent);
+background: var(--accent);
+color: var(--accent-fg);
 }
 .thumb-zoom-badge {
 position: absolute;
@@ -14446,7 +14762,7 @@ position: relative;
 width: 100%;
 min-width: 0;
 }
-.slot-color-trigger {
+html body .slot-color-trigger {
 width: 100%;
 display: flex;
 align-items: center;
@@ -14466,8 +14782,8 @@ box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 transition: filter 0.14s ease, border-color 0.14s ease;
 white-space: normal;
 }
-.slot-color-trigger:hover,
-.slot-color-dropdown.open .slot-color-trigger {
+html body .slot-color-trigger:hover,
+html body .slot-color-dropdown.open .slot-color-trigger {
 border-color: var(--accent);
 filter: brightness(1.06);
 }
@@ -14496,7 +14812,7 @@ box-shadow: none;
 width: 16px;
 height: 16px;
 background: #ffffff;
-color: #0f766e;
+color: var(--accent);
 border: 2px solid #ffffff;
 display: inline-flex;
 align-items: center;
@@ -14526,7 +14842,7 @@ white-space: nowrap;
 width: 11px;
 height: 11px;
 stroke-width: 3;
-color: #0f766e;
+color: var(--accent);
 }
 .slot-color-trigger-label {
 flex: 1;
@@ -14667,7 +14983,7 @@ min-width: 148px;
 .custom-select.dryer-unit-dropdown {
 min-width: 148px;
 }
-.custom-select-trigger {
+html body .custom-select-trigger {
 width: 100%;
 display: flex;
 align-items: center;
@@ -14675,9 +14991,9 @@ justify-content: space-between;
 gap: 8px;
 padding: 5px 10px;
 border-radius: var(--radius-sm);
-border: 1px solid #464b49;
-background: #383d3b;
-color: #f8fafc;
+border: 1px solid var(--border);
+background: var(--surface-sub);
+color: var(--fg);
 font-size: 12px;
 font-weight: 600;
 line-height: 1.3;
@@ -14685,10 +15001,10 @@ cursor: pointer;
 text-align: left;
 white-space: nowrap;
 }
-.custom-select-trigger:hover,
-.custom-select.open .custom-select-trigger {
-background: #424846;
-color: #ffffff;
+html body .custom-select-trigger:hover,
+html body .custom-select.open .custom-select-trigger {
+background: var(--surface-hover);
+color: var(--fg);
 border-color: var(--accent);
 }
 .custom-select-label {
@@ -14724,7 +15040,7 @@ display: flex;
 top: auto;
 bottom: calc(100% + 4px);
 }
-.custom-select-option {
+html body .custom-select-option {
 width: 100%;
 display: flex;
 align-items: center;
@@ -14732,20 +15048,20 @@ justify-content: flex-start;
 padding: 6px 10px;
 border-radius: var(--radius-sm);
 border: 1px solid transparent;
-background: #383d3b;
-color: #f8fafc;
+background: var(--surface-sub);
+color: var(--fg);
 font-size: 12px;
 font-weight: 600;
 cursor: pointer;
 text-align: left;
 white-space: nowrap;
 }
-.custom-select-option:hover {
-background: #424846;
-color: #ffffff;
+html body .custom-select-option:hover {
+background: var(--surface-hover);
+color: var(--fg);
 border-color: var(--accent);
 }
-.custom-select-option.is-selected {
+html body .custom-select-option.is-selected {
 background: var(--accent);
 color: var(--accent-fg);
 border-color: var(--accent-hover);
@@ -14831,7 +15147,7 @@ background: var(--surface-2);
 border-bottom: 1px solid var(--border);
 flex-wrap: wrap;
 }
-.settings-tab-btn {
+html body .settings-tab-btn {
 padding: 8px 14px;
 border: 1px solid transparent;
 border-bottom: 2px solid transparent;
@@ -14843,11 +15159,12 @@ font-weight: 600;
 cursor: pointer;
 margin-bottom: -1px;
 }
-.settings-tab-btn:hover {
+html body .settings-tab-btn:hover {
 color: var(--text);
 background: var(--surface-3);
+border-color: transparent;
 }
-.settings-tab-btn.active {
+html body .settings-tab-btn.active {
 color: var(--accent);
 background: var(--surface);
 border-color: var(--border);
@@ -14882,7 +15199,7 @@ display: flex;
 gap: 8px;
 flex-wrap: wrap;
 }
-.scheme-chip {
+html body .scheme-chip {
 display: inline-flex;
 align-items: center;
 gap: 8px;
@@ -14895,7 +15212,7 @@ font-size: 12px;
 font-weight: 600;
 cursor: pointer;
 }
-.scheme-chip.active {
+html body .scheme-chip.active {
 border-color: var(--accent);
 box-shadow: 0 0 0 1px var(--accent);
 }
@@ -15114,7 +15431,7 @@ overflow: hidden;
 text-overflow: ellipsis;
 white-space: nowrap;
 }
-.btn-clear-inline {
+html body .btn-clear-inline {
 width: 20px;
 height: 20px;
 min-width: 20px;
@@ -15132,7 +15449,7 @@ border: 1px solid var(--border);
 flex-shrink: 0;
 cursor: pointer;
 }
-.btn-clear-inline:hover {
+html body .btn-clear-inline:hover {
 color: var(--danger);
 border-color: var(--danger);
 background: var(--danger-bg);
@@ -15185,14 +15502,14 @@ font-weight: 600;
 .modal-external-banner.visible { display: flex; }
 .slots-grid.is-ace-inactive, .bottom-control-strip.is-ace-inactive { opacity: 0.45; filter: grayscale(0.75); }
 .bottom-control-strip.is-ace-inactive button, .bottom-control-strip.is-ace-inactive input { pointer-events: none; }
-.ace-pin-toggle-btn {display: inline-flex;align-items: center;justify-content: center;width: 24px;height: 24px;padding: 0;gap: 0;line-height: 0;box-sizing: border-box;flex-shrink: 0;border-radius: 99px;border: 1px solid var(--ok);background: var(--surface-sub);color: var(--muted);cursor: pointer;}
+html body .ace-pin-toggle-btn {display: inline-flex;align-items: center;justify-content: center;width: 24px;height: 24px;padding: 0;gap: 0;line-height: 0;box-sizing: border-box;flex-shrink: 0;border-radius: 99px;border: 1px solid var(--ok);background: var(--surface-sub);color: var(--muted);cursor: pointer;}
 .ace-pin-toggle-btn .ui-icon, .ace-pin-toggle-btn svg {width: 12px;height: 12px;display: block;margin: 0;vertical-align: 0;transform: translateY(-0.5px);}
-.ace-pin-toggle-btn.is-on { background: var(--ok-bg); color: var(--ok); }
+html body .ace-pin-toggle-btn.is-on { background: var(--ok-bg); color: var(--ok); }
 .endless-spool-pill { gap: 6px; }
 .endless-mode-group { display: inline-flex; align-items: center; gap: 2px; }
-.endless-mode-btn { padding: 1px 6px; font-size: 10.5px; line-height: 1.4; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
-.endless-mode-btn.active { background: var(--ok-bg); color: var(--ok); border-color: var(--badge-ok-border); font-weight: 700; }
-.endless-mode-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+html body .endless-mode-btn { padding: 1px 6px; font-size: 10.5px; line-height: 1.4; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
+html body .endless-mode-btn.active { background: var(--ok-bg); color: var(--ok); border-color: var(--badge-ok-border); font-weight: 700; }
+html body .endless-mode-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .backup-spool-badge { position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: help; }
 .backup-swatch-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.6); display: inline-block; flex-shrink: 0; }
 .guide-acc { display: flex; flex-direction: column; gap: 6px; }
@@ -15324,7 +15641,7 @@ align-items: center;
 justify-content: center;
 background: var(--ok-bg);
 color: var(--ok);
-border: 1px solid rgba(0, 166, 150, 0.45);
+border: 1px solid var(--badge-ok-border, var(--ok));
 cursor: help;
 line-height: 0;
 }
@@ -15535,7 +15852,7 @@ font-weight: 700;
 white-space: nowrap;
 }
 .purge-badge.tier-zero { background: var(--surface-sub); color: var(--muted); border: 1px solid var(--border); }
-.purge-badge.tier-low { background: var(--ok-bg); color: var(--ok); border: 1px solid rgba(0, 150, 136, 0.32); }
+.purge-badge.tier-low { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--badge-ok-border, var(--ok)); }
 .purge-badge.tier-med { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn); }
 .purge-badge.tier-high { background: var(--danger-bg); color: var(--danger-fg); border: 1px solid var(--danger); }
 .cmd-pill {
@@ -15628,16 +15945,16 @@ border: none;
 border-radius: 0;
 box-shadow: none;
 }
-.slot-edit-btn { width: 22px; height: 22px; min-height: 22px; padding: 0; border-radius: var(--radius-sm); background: var(--surface-sub); border: 1px solid var(--border); color: var(--fg); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.14); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, transform 0.08s ease; }
-.slot-edit-btn:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface-sub)); color: var(--accent); }
-.slot-edit-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
-.slot-edit-btn:disabled { opacity: 0.38; cursor: not-allowed; box-shadow: none; }
+html body .slot-edit-btn { width: 22px; height: 22px; min-height: 22px; padding: 0; border-radius: var(--radius-sm); background: var(--surface-sub); border: 1px solid var(--border); color: var(--fg); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.14); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, transform 0.08s ease; }
+html body .slot-edit-btn:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface-sub)); color: var(--accent); }
+html body .slot-edit-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+html body .slot-edit-btn:disabled { opacity: 0.38; cursor: not-allowed; box-shadow: none; }
 .slot-edit-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.slot-edit-swatch { width: 22px; height: 22px; padding: 0; min-height: 22px; border-radius: 999px; border: 2px solid var(--border); cursor: pointer; }
-.slot-edit-swatch.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+html body .slot-edit-swatch { width: 22px; height: 22px; padding: 0; min-height: 22px; border-radius: 999px; border: 2px solid var(--border); cursor: pointer; }
+html body .slot-edit-swatch.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 .slot-edit-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-.slot-edit-chip { padding: 3px 8px; font-size: 11px; min-height: 24px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-sub); color: var(--fg); cursor: pointer; }
-.slot-edit-chip.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--accent); font-weight: 700; }
+html body .slot-edit-chip { padding: 3px 8px; font-size: 11px; min-height: 24px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-sub); color: var(--fg); cursor: pointer; }
+html body .slot-edit-chip.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--accent); font-weight: 700; }
 .slot-edit-rfid-warn { display: none; padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); font-size: 11.5px; color: var(--fg); margin-bottom: 10px; }
 .slot-edit-rfid-warn.visible { display: block; }
 .header-es-dropdown { position: relative; display: inline-flex; align-items: center; }
@@ -16163,6 +16480,7 @@ gcode:
 <div class="segmented" role="group" aria-label="Select color theme" data-i18n-aria-label="header.theme.aria">
 <button type="button" id="themeBtnAuto" class="active" onclick="setThemeMode('auto')" data-i18n="header.theme.auto">Auto</button>
 <button type="button" id="themeBtnDark" onclick="setThemeMode('dark')" data-i18n="header.theme.dark">Dark</button>
+<button type="button" id="themeBtnOled" onclick="setThemeMode('oled')" data-i18n="header.theme.oled">OLED</button>
 <button type="button" id="themeBtnLight" onclick="setThemeMode('light')" data-i18n="header.theme.light">Light</button>
 <button type="button" id="themeBtnKobraOrca" onclick="setThemeMode('kobraorca')" data-i18n="header.theme.kobraorca">KobraOrca</button>
 </div>
@@ -16389,6 +16707,11 @@ gcode:
 <input type="text" id="prRuleSkuInput" placeholder="SKU (optional)" data-i18n-placeholder="ui.preset_rules.sku_ph" style="width:115px;" />
 <input type="text" id="prRuleNozzleInput" placeholder="Nozzle (e.g. 0.4)" data-i18n-placeholder="ui.preset_rules.nozzle_ph" style="width:92px;" />
 </div>
+<div class="row" style="gap:6px;flex-wrap:wrap;margin:0 0 6px 0;align-items:center;">
+<input type="color" id="prRuleColorPicker" value="#22c55e" oninput="syncPrRuleColor(this.value, 'picker')" style="width:34px;height:28px;padding:2px;cursor:pointer;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);" />
+<input type="text" id="prRuleColorInput" placeholder="Color (opt., e.g. Black, #000000)" data-i18n-placeholder="ui.preset_rules.color_ph" oninput="syncPrRuleColor(this.value, 'text')" style="width:165px;font-family:monospace;" />
+<button type="button" id="btnClearPrRuleColor" class="slot-edit-btn" onclick="clearPrRuleColor()" title="Clear color" style="display:none;">✕</button>
+</div>
 <div class="row" style="gap:6px;margin:0 0 6px 0;align-items:center;">
 <input type="text" id="prRulePresetSearch" placeholder="Filter presets…" oninput="renderPrPresetMenuOptions()" style="flex:1;min-width:180px;font-size:12px;" />
 <span id="prRuleSelectedPreview" class="badge info" style="display:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
@@ -16398,6 +16721,10 @@ gcode:
 <div id="prRulePresetOptions" role="listbox"></div>
 </div>
 </div>
+<label class="row" style="gap:7px;margin:0 0 8px 0;cursor:pointer;color:var(--fg);font-size:12px;font-weight:500;">
+<input type="checkbox" id="chkPresetRuleUnknownGeneric" onchange="toggleUnknownGenericPresetRule(this.checked)" />
+<span data-i18n="ui.preset_rules.chk_unknown_generic">Add Generic default rules for common materials (PLA, PETG, ABS, TPU, ASA, PA, PA-CF, PC, PLA-CF, PVA)</span>
+</label>
 <div id="presetRulesList" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;"></div>
 </div>
 </div>
@@ -17934,7 +18261,7 @@ function applyResolvedTheme(mode) {
 const html = document.documentElement;
 html.setAttribute("data-theme", mode);
 let resolved = "dark";
-if (mode === "kobraorca") {
+if (mode === "kobraorca" || mode === "oled") {
 resolved = "dark";
 } else if (mode === "light" || mode === "dark") {
 resolved = mode;
@@ -17957,7 +18284,7 @@ resolved = "light";
 }
 }
 html.setAttribute("data-resolved", resolved);
-[["auto", "themeBtnAuto"], ["dark", "themeBtnDark"], ["light", "themeBtnLight"], ["kobraorca", "themeBtnKobraOrca"]].forEach(pair => {
+[["auto", "themeBtnAuto"], ["dark", "themeBtnDark"], ["oled", "themeBtnOled"], ["light", "themeBtnLight"], ["kobraorca", "themeBtnKobraOrca"]].forEach(pair => {
 const btn = document.getElementById(pair[1]);
 if (btn) btn.classList.toggle("active", mode === pair[0]);
 });
@@ -17992,7 +18319,7 @@ color_scheme: norm
 }
 
 function setThemeMode(mode, notifyHost) {
-const norm = ["auto", "dark", "light", "kobraorca"].includes(String(mode || "").toLowerCase())
+const norm = ["auto", "dark", "oled", "light", "kobraorca"].includes(String(mode || "").toLowerCase())
 ? String(mode).toLowerCase()
 : "auto";
 currentState.theme_mode = norm;
@@ -18010,7 +18337,7 @@ color_scheme: currentState.color_scheme || "teal"
 function initTheme() {
 let saved = "auto";
 try { saved = localStorage.getItem("kobra_orca_theme") || localStorage.getItem("kobra_ace_theme") || "auto"; } catch (e) {}
-if (!["auto", "dark", "light", "kobraorca"].includes(saved)) saved = "auto";
+if (!["auto", "dark", "oled", "light", "kobraorca"].includes(saved)) saved = "auto";
 currentState.theme_mode = saved;
 applyResolvedTheme(saved);
 
@@ -22972,11 +23299,114 @@ prev.style.display = "none";
 renderPrPresetMenuOptions();
 }
 
+const COMMON_GENERIC_MATERIALS = ["PLA", "PETG", "ABS", "TPU", "ASA", "PA", "PA-CF", "PC", "PLA-CF", "PVA"];
+const COMMON_GENERIC_MATERIALS_LOWER = COMMON_GENERIC_MATERIALS.map(m => m.toLowerCase());
+
+function isUnknownGenericRule(r) {
+if (!r || typeof r !== "object") return false;
+const v = String(r.vendor || "").trim();
+const s = String(r.sku || "").trim();
+const n = String(r.nozzle || "").trim();
+const c = String(r.color || "").trim();
+const m = String(r.material || "").trim().toLowerCase();
+return !v && !s && !n && !c && COMMON_GENERIC_MATERIALS_LOWER.includes(m);
+}
+
+function findBestGenericPresetName(material) {
+const rawMat = String(material || "PLA").trim();
+const targetMat = rawMat.toLowerCase() === "unknown" ? "pla" : rawMat.toLowerCase();
+const fallbackName = `Generic ${rawMat.toLowerCase() === "unknown" ? "PLA" : rawMat} @System`;
+const presets = Array.isArray(currentState.orca_filament_presets) ? currentState.orca_filament_presets : [];
+const sysPresets = presets.filter(p => p && !p.is_user && String(p.name || "").trim());
+const exactSys = sysPresets.find(p => {
+const nm = String(p.name || "").trim().toLowerCase();
+return p.compatible !== false && (nm === `generic ${targetMat} @system` || nm === `generic ${targetMat}`);
+});
+if (exactSys) return String(exactSys.name).trim();
+const exactAny = sysPresets.find(p => {
+const nm = String(p.name || "").trim().toLowerCase();
+return nm === `generic ${targetMat} @system` || nm === `generic ${targetMat}`;
+});
+if (exactAny) return String(exactAny.name).trim();
+const compatPref = sysPresets.find(p => {
+const nm = String(p.name || "").trim().toLowerCase();
+if (p.compatible === false || !nm.includes("generic")) return false;
+if (targetMat === "pla" && nm.includes("pla-cf")) return false;
+if (targetMat === "pa" && nm.includes("pa-cf")) return false;
+return nm.includes(`generic ${targetMat}`);
+});
+if (compatPref) return String(compatPref.name).trim();
+const anyPref = sysPresets.find(p => {
+const nm = String(p.name || "").trim().toLowerCase();
+if (!nm.includes("generic")) return false;
+if (targetMat === "pla" && nm.includes("pla-cf")) return false;
+if (targetMat === "pa" && nm.includes("pa-cf")) return false;
+return nm.includes(`generic ${targetMat}`);
+});
+if (anyPref) return String(anyPref.name).trim();
+return fallbackName;
+}
+
+function toggleUnknownGenericPresetRule(checked) {
+let rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules.slice() : [];
+if (checked) {
+COMMON_GENERIC_MATERIALS.forEach(mat => {
+const matLow = mat.toLowerCase();
+const exists = rules.some(r => {
+if (!r || typeof r !== "object") return false;
+const v = String(r.vendor || "").trim();
+const s = String(r.sku || "").trim();
+const n = String(r.nozzle || "").trim();
+const c = String(r.color || "").trim();
+return !v && !s && !n && !c && String(r.material || "").trim().toLowerCase() === matLow;
+});
+if (!exists) {
+rules.push({ vendor: "", material: mat, sku: "", nozzle: "", preset: findBestGenericPresetName(mat) });
+}
+});
+} else {
+rules = rules.filter(r => !isUnknownGenericRule(r));
+}
+currentState.preset_mapping_rules = rules;
+renderPresetRulesModal();
+sendToHost({ type: "save_preset_mapping_rules", rules: rules });
+}
+
+function syncPrRuleColor(rawVal, source) {
+const cEl = document.getElementById("prRuleColorInput");
+const pEl = document.getElementById("prRuleColorPicker");
+const clearBtn = document.getElementById("btnClearPrRuleColor");
+const raw = String(rawVal || "").trim();
+if (source === "picker" || source === "swatch") {
+const up = /^#?[0-9a-fA-F]{6}$/.test(raw)
+? (raw.startsWith("#") ? raw.toUpperCase() : "#" + raw.toUpperCase())
+: "";
+if (cEl && up) cEl.value = up;
+if (pEl && up) pEl.value = up.toLowerCase();
+if (clearBtn) clearBtn.style.display = up ? "inline-flex" : "none";
+} else {
+if (pEl && /^#?[0-9a-fA-F]{6}$/.test(raw)) {
+const hex = raw.startsWith("#") ? raw : "#" + raw;
+pEl.value = hex.toLowerCase();
+}
+if (clearBtn) clearBtn.style.display = raw ? "inline-flex" : "none";
+}
+}
+
+function clearPrRuleColor() {
+const cEl = document.getElementById("prRuleColorInput");
+const clearBtn = document.getElementById("btnClearPrRuleColor");
+if (cEl) cEl.value = "";
+if (clearBtn) clearBtn.style.display = "none";
+}
+
 function renderPresetRulesModal() {
 renderPrPresetMenuOptions();
 const listEl = document.getElementById("presetRulesList");
-if (!listEl) return;
 const rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules : [];
+const chkUnk = document.getElementById("chkPresetRuleUnknownGeneric");
+if (chkUnk) chkUnk.checked = rules.some(isUnknownGenericRule);
+if (!listEl) return;
 if (rules.length === 0) {
 listEl.innerHTML = `<div style="padding:10px;font-size:11.5px;color:var(--muted);text-align:center;border:1px dashed var(--border);border-radius:var(--radius-sm);">${escapeHtml(t("ui.preset_rules.empty"))}</div>`;
 return;
@@ -22987,9 +23417,14 @@ if (r.sku) parts.push(`SKU: ${r.sku}`);
 if (r.vendor) parts.push(r.vendor);
 if (r.material) parts.push(r.material);
 if (r.nozzle) parts.push(`${r.nozzle}mm`);
+const rColor = String(r.color || "").trim();
+const colorDotHtml = (rColor && /^#?[0-9a-fA-F]{6}$/.test(rColor))
+? `<span style="display:inline-block;width:10px;height:10px;border-radius:999px;border:1px solid var(--border);background:${escapeHtml(rColor.startsWith("#") ? rColor : "#" + rColor)};vertical-align:-1px;margin-right:3px;"></span>`
+: "";
+if (rColor) parts.push(rColor);
 const crit = parts.join(" · ") || "*";
 return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-sub);font-size:12px;">
-<div style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>${escapeHtml(crit)}</strong> <span style="color:var(--muted);">→</span> <span>${escapeHtml(r.preset || "")}</span></div>
+<div style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${colorDotHtml}<strong>${escapeHtml(crit)}</strong> <span style="color:var(--muted);">→</span> <span>${escapeHtml(r.preset || "")}</span></div>
 <button type="button" class="slot-edit-btn" onclick="deletePresetMappingRule(${idx})" title="Remove">✕</button>
 </div>`;
 }).join("");
@@ -23000,20 +23435,23 @@ const vEl = document.getElementById("prRuleVendorInput");
 const mEl = document.getElementById("prRuleMaterialInput");
 const sEl = document.getElementById("prRuleSkuInput");
 const nEl = document.getElementById("prRuleNozzleInput");
+const cEl = document.getElementById("prRuleColorInput");
 const dd = document.getElementById("prRulePresetDropdown");
 const vendor = String((vEl && vEl.value) || "").trim();
 const material = String((mEl && mEl.value) || "").trim();
 const sku = String((sEl && sEl.value) || "").trim();
 const nozzle = String((nEl && nEl.value) || "").trim();
+const color = String((cEl && cEl.value) || "").trim();
 const preset = String((dd && dd.dataset && dd.dataset.value) || "").trim();
-if (!preset || (!vendor && !material && !sku)) return;
+if (!preset || (!vendor && !material && !sku && !color)) return;
 const rules = Array.isArray(currentState.preset_mapping_rules) ? currentState.preset_mapping_rules.slice() : [];
-rules.push({ vendor, material, sku, nozzle, preset });
+rules.push({ vendor, material, sku, nozzle, color, preset });
 currentState.preset_mapping_rules = rules;
 if (vEl) vEl.value = "";
 if (mEl) mEl.value = "";
 if (sEl) sEl.value = "";
 if (nEl) nEl.value = "";
+clearPrRuleColor();
 renderPresetRulesModal();
 sendToHost({ type: "save_preset_mapping_rules", rules: rules });
 }
@@ -25204,6 +25642,46 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 except Exception:
                     pass
 
+            def _make_upload_progress_cb() -> Optional[Callable[[int, int], None]]:
+                if not report_progress:
+                    return None
+                t_start = time.monotonic()
+
+                def _cb(sent: int, total: int) -> None:
+                    if total <= 0:
+                        return
+                    frac = min(1.0, max(0.0, sent / float(total)))
+                    bar_pct = 30 + int(frac * 60)
+                    sent_mb = sent / (1024.0 * 1024.0)
+                    total_mb = total / (1024.0 * 1024.0)
+                    speed_kbs = (sent / 1024.0) / max(time.monotonic() - t_start, 0.05)
+                    if sent >= total:
+                        label = t("ui.progress.processing_moonraker", lang=cur_lang, mb=f"{total_mb:.1f}")
+                    else:
+                        base_txt = t("ui.progress.sending", lang=cur_lang, mb=f"{total_mb:.1f}")
+                        label = f"{base_txt} ({sent_mb:.1f} / {total_mb:.1f} MB · {int(frac * 100)}% · {speed_kbs:.0f} KB/s)"
+                    _emit_progress(bar_pct, label)
+
+                return _cb
+
+            def _call_upload(start_flag: bool) -> None:
+                size_mb = f"{len(patched_content.encode('utf-8')) / (1024.0 * 1024.0):.1f}"
+                _emit_progress(30, t("ui.progress.sending", lang=cur_lang, mb=size_mb))
+                prog_cb = _make_upload_progress_cb()
+                if prog_cb is not None:
+                    client.upload_gcode(
+                        filename=upload_name,
+                        gcode_content=patched_content,
+                        start_print=start_flag,
+                        progress_cb=prog_cb,
+                    )
+                else:
+                    client.upload_gcode(
+                        filename=upload_name,
+                        gcode_content=patched_content,
+                        start_print=start_flag,
+                    )
+
             if start_print_req:
                 def _upload_and_start() -> None:
                     check_print_safety(client, "Moonraker Upload & Start Print", GLOBAL_STATE)
@@ -25225,10 +25703,10 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                         except Exception:
                             pass
                     if not is_modal_bridge:
-                        size_mb = f"{len(patched_content.encode('utf-8')) / (1024.0 * 1024.0):.1f}"
-                        _emit_progress(65, t("ui.progress.sending", lang=cur_lang, mb=size_mb))
-                        client.upload_gcode(filename=upload_name, gcode_content=patched_content, start_print=True)
+                        _call_upload(True)
                         _emit_progress(92, t("ui.progress.starting", lang=cur_lang))
+                    else:
+                        _emit_progress(90, t("ui.progress.handoff", lang=cur_lang))
 
                 acquired, _ = self._run_with_hw_lock(
                     _upload_and_start, busy_key="host.hw_busy_upload", busy_modal=True
@@ -25238,10 +25716,10 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
             else:
                 _apply_endless_spool_if_needed()
                 if not is_modal_bridge:
-                    size_mb = f"{len(patched_content.encode('utf-8')) / (1024.0 * 1024.0):.1f}"
-                    _emit_progress(65, t("ui.progress.sending", lang=cur_lang, mb=size_mb))
-                    client.upload_gcode(filename=upload_name, gcode_content=patched_content, start_print=False)
+                    _call_upload(False)
                     _emit_progress(95, t("ui.progress.done", lang=cur_lang))
+                else:
+                    _emit_progress(90, t("ui.progress.handoff", lang=cur_lang))
 
             done_key = "host.upload_done_started" if start_print_req else "host.upload_done"
             log_msg = t(done_key, lang=cur_lang, base=log_msg, url=client.active_url)

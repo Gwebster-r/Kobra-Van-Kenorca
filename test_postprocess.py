@@ -1191,13 +1191,17 @@ class TestKobraS1AcePlugin(unittest.TestCase):
             mock_req.assert_called_once()
 
         # Non-printing upload (start_print=False) uses upload endpoint cleanly without safety block
-        with mock.patch("urllib.request.urlopen") as mock_open:
+        with mock.patch("http.client.HTTPConnection") as mock_conn_cls:
+            fake_conn = mock.MagicMock()
             fake_resp = mock.MagicMock()
+            fake_resp.status = 200
+            fake_resp.reason = "OK"
             fake_resp.read.return_value = b'{"result":{"item":{"path":"test.gcode"}}}'
-            fake_resp.__enter__.return_value = fake_resp
-            mock_open.return_value = fake_resp
+            fake_conn.getresponse.return_value = fake_resp
+            mock_conn_cls.return_value = fake_conn
             up_res = client.upload_gcode("test.gcode", "G28\n", start_print=False)
             self.assertEqual(up_res["result"]["item"]["path"], "test.gcode")
+            self.assertGreaterEqual(mock_conn_cls.call_args.kwargs["timeout"], 300.0)
 
         # Verify register_capabilities calls load_config() before requesting network_http permissions
         mock_orca = plugin.orca
@@ -2333,8 +2337,8 @@ class TestKobraS1AcePlugin(unittest.TestCase):
             "function selectDryerUnit(unitVal, event)",
             "function setDryerUnitValue(unitVal)",
             ".custom-select-trigger {",
-            "background: #383d3b;",
-            "color: #f8fafc;",
+            "background: var(--surface-sub);",
+            "color: var(--fg);",
             ".custom-select.drop-up .custom-select-menu {",
             'id="dryerTemp"',
             'max="70"',
@@ -8146,20 +8150,16 @@ print(JSON.stringify({{ html: _els.slotsContainer.children[0].innerHTML, escSing
             self.assertTrue(posted[-1]["ace_status"]["is_printing"])
 
             # Verify Moonraker HTTP 403 produces clear active-print / locked-file error message
-            import io
-            import urllib.error
-
             real_client = plugin.MoonrakerClient("http://127.0.0.1:7125")
-            http403 = urllib.error.HTTPError(
-                "http://127.0.0.1:7125/server/files/upload",
-                403,
-                "Forbidden",
-                hdrs=None,
-                fp=io.BytesIO(b'{"error":{"message":"File is currently printing"}}'),
-            )
+            fake_conn = mock.MagicMock()
+            fake_resp = mock.MagicMock()
+            fake_resp.status = 403
+            fake_resp.reason = "Forbidden"
+            fake_resp.read.return_value = b'{"error":{"message":"File is currently printing"}}'
+            fake_conn.getresponse.return_value = fake_resp
             with (
                 mock.patch.object(plugin, "GLOBAL_STATE", st),
-                mock.patch("urllib.request.urlopen", side_effect=http403),
+                mock.patch("http.client.HTTPConnection", return_value=fake_conn),
             ):
                 with self.assertRaises(RuntimeError) as ctx403:
                     real_client.upload_gcode("print_me.gcode", gcode_txt, start_print=False)
@@ -11946,7 +11946,7 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
                 )
             prog_msgs = [m for m in posted if m.get("action") == "modal_progress"]
             self.assertGreaterEqual(len(prog_msgs), 3)
-            self.assertEqual([m["percent"] for m in prog_msgs[:3]], [25, 65, 92])
+            self.assertEqual([m["percent"] for m in prog_msgs[:3]], [25, 30, 92])
 
     def test_preopened_calculating_modal_and_cancel_during_calc(self) -> None:
         """WINDOW_MODAL opens immediately with Calculating overlay before G-code postprocessing and handles cancel during calculation."""
@@ -12459,6 +12459,207 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
             "T${tIdx} · ${matLabel}",
         ):
             self.assertIn(needle, html)
+
+    def test_spoolman_zero_spools_stays_connected_on_cached_poll(self) -> None:
+        """Spoolman returning 0 spools stays connected on subsequent cached polls and resets on error."""
+        st = plugin.PluginState()
+        st.spoolman_url = "http://192.0.2.77:7912"
+        ace_status = {"slots": [{"tool": 0, "status": "empty"}]}
+
+        with mock.patch.object(plugin.SpoolmanClient, "fetch_spools", return_value=[]) as mock_fetch:
+            first = plugin.enrich_ace_status_with_spoolman(ace_status, st, force_fetch=True)
+            self.assertTrue(first["spoolman_status"]["connected"])
+            self.assertEqual(first["spoolman_status"]["spools_count"], 0)
+            self.assertEqual(mock_fetch.call_count, 1)
+
+            second = plugin.enrich_ace_status_with_spoolman(ace_status, st, force_fetch=False)
+            self.assertTrue(second["spoolman_status"]["connected"])
+            self.assertEqual(second["spoolman_status"]["spools_count"], 0)
+            self.assertEqual(mock_fetch.call_count, 1)
+
+        with mock.patch.object(plugin.SpoolmanClient, "fetch_spools", side_effect=OSError("connection refused")):
+            err_res = plugin.enrich_ace_status_with_spoolman(ace_status, st, force_fetch=True)
+            self.assertFalse(err_res["spoolman_status"]["connected"])
+            self.assertEqual(st._spoolman_cache_ts, 0.0)
+
+    def test_unknown_generic_preset_rule_checkbox_and_matching(self) -> None:
+        """Preset Rules modal checkbox toggles 10 Generic material rules (without Unknown) and supports Color rules."""
+        html = plugin.ACE_PLUGIN_HTML_UI
+        self.assertIn('id="chkPresetRuleUnknownGeneric"', html)
+        self.assertIn('id="prRuleColorInput"', html)
+        self.assertIn('id="prRuleColorPicker" value="#22c55e"', html)
+        self.assertNotIn('id="prRuleColorSwatches"', html)
+        self.assertIn("syncPrRuleColor", html)
+        self.assertIn(
+            'const COMMON_GENERIC_MATERIALS = ["PLA", "PETG", "ABS", "TPU", "ASA", "PA", "PA-CF", "PC", "PLA-CF", "PVA"];',
+            html,
+        )
+        self.assertIn("toggleUnknownGenericPresetRule", html)
+        self.assertIn("isUnknownGenericRule", html)
+        self.assertIn("ui.preset_rules.chk_unknown_generic", plugin.TRANSLATIONS["en"])
+        self.assertIn("ui.preset_rules.chk_unknown_generic", plugin.TRANSLATIONS["de"])
+        self.assertIn("ui.preset_rules.color_ph", plugin.TRANSLATIONS["en"])
+        self.assertIn("ui.preset_rules.color_ph", plugin.TRANSLATIONS["de"])
+
+        presets = [
+            {"name": "Generic PLA @System", "material": "PLA", "compatible": True, "is_user": False},
+            {"name": "My Black PLA", "material": "PLA", "compatible": True, "is_user": True},
+            {"name": "My Custom PLA", "material": "PLA", "compatible": True, "is_user": True},
+        ]
+        rules = [{"vendor": "", "material": "Unknown", "sku": "", "nozzle": "", "preset": "Generic PLA @System"}]
+        name_unk, tier_unk = plugin.resolve_orca_filament_preset(
+            {"tool": 0, "status": "ready", "material": "Unknown"}, presets, rules=rules
+        )
+        self.assertEqual((name_unk, tier_unk), ("Generic PLA @System", "rule"))
+
+        name_empty, tier_empty = plugin.resolve_orca_filament_preset(
+            {"tool": 1, "status": "ready", "material": ""}, presets, rules=rules
+        )
+        self.assertEqual((name_empty, tier_empty), ("Generic PLA @System", "rule"))
+
+        # Color criterion: hex (with small tolerance) and DE/EN color names outrank material-only rule
+        color_rules = [
+            {"vendor": "", "material": "PLA", "sku": "", "nozzle": "", "color": "", "preset": "Generic PLA @System"},
+            {"vendor": "", "material": "PLA", "sku": "", "nozzle": "", "color": "#000000", "preset": "My Black PLA"},
+        ]
+        self.assertEqual(
+            plugin.resolve_orca_filament_preset(
+                {"tool": 2, "status": "ready", "material": "PLA", "hex_color": "#101010"}, presets, rules=color_rules
+            ),
+            ("My Black PLA", "rule"),
+        )
+        self.assertEqual(
+            plugin.resolve_orca_filament_preset(
+                {"tool": 3, "status": "ready", "material": "PLA", "hex_color": "#FFFFFF"}, presets, rules=color_rules
+            ),
+            ("Generic PLA @System", "rule"),
+        )
+
+        name_color_rules = [
+            {"vendor": "", "material": "PLA", "sku": "", "nozzle": "", "color": "Schwarz", "preset": "My Black PLA"},
+        ]
+        self.assertEqual(
+            plugin.resolve_orca_filament_preset(
+                {"tool": 4, "status": "ready", "material": "PLA", "hex_color": "#000000"}, presets, rules=name_color_rules
+            ),
+            ("My Black PLA", "rule"),
+        )
+        self.assertEqual(
+            plugin.resolve_orca_filament_preset(
+                {"tool": 5, "status": "ready", "material": "PLA", "hex_color": "#FFFFFF"}, presets, rules=name_color_rules
+            ),
+            ("Generic PLA @System", "default"),
+        )
+
+        # PluginState persists the color field in preset_mapping_rules
+        st = plugin.PluginState()
+        st.apply_dict({"preset_mapping_rules": name_color_rules}, apply_gcode_state=False, save=False)
+        self.assertEqual(st.preset_mapping_rules[0]["color"], "Schwarz")
+
+    def test_streamed_upload_gcode_chunks_timeout_and_progress(self) -> None:
+        """upload_gcode streams 64 KB chunks with 300s timeout and emits progress_cb updates."""
+        client = plugin.MoonrakerClient("http://192.0.2.55:7125", enable_port80_fallback=False)
+        payload = ("G1 X10 Y10 E0.5\n" * 11000)  # >170 KB
+        sent_chunks = []
+        progress_events = []
+
+        fake_conn = mock.MagicMock()
+        fake_conn.send.side_effect = lambda buf: sent_chunks.append(len(buf))
+        fake_resp = mock.MagicMock()
+        fake_resp.status = 200
+        fake_resp.reason = "OK"
+        fake_resp.read.return_value = b'{"result":{"item":{"path":"big.gcode"}}}'
+        fake_conn.getresponse.return_value = fake_resp
+
+        with mock.patch("http.client.HTTPConnection", return_value=fake_conn) as mock_conn_cls:
+            res = client.upload_gcode(
+                "big.gcode",
+                payload,
+                start_print=False,
+                progress_cb=lambda s, t: progress_events.append((s, t)),
+            )
+
+        self.assertEqual(res["result"]["item"]["path"], "big.gcode")
+        self.assertGreaterEqual(mock_conn_cls.call_args.kwargs["timeout"], 300.0)
+        self.assertGreaterEqual(len(sent_chunks), 3)
+        self.assertEqual(progress_events[0][0], 0)
+        self.assertEqual(progress_events[-1][0], progress_events[-1][1])
+        self.assertEqual(sum(sent_chunks), progress_events[-1][1])
+        fake_conn.close.assert_called_once()
+
+        # Verify _msg_postprocess forwards chunk progress and emits Moonraker processing message
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gpath = os.path.join(tmpdir, "big_job.gcode")
+            with open(gpath, "w", encoding="utf-8") as fh:
+                fh.write(
+                    "; filament_type = PLA\n"
+                    "; filament_colour = #FF0000\n"
+                    "; flush_volumes_matrix = 0\n"
+                    "; flush_volumes_vector = 140,140\n"
+                    "T0\n" + payload
+                )
+            st = plugin.PluginState()
+            st.FALLBACK_CONFIG_PATH = os.path.join(tmpdir, "state.json")
+            st.moonraker_url = "http://192.0.2.55:7125"
+            st.last_ace_status = {
+                "connected": True,
+                "print_state": "standby",
+                "is_printing": False,
+                "slots": [{"tool": 0, "status": "ready", "material": "PLA", "hex_color": "#FF0000"}],
+            }
+            real_mock = mock.MagicMock()
+            real_mock.is_configured = True
+            real_mock.active_url = "http://192.0.2.55:7125"
+            real_mock.query_ace_status.return_value = dict(st.last_ace_status)
+            real_mock.upload_gcode.side_effect = lambda filename, gcode_content, start_print=False, progress_cb=None: (
+                progress_cb(0, 1024 * 1024),
+                progress_cb(512 * 1024, 1024 * 1024),
+                progress_cb(1024 * 1024, 1024 * 1024),
+                {"result": {"item": {"path": filename}}},
+            )[-1]
+            page = plugin.KobraS1AcePageCapability()
+            posted = []
+            page.post_message = posted.append
+            with (
+                mock.patch.object(plugin, "GLOBAL_STATE", st),
+                mock.patch.object(page, "_refresh_upload_status_sequence"),
+            ):
+                page._msg_postprocess(
+                    real_mock,
+                    {"gcode_path": gpath, "start_print": False, "report_progress": True},
+                    upload=True,
+                )
+            prog_texts = [m["text"] for m in posted if m.get("action") == "modal_progress"]
+            self.assertTrue(any("KB/s" in txt for txt in prog_texts))
+            self.assertTrue(any("processing" in txt.lower() for txt in prog_texts))
+
+    def test_oled_theme_and_unified_accent_button_css(self) -> None:
+        """OLED theme mode persists and uses pure black; non-teal schemes and danger buttons avoid teal leaks."""
+        self.assertIn("oled", plugin.SUPPORTED_THEMES)
+        self.assertEqual(plugin.t("header.theme.oled", lang="en"), "OLED")
+        self.assertEqual(plugin.t("header.theme.oled", lang="de"), "OLED")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            st = plugin.PluginState()
+            st.FALLBACK_CONFIG_PATH = os.path.join(tmpdir, "state.json")
+            st.set_appearance(theme_mode="oled", color_scheme="violet", save=True)
+            st2 = plugin.PluginState()
+            st2.FALLBACK_CONFIG_PATH = os.path.join(tmpdir, "state.json")
+            st2.load_config()
+            self.assertEqual(st2.theme_mode, "oled")
+            self.assertEqual(st2.color_scheme, "violet")
+
+        html = plugin.ACE_PLUGIN_HTML_UI
+        self.assertIn('id="themeBtnOled"', html)
+        style_block = html[html.find("<style>"):html.find("</style>")]
+        self.assertIn('html[data-theme="oled"]', style_block)
+        self.assertIn("--bg: #000000;", style_block)
+        self.assertIn("html body button.danger { background: var(--danger-bg);", style_block)
+        self.assertNotIn("#0f766e", style_block.lower())
+        violet_match = re.search(r'html\[data-scheme="violet"\]\s*\{[^}]*\}', style_block)
+        self.assertIsNotNone(violet_match)
+        self.assertIn("--btn-sec-bg:", violet_match.group(0))
+        self.assertIn("--btn-sec-border:", violet_match.group(0))
+        self.assertIn("--ok: #a78bfa;", violet_match.group(0))
 
 
 if __name__ == "__main__":
