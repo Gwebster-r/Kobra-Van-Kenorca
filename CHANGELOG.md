@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.3.7 — Streamed 300s Upload, OLED Theme, Unified Accent Buttons & Preset Color Rules
+
+### Added
+- **Streamed Moonraker Upload (`300s` Timeout & Live Progress Bar):** Upgraded `MoonrakerClient.upload_gcode()` from blocking `urllib.request.urlopen(..., timeout=30.0)` to stdlib `http.client.HTTPConnection` / `HTTPSConnection` with a `300s` timeout, **64 KB** `memoryview` chunked streaming, and live `30% → 90%` **MB / % / KB/s** progress updates (plus `Moonraker processing {mb} MB…` when finalizing). In OrcaSlicer's Print-Intercept flow (`is_modal_bridge=True`), the bar now clearly signals handoff (`90%`).
+- **`OLED` Theme Mode:** Added true-black **`OLED`** mode (`#000000` background) alongside `Auto`, `Dark`, `Light`, and `KobraOrca` — combinable with all 8 accent color schemes.
+- **Generic Material Rules Checkbox in `Preset Rules`:** Added a one-click checkbox to add/remove default Generic rules for the 10 common filament types (`PLA`, `PETG`, `ABS`, `TPU`, `ASA`, `PA`, `PA-CF`, `PC`, `PLA-CF`, `PVA`).
+- **Color Criterion in `Preset Rules`:** Added an optional `Color` field (`#prRuleColorInput`) with native `<input type="color">` picker (`#22c55e` default) supporting exact/tolerant hex matching (RGB distance ≤ 45) and DE/EN color names (`+30` specificity points, beating material-only rules).
+- **Future-Proof Orca Slot Color Hooks:** `sync_ace_slots_to_orca_project()` now also probes `set_slot_colour` / `set_slot_color` / `set_filament_colour` so colors will sync automatically once OrcaSlicer resolves Issues #17297 / #17357.
+
+### Fixed
+- **Spoolman Bar Disappearing With 0 Spools:** Fixed `enrich_ace_status_with_spoolman()` so a reachable Spoolman server with `0` spools stays `connected=True` on cached polls instead of hiding `#spoolmanLogicBar`. Error responses now reset `_spoolman_cache_ts` to `0.0`.
+- **Unified Accent Button Styling (No Teal Override):** Raised button selector specificity (`html body button`, without `!important`) so OrcaSlicer's WebView stylesheet no longer forces teal backgrounds on secondary/danger buttons; aligned `--btn-sec-*`, `--ok`, and `--badge-ok-*` across all 8 color schemes and made `Dryer Stop` (`button.danger`) red-tinted.
+
 ## v1.3.6 — Header Nozzle Switcher, Mapping `T<n>` Labels & Redesigned Spoolman Manager
 
 ### Added
