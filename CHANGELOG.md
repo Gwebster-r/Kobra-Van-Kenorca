@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.3.8 — Compact Filament Path Bus, Extruder Temp, Remaining Print Time & "Did you know?" Tips
+
+### Added
+- **Compact `ACE SLOT BAY` Header & Live Filament Path (`HUB ── EXTRUDER`):**
+  - Renamed the slot bay heading to **`ACE SLOT BAY`** (EN & DE) and placed the centered **`HUB ● ── EXTRUDER · 210°/210°C ●`** nodes right in the same header row next to `Preset Rules` and `Sync → Orca`.
+  - Queries `filament_switch_sensor filament_runout_rdm` (Hub) and `filament_switch_sensor filament_runout_nozzle` (Extruder) directly inside `/printer/objects/query` — with automatic fallback to `save_variables.ace_filament_pos` on Kobra 3 configs without an RDM sensor.
+  - Draws a tight, scalable SVG bus overlay across 1–4 ACE units (`T0–T3` to `T0–T15`) with a contrast halo so black filaments stay visible on Dark/OLED and white filaments on Light themes.
+  - Clicking **Load**, **Unload**, or **Full Unload** immediately shows an animated directional flow along the path, a status badge (`Loading T<n>…` / `Unloading T<n>…`), and fast-polls status every `1.3 s` until `slot_action_done`.
+- **Live Extruder Temperature & Remaining Print Time:**
+  - Displays live `extruder` temperature/target inside the **`EXTRUDER`** node (`210°/210°C` or idle `26°C`).
+  - Queries `display_status`, `virtual_sdcard`, and cached `/server/files/metadata` `estimated_time` so the header print badge shows live remaining time while printing (e.g. `Printing · 1h 24m left` / `Druckt · 1h 24m`).
+- **Clearer Print-Intercept Progress Copy:** Updated `ui.progress.send_sub_intercept` and `ui.progress.handoff` so it is clear that OrcaSlicer begins uploading to the printer only after `Map · Check · Send` closes.
+- **"Did you know?" Tips & New `Settings → Tips` Tab:**
+  - Added **21 bilingual (EN/DE) tips** covering plugin features, `KOBRANEST`, Spoolman, `Refresh`, GitHub/Discord support, and OrcaSlicer plugin updates — displayed randomly on every loading screen without immediate repeats.
+  - Added a dedicated **`Tips` / `Tipps`** tab inside **Kobra-Van-Kenorca Settings** with a counter (`Tip X / 21`) and **`Next Tip`** button.
+
 ## v1.3.7 — Streamed 300s Upload, OLED Theme, Unified Accent Buttons & Preset Color Rules
 
 ### Added
