@@ -479,6 +479,17 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.exec.conn.unconfigured_sub": "Open Settings → Connection",
         "ui.printer.standby": "Printer: Standby",
         "ui.printer.state": "Printer: {state}",
+        "ui.printer.printing_remaining": "Printing · {remaining} left",
+        "ui.fp.hub": "HUB",
+        "ui.fp.extruder": "EXTRUDER",
+        "ui.fp.hub_tip_sensor": "Hub sensor (filament_runout_rdm): {state}",
+        "ui.fp.hub_tip_fallback": "Hub status (derived from ace_filament_pos): {state}",
+        "ui.fp.extruder_tip": "Extruder sensor (filament_runout_nozzle): {state}",
+        "ui.fp.state_detected": "Filament detected",
+        "ui.fp.state_clear": "Empty",
+        "ui.fp.op_loading": "Loading T{tool}…",
+        "ui.fp.op_unloading": "Unloading T{tool}…",
+        "ui.fp.op_full_unloading": "Full Unload T{tool}…",
         "ui.header.refresh": "Refresh",
         "ui.safety.locked_text": "Active Print — Hardware locked",
         "ui.safety.unlocked_text": "Hardware unlocked — Active printing, be careful!",
@@ -533,8 +544,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sec2.btn_dryer_start": "Dryer Start",
         "ui.sec2.btn_dryer_stop": "Dryer Stop",
         "ui.bar.btn_preparing": "Preparing…",
-        "ui.sec3.title": "3. ACE Pro Live Slot Bay (T0–T7)",
-        "ui.sec3.title_dynamic": "3. ACE Pro Live Slot Bay (T0–T{max_tool})",
+        "ui.sec3.title": "ACE SLOT BAY",
+        "ui.sec3.title_dynamic": "ACE SLOT BAY",
         "ui.slot.badge_active": "Active",
         "ui.slot.badge_ready": "Ready",
         "ui.slot.badge_empty": "Empty",
@@ -914,7 +925,33 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.progress.calc_title": "Map · Check · Send — Calculating…",
         "ui.progress.calc_sub": "No print has been sent yet — reading G-code & calculating purge volumes…",
         "ui.progress.send_sub": "Please wait — preparing & transmitting G-code…",
-        "ui.progress.handoff": "Finalizing patched G-code for OrcaSlicer upload…",
+        "ui.progress.send_sub_intercept": "Patching G-code — OrcaSlicer will start uploading to your printer automatically after this window closes…",
+        "ui.progress.handoff": "G-code patched — closing window so OrcaSlicer can start the upload…",
+        "ui.tip.heading": "Did you know?",
+        "ui.settings.tab_tips": "Tips",
+        "ui.tip.btn_next": "Next Tip",
+        "ui.tip.counter": "Tip {cur} / {total}",
+        "ui.tip.01": "You can automatically sync your user filament profiles based on loaded ACE slots using Preset Rules (by Vendor, Material, SKU, Nozzle, or Color).",
+        "ui.tip.02": "With KOBRANEST as a dual boot with tunneled Klipper, you can completely bypass Anycubic FW. Enjoy faster loading, no Rinkhals, and more features!",
+        "ui.tip.03": "Use 'Flush: …× ▾' in the top bar to adjust purge volume mid-print without pausing — applies from the next toolchange.",
+        "ui.tip.04": "Use 'Nozzle: 0.4 mm ▾' in the header to update [extruder] nozzle_diameter in printer.cfg without editing config files manually.",
+        "ui.tip.05": "Click 'Endless Spool: … ▾' directly in the header to switch between Off, Exact, Material, or Next Slot anytime — even mid-print.",
+        "ui.tip.06": "Click the 3D preview thumbnail in Map · Check · Send to zoom in or toggle between mapped ACE colors and original slicer colors.",
+        "ui.tip.07": "You can map multiple slicer extruders to the same physical ACE slot — purge calculation and Spoolman checks handle it automatically.",
+        "ui.tip.08": "Click the pencil icon on any non-RFID slot card to edit color, material, and nozzle temperature persistently in Klipper.",
+        "ui.tip.09": "Toggle the ⏻ ACE power button in the header to switch to External Spool mode — works with Spoolman or completely without tracking.",
+        "ui.tip.10": "Under Settings → Paths, you can export all printer profiles, Preset Rules, and behavior settings as a dated JSON backup (API keys stripped by default).",
+        "ui.tip.11": "Under Settings → Appearance, choose between Auto, Dark, pure-black OLED, Light, or KobraOrca paired with 8 coordinated accent color palettes.",
+        "ui.tip.12": "In the Spoolman SKU Manager, MAP_SKU permanently links Anycubic RFID SKUs to Spoolman IDs, while Manual Slot Lock syncs metadata for non-RFID spools.",
+        "ui.tip.13": "Sending a print directly from the ⚕ Kobra tab streams large G-codes with live MB/KB/s progress and a 5-minute timeout.",
+        "ui.tip.14": "Click the inspect icon in Usage & Purge (or Flush & Audit in the header) to open the full N×N purge matrix and per-toolchange lengths.",
+        "ui.tip.15": "Under Settings → Behavior, you can toggle Auto-Match on G-code load on or off to keep your slicer's 1:1 slot order or auto-assign matching spools.",
+        "ui.tip.16": "Under Settings → Behavior, you can disable the 'I accept the risk' confirmation so nozzle and material warnings stay visible without blocking uploads.",
+        "ui.tip.17": "You can browse all of these tips anytime under Settings → Tips using the 'Next Tip' button.",
+        "ui.tip.18": "With Spoolman connected, you can see how much filament is left on each spool and whether it is enough for your next print (including purge).",
+        "ui.tip.19": "If the data on screen looks outdated, click 'Refresh' in the top right corner to pull fresh live status from Moonraker.",
+        "ui.tip.20": "Have questions, bug reports, or feature ideas? Reach out anytime on GitHub or the Rinkhals Discord!",
+        "ui.tip.21": "Check OrcaSlicer's Plugins menu anytime to see if a new version of Kobra-Van-Kenorca is available.",
         "ui.header.endless_mode_off": "Off",
         "ui.header.endless_mode_exact": "Exact",
         "ui.header.endless_mode_material": "Material",
@@ -1157,6 +1194,17 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.exec.conn.unconfigured_sub": "Einstellungen → Verbindung öffnen",
         "ui.printer.standby": "Printer: Standby",
         "ui.printer.state": "Printer: {state}",
+        "ui.printer.printing_remaining": "Druckt · {remaining}",
+        "ui.fp.hub": "HUB",
+        "ui.fp.extruder": "EXTRUDER",
+        "ui.fp.hub_tip_sensor": "Hub-Sensor (filament_runout_rdm): {state}",
+        "ui.fp.hub_tip_fallback": "Hub-Status (abgeleitet aus ace_filament_pos): {state}",
+        "ui.fp.extruder_tip": "Extruder-Sensor (filament_runout_nozzle): {state}",
+        "ui.fp.state_detected": "Filament erkannt",
+        "ui.fp.state_clear": "Frei",
+        "ui.fp.op_loading": "Lädt T{tool}…",
+        "ui.fp.op_unloading": "Entlädt T{tool}…",
+        "ui.fp.op_full_unloading": "Full Unload T{tool}…",
         "ui.header.refresh": "Aktualisieren",
         "ui.safety.locked_text": "Druck aktiv — Hardware gesperrt",
         "ui.safety.unlocked_text": "Hardware entsperrt — Druck läuft, Vorsicht!",
@@ -1211,8 +1259,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sec2.btn_dryer_start": "Dryer Start",
         "ui.sec2.btn_dryer_stop": "Dryer Stop",
         "ui.bar.btn_preparing": "Wird vorbereitet…",
-        "ui.sec3.title": "3. ACE Pro Live Slot-Bay (T0–T7)",
-        "ui.sec3.title_dynamic": "3. ACE Pro Live Slot-Bay (T0–T{max_tool})",
+        "ui.sec3.title": "ACE SLOT BAY",
+        "ui.sec3.title_dynamic": "ACE SLOT BAY",
         "ui.slot.badge_active": "Aktiv",
         "ui.slot.badge_ready": "Bereit",
         "ui.slot.badge_empty": "Leer",
@@ -1592,7 +1640,33 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.progress.calc_title": "Map · Check · Send — G-Code wird berechnet…",
         "ui.progress.calc_sub": "Noch kein Druck gestartet — G-Code & Purge-Volumen werden berechnet…",
         "ui.progress.send_sub": "Bitte warten — G-Code wird vorbereitet & übertragen…",
-        "ui.progress.handoff": "Gepatchter G-Code wird für OrcaSlicer vorbereitet…",
+        "ui.progress.send_sub_intercept": "G-Code wird gepatcht — OrcaSlicer startet den Upload an deinen Drucker automatisch, sobald sich dieses Fenster schließt…",
+        "ui.progress.handoff": "G-Code gepatcht — Fenster schließt gleich, danach startet OrcaSlicer den Upload…",
+        "ui.tip.heading": "Wusstest du schon?",
+        "ui.settings.tab_tips": "Tipps",
+        "ui.tip.btn_next": "Nächster Tipp",
+        "ui.tip.counter": "Tipp {cur} / {total}",
+        "ui.tip.01": "Du kannst deine eigenen Filament-Profile automatisch anhand der geladenen ACE-Slots per Preset-Regeln synchronisieren (nach Hersteller, Material, SKU, Düse oder Farbe).",
+        "ui.tip.02": "Mit KOBRANEST als Dual-Boot mit getunneltem Klipper umgehst du die Anycubic-Firmware komplett — schnelleres Laden, kein Rinkhals und mehr Features!",
+        "ui.tip.03": "Über ‚Flush: …× ▾‘ in der Kopfzeile kannst du das Purge-Volumen live während des Drucks ohne Pause anpassen (ab dem nächsten Toolchange).",
+        "ui.tip.04": "Über ‚Düse: 0.4 mm ▾‘ oben änderst du [extruder] nozzle_diameter direkt in deiner printer.cfg, ohne Konfigurationsdateien manuell zu bearbeiten.",
+        "ui.tip.05": "Klicke oben auf ‚Endless Spool: … ▾‘, um jederzeit zwischen Aus, Exakt, Material oder Nächster Slot umzuschalten — sogar im laufenden Druck.",
+        "ui.tip.06": "Klicke in Map · Check · Send auf das Vorschaubild, um es zu vergrößern oder zwischen gemappten ACE-Farben und Original-Slicer-Farben umzuschalten.",
+        "ui.tip.07": "Du kannst mehrere Slicer-Extruder auf denselben physischen ACE-Slot mappen — Purge-Berechnung und Spoolman-Prüfung berücksichtigen das automatisch.",
+        "ui.tip.08": "Klicke auf das Stift-Symbol bei einer Spule ohne RFID, um Farbe, Material und Düsentemperatur dauerhaft in Klipper zu hinterlegen.",
+        "ui.tip.09": "Mit dem ⏻-Button oben schaltest du in den Modus ‚Externe Spule‘ — wahlweise mit Spoolman-Tracking oder komplett ohne.",
+        "ui.tip.10": "Unter Einstellungen → Pfade kannst du Druckerprofile, Preset-Regeln und Verhalten als datiertes JSON-Backup exportieren (API-Keys werden standardmäßig entfernt).",
+        "ui.tip.11": "Unter Einstellungen → Darstellung wählst du zwischen Auto, Dunkel, echtem OLED-Schwarz, Hell oder KobraOrca plus 8 abgestimmten Akzentfarben.",
+        "ui.tip.12": "Im Spoolman SKU-Manager verknüpft MAP_SKU RFID-SKUs dauerhaft mit Spoolman-IDs; Manual Slot Lock übernimmt bei Spulen ohne RFID automatisch die Metadaten.",
+        "ui.tip.13": "Wenn du einen Druck direkt über den Tab ⚕ Kobra sendest, überträgt das Plugin große G-Codes mit Live-MB/KB/s-Fortschritt und 5-Minuten-Timeout.",
+        "ui.tip.14": "Klicke auf das Lupen-Symbol bei Verbrauch & Purge (oder oben auf Flush & Audit), um die vollständige N×N-Purge-Matrix und alle Toolchange-Längen zu sehen.",
+        "ui.tip.15": "Unter Einstellungen → Verhalten kannst du Auto-Match beim Laden von G-Codes ein- oder ausschalten — je nachdem, ob du deine 1:1-Slicer-Reihenfolge behalten möchtest.",
+        "ui.tip.16": "Unter Einstellungen → Verhalten kannst du die ‚Ich akzeptiere das Risiko‘-Bestätigung deaktivieren — Warnungen bleiben sichtbar, blockieren den Upload aber nicht mehr.",
+        "ui.tip.17": "Alle diese Tipps kannst du jederzeit unter Einstellungen → Tipps mit ‚Nächster Tipp‘ in Ruhe durchblättern.",
+        "ui.tip.18": "Mit Spoolman siehst du jederzeit, wie viel Filament noch auf jeder Spule ist und ob es für den nächsten Druck (inkl. Purge) reicht.",
+        "ui.tip.19": "Wenn die Daten auf dem Bildschirm nicht aktuell wirken, klicke oben rechts auf ‚Aktualisieren‘, um den Live-Status neu von Moonraker zu laden.",
+        "ui.tip.20": "Fragen, Fehler oder Vorschläge? Melde dich jederzeit auf GitHub oder im Rinkhals-Discord!",
+        "ui.tip.21": "Im Plugins-Menü von OrcaSlicer kannst du jederzeit prüfen, ob eine neue Version von Kobra-Van-Kenorca verfügbar ist.",
         "ui.header.endless_mode_off": "Aus",
         "ui.header.endless_mode_exact": "Exakt",
         "ui.header.endless_mode_material": "Material",
@@ -4853,6 +4927,7 @@ class MoonrakerClient:
         pref_norm = self.normalize_url(preferred_active_url) if preferred_active_url else ""
         self.active_url = pref_norm or self.base_url
         self._on_active_url_resolved = on_active_url_resolved
+        self._file_est_time_cache: Dict[str, Optional[float]] = {}
 
     @property
     def is_configured(self) -> bool:
@@ -4993,6 +5068,9 @@ class MoonrakerClient:
             f"ace&ace_state&{inst_params}"
             "&save_variables&output_pin%20ACE_Pro&temperature_sensor%20ace_temp&print_stats&configfile=settings"
             "&gcode_macro%20ACE_SET_PURGE_AMOUNT"
+            "&extruder&display_status&virtual_sdcard"
+            "&filament_switch_sensor%20filament_runout_rdm"
+            "&filament_switch_sensor%20filament_runout_nozzle"
         )
         raw_response = self._request_json("GET", f"/printer/objects/query?{query_params}")
         status_block = (
@@ -5014,7 +5092,24 @@ class MoonrakerClient:
             except Exception:
                 ace_ext_data = {}
 
-        return self.normalize_ace_status(status_block, ace_ext_data)
+        est_time: Optional[float] = None
+        ps_blk = status_block.get("print_stats") if isinstance(status_block.get("print_stats"), dict) else {}
+        ps_state = str(ps_blk.get("state") or "").strip().lower()
+        ps_fname = str(ps_blk.get("filename") or "").strip()
+        if ps_state == "printing" and ps_fname:
+            if ps_fname not in self._file_est_time_cache:
+                try:
+                    q_fn = urllib.parse.quote(ps_fname, safe="")
+                    meta_resp = self._request_json("GET", f"/server/files/metadata?filename={q_fn}")
+                    meta_res = meta_resp.get("result", {}) if isinstance(meta_resp, dict) else {}
+                    raw_est = meta_res.get("estimated_time")
+                    est_val = float(raw_est) if raw_est is not None else 0.0
+                    self._file_est_time_cache[ps_fname] = est_val if (math.isfinite(est_val) and est_val > 0) else None
+                except Exception:
+                    self._file_est_time_cache[ps_fname] = None
+            est_time = self._file_est_time_cache.get(ps_fname)
+
+        return self.normalize_ace_status(status_block, ace_ext_data, estimated_print_time=est_time)
 
     @staticmethod
     def _collect_raw_ace_instances(
@@ -5395,6 +5490,7 @@ class MoonrakerClient:
         cls,
         status_block: Dict[str, Any],
         ace_ext_data: Optional[Dict[str, Any]] = None,
+        estimated_print_time: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         Normalize Moonraker `/printer/objects/query` and `/server/ace/status` payloads
@@ -5502,6 +5598,70 @@ class MoonrakerClient:
             except (ValueError, TypeError):
                 live_flush_mult = 1.0
 
+        extruder_obj = status_block.get("extruder") if isinstance(status_block.get("extruder"), dict) else {}
+        extruder_temp: Optional[float] = None
+        extruder_target: Optional[float] = None
+        try:
+            if extruder_obj.get("temperature") is not None:
+                tv = float(extruder_obj.get("temperature"))
+                if math.isfinite(tv):
+                    extruder_temp = round(tv, 1)
+        except (ValueError, TypeError):
+            pass
+        try:
+            if extruder_obj.get("target") is not None:
+                ttv = float(extruder_obj.get("target"))
+                if math.isfinite(ttv):
+                    extruder_target = round(ttv, 1)
+        except (ValueError, TypeError):
+            pass
+
+        rdm_obj = status_block.get("filament_switch_sensor filament_runout_rdm")
+        nozzle_obj = status_block.get("filament_switch_sensor filament_runout_nozzle")
+        rdm_present = isinstance(rdm_obj, dict) and ("filament_detected" in rdm_obj)
+        rdm_detected = bool(rdm_obj.get("filament_detected")) if rdm_present else None
+        nozzle_present = isinstance(nozzle_obj, dict) and ("filament_detected" in nozzle_obj)
+        nozzle_detected = bool(nozzle_obj.get("filament_detected")) if nozzle_present else None
+        filament_pos = str(save_vars.get("ace_filament_pos") or "").strip().lower()
+        hub_active = (
+            bool(rdm_detected)
+            if rdm_present
+            else (bool(nozzle_detected) or filament_pos in ("splitter", "toolhead", "nozzle"))
+        )
+        extruder_active = (
+            bool(nozzle_detected)
+            if nozzle_present
+            else (filament_pos in ("toolhead", "nozzle"))
+        )
+
+        display_status = status_block.get("display_status") if isinstance(status_block.get("display_status"), dict) else {}
+        virtual_sdcard = status_block.get("virtual_sdcard") if isinstance(status_block.get("virtual_sdcard"), dict) else {}
+        print_progress: Optional[float] = None
+        for prog_raw in (display_status.get("progress"), virtual_sdcard.get("progress")):
+            if prog_raw is not None:
+                try:
+                    pv = float(prog_raw)
+                    if math.isfinite(pv):
+                        print_progress = max(0.0, min(1.0, pv))
+                        break
+                except (ValueError, TypeError):
+                    pass
+        print_duration_sec = 0.0
+        try:
+            pdv = float(print_stats.get("print_duration") or 0.0)
+            if math.isfinite(pdv) and pdv > 0:
+                print_duration_sec = pdv
+        except (ValueError, TypeError):
+            print_duration_sec = 0.0
+        print_remaining_sec: Optional[int] = None
+        if print_state == "printing":
+            if print_progress is not None and print_progress >= 0.02 and print_duration_sec > 0:
+                print_remaining_sec = max(
+                    0, int(round(print_duration_sec * (1.0 - print_progress) / print_progress))
+                )
+            elif estimated_print_time is not None and math.isfinite(estimated_print_time) and estimated_print_time > 0:
+                print_remaining_sec = max(0, int(round(estimated_print_time - print_duration_sec)))
+
         raw_hw_state = str(primary_inst.get("connection_state") or "connected").strip().lower()
         return {
             "connected": raw_hw_state not in ("disconnected", "connecting", "error"),
@@ -5518,6 +5678,19 @@ class MoonrakerClient:
             "endless_spool_next_tool_supported": es_sm["endless_spool_next_tool_supported"],
             "live_flush_multiplier_supported": live_flush_supported,
             "live_flush_multiplier": live_flush_mult,
+            "extruder": {"temp": extruder_temp, "target": extruder_target},
+            "filament_path": {
+                "rdm_present": rdm_present,
+                "rdm_detected": rdm_detected,
+                "nozzle_present": nozzle_present,
+                "nozzle_detected": nozzle_detected,
+                "filament_pos": filament_pos,
+                "hub_active": hub_active,
+                "extruder_active": extruder_active,
+            },
+            "print_progress": print_progress,
+            "print_duration_sec": print_duration_sec,
+            "print_remaining_sec": print_remaining_sec,
             "sku_map": es_sm["sku_map"],
             "manual_slot_spools": es_sm["manual_slot_spools"],
             "ace_instances": resolved_instances,
@@ -15979,6 +16152,30 @@ html body .slot-edit-chip.is-active { border-color: var(--accent); background: c
 .preprint-loading-card { width: 100%; max-width: 440px; padding: 22px 24px; border-radius: var(--radius); border: 1.5px solid var(--accent); background: var(--surface-card); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32); text-align: center; display: flex; flex-direction: column; gap: 8px; }
 .preprint-loading-title { font-size: 15px; font-weight: 700; color: var(--fg); }
 .preprint-loading-sub { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.preprint-loading-tip { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); text-align: left; display: flex; flex-direction: column; gap: 3px; }
+.preprint-loading-tip-label { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.45px; color: var(--accent); }
+.preprint-loading-tip-text { font-size: 11.5px; color: var(--muted); line-height: 1.42; }
+.slot-bay-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.slot-bay-head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.slot-bay-head-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 960px) { .slot-bay-head { grid-template-columns: 1fr; justify-items: stretch; } .slot-bay-head-right { justify-content: flex-start; } }
+.fp-header-bar { display: inline-flex; align-items: center; justify-content: center; gap: 0; flex-wrap: nowrap; }
+.fp-node { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-card); color: var(--fg); font-size: 11px; font-weight: 700; letter-spacing: 0.35px; white-space: nowrap; transition: border-color 0.16s ease, box-shadow 0.16s ease; }
+.fp-node.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); }
+.fp-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--border); flex-shrink: 0; transition: background 0.16s ease, box-shadow 0.16s ease; }
+.fp-dot.is-on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.fp-temp { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted); }
+.fp-temp.is-hot { color: var(--warn); }
+.fp-op-badge { margin-left: 8px; font-size: 10.5px; }
+.fp-link-svg { display: block; flex-shrink: 0; overflow: visible; }
+.slots-bay-wrap { position: relative; padding-top: 14px; }
+.slots-bay-wrap .slots-grid { row-gap: 18px; column-gap: 10px; }
+.slots-bay-wrap .slot-card { position: relative; z-index: 2; }
+.filament-path-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+@keyframes fpFlowFwd { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
+@keyframes fpFlowRev { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 16; } }
+.fp-flow-fwd { animation: fpFlowFwd 0.55s linear infinite; }
+.fp-flow-rev { animation: fpFlowRev 0.55s linear infinite; }
 </style>
 </head>
 <body>
@@ -16062,17 +16259,26 @@ html body .slot-edit-chip.is-active { border-color: var(--accent); background: c
 </div>
 </div>
 <section class="card slots-main-card">
-<div class="card-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
-<h2 id="slotBayTitle" class="card-title" data-i18n="ui.sec3.title">3. ACE Pro Live Slot Bay (T0–T7)</h2>
-<span id="syncOrcaFeedback" class="badge info" style="display:none;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+<div class="slot-bay-head">
+<div class="slot-bay-head-left">
+<h2 id="slotBayTitle" class="card-title" data-i18n="ui.sec3.title">ACE SLOT BAY</h2>
+<span id="syncOrcaFeedback" class="badge info" style="display:none;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
 </div>
-<div class="row" style="margin:0;gap:6px;">
+<div id="filamentPathHeader" class="fp-header-bar">
+<div id="fpHubNode" class="fp-node" title="HUB"><span data-i18n="ui.fp.hub">HUB</span><span id="fpHubDot" class="fp-dot"></span></div>
+<svg id="fpHubExtruderLink" class="fp-link-svg" width="52" height="14" viewBox="0 0 52 14" aria-hidden="true"></svg>
+<div id="fpExtruderNode" class="fp-node" title="EXTRUDER"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v8l-4 7-4-7V3z"/><line x1="12" y1="18" x2="12" y2="21"/></svg><span data-i18n="ui.fp.extruder">EXTRUDER</span><span id="fpExtruderTemp" class="fp-temp">—</span><span id="fpExtruderDot" class="fp-dot"></span></div>
+<span id="fpOpBadge" class="badge warn fp-op-badge" style="display:none;"></span>
+</div>
+<div class="slot-bay-head-right">
 <button type="button" id="btnOpenPresetRules" class="subtle" onclick="openPresetRulesModal()" title="Configure translation rules mapping Vendor / Material / SKU to your OrcaSlicer filament presets." data-i18n-title="ui.sec3.btn_preset_rules_tip"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span data-i18n="ui.sec3.btn_preset_rules">Preset Rules</span></button>
 <button type="button" id="btnSyncAceToOrca" class="primary" onclick="syncAceToOrca()" title="Sync ACE Pro slots (preset + color) into OrcaSlicer's filament slots using: 1. Spoolman 'orca_preset' → 2. Preset Rules → 3. Smart Auto-Match." data-i18n-title="ui.sec3.btn_sync_orca_tip"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="ui.sec3.btn_sync_orca">Sync → Orca</span></button>
 </div>
 </div>
+<div id="slotsBayWrap" class="slots-bay-wrap">
+<svg id="filamentPathSvg" class="filament-path-svg" aria-hidden="true"></svg>
 <div id="slotsContainer" class="slots-grid"></div>
+</div>
 </section>
 <section class="bottom-control-strip">
 <div class="strip-cluster">
@@ -16164,6 +16370,10 @@ html body .slot-edit-chip.is-active { border-color: var(--accent); background: c
 <div id="preprintLoadingSub" class="preprint-loading-sub" data-i18n="ui.progress.calc_sub">No print has been sent yet — reading G-code &amp; calculating purge volumes…</div>
 <div class="modal-progress-track" style="margin-top:6px;"><div id="preprintLoadingFill" class="modal-progress-fill is-active" style="width:30%;"></div></div>
 <div id="preprintLoadingPct" class="modal-progress-pct" style="font-size:12px;"></div>
+<div id="preprintLoadingTip" class="preprint-loading-tip">
+<span class="preprint-loading-tip-label" data-i18n="ui.tip.heading">Did you know?</span>
+<span id="preprintLoadingTipText" class="preprint-loading-tip-text"></span>
+</div>
 </div>
 </div>
 <div class="modal-body">
@@ -16357,6 +16567,7 @@ html body .slot-edit-chip.is-active { border-color: var(--accent); background: c
 <button type="button" role="tab" id="settingsTabBtn_paths" class="settings-tab-btn" onclick="switchSettingsTab('paths')" data-i18n="ui.settings.tab_paths">Paths</button>
 <button type="button" role="tab" id="settingsTabBtn_diagnostics" class="settings-tab-btn" onclick="switchSettingsTab('diagnostics')" data-i18n="ui.settings.tab_diagnostics">Diagnostics</button>
 <button type="button" role="tab" id="settingsTabBtn_guide" class="settings-tab-btn" onclick="switchSettingsTab('guide')" data-i18n="ui.settings.tab_guide">Guide</button>
+<button type="button" role="tab" id="settingsTabBtn_tips" class="settings-tab-btn" onclick="switchSettingsTab('tips')" data-i18n="ui.settings.tab_tips">Tips</button>
 </div>
 <div id="settingsPanel_connection" class="settings-panel active" role="tabpanel">
 <div class="settings-section-card">
@@ -16582,6 +16793,18 @@ gcode:
 <details><summary data-i18n="ui.guide.s3_title">3. Map · Check · Send &amp; Spoolman</summary><p data-i18n="ui.guide.s3_body"></p></details>
 <details><summary data-i18n="ui.guide.s4_title">4. Endless Spool &amp; External Spool</summary><p data-i18n="ui.guide.s4_body"></p></details>
 <details><summary data-i18n="ui.guide.s5_title">5. FAQ &amp; Troubleshooting</summary><p data-i18n="ui.guide.s5_body"></p></details>
+</div>
+</div>
+</div>
+<div id="settingsPanel_tips" class="settings-panel" role="tabpanel">
+<div class="settings-section-card" style="display:flex;flex-direction:column;gap:12px;">
+<div class="row" style="justify-content:space-between;align-items:center;margin:0;">
+<span class="settings-section-title" style="margin:0;color:var(--accent);" data-i18n="ui.tip.heading">Did you know?</span>
+<span id="settingsTipCounter" class="badge info">Tip 1 / 21</span>
+</div>
+<div id="settingsTipText" style="font-size:13.5px;line-height:1.55;color:var(--fg);padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-sub);min-height:68px;"></div>
+<div class="row" style="justify-content:flex-end;margin:0;">
+<button type="button" id="btnNextSettingsTip" class="primary" onclick="nextSettingsTip()" data-i18n="ui.tip.btn_next">Next Tip</button>
 </div>
 </div>
 </div>
@@ -17329,7 +17552,7 @@ return !!(el && el.classList.contains("open"));
 }
 
 function switchSettingsTab(tabName) {
-const valid = ["connection", "purge", "appearance", "language", "paths", "diagnostics", "guide"];
+const valid = ["connection", "purge", "appearance", "language", "paths", "diagnostics", "guide", "tips"];
 const target = valid.includes(String(tabName || "")) ? String(tabName) : "connection";
 activeSettingsTab = target;
 valid.forEach(name => {
@@ -17341,6 +17564,10 @@ if (panel) panel.classList.toggle("active", isAct);
 });
 if (target === "paths") renderResolvedPaths();
 if (target === "diagnostics") refreshAnonymizedDiagnostics();
+if (target === "tips") {
+if (_settingsTipIdx < 0) _settingsTipIdx = Math.floor(Math.random() * LOADING_TIP_KEYS.length);
+renderSettingsTip(_settingsTipIdx);
+}
 }
 
 function openSettingsModal(tabName) {
@@ -18032,6 +18259,42 @@ busyText.textContent = String(text || t("ui.progress.reading_gcode"));
 }
 }
 
+const LOADING_TIP_KEYS = [
+"ui.tip.01", "ui.tip.02", "ui.tip.03", "ui.tip.04", "ui.tip.05",
+"ui.tip.06", "ui.tip.07", "ui.tip.08", "ui.tip.09", "ui.tip.10",
+"ui.tip.11", "ui.tip.12", "ui.tip.13", "ui.tip.14", "ui.tip.15", "ui.tip.16",
+"ui.tip.17", "ui.tip.18", "ui.tip.19", "ui.tip.20", "ui.tip.21"
+];
+let _lastLoadingTipIdx = -1;
+let _settingsTipIdx = -1;
+
+function renderSettingsTip(idx) {
+if (!LOADING_TIP_KEYS.length) return;
+const safeIdx = ((Number(idx) || 0) % LOADING_TIP_KEYS.length + LOADING_TIP_KEYS.length) % LOADING_TIP_KEYS.length;
+_settingsTipIdx = safeIdx;
+const txtEl = document.getElementById("settingsTipText");
+const cntEl = document.getElementById("settingsTipCounter");
+if (txtEl) txtEl.textContent = t(LOADING_TIP_KEYS[safeIdx]);
+if (cntEl) cntEl.textContent = t("ui.tip.counter", { cur: safeIdx + 1, total: LOADING_TIP_KEYS.length });
+}
+
+function nextSettingsTip() {
+if (!LOADING_TIP_KEYS.length) return;
+const nextIdx = _settingsTipIdx < 0 ? 0 : (_settingsTipIdx + 1) % LOADING_TIP_KEYS.length;
+renderSettingsTip(nextIdx);
+}
+
+function pickRandomLoadingTip() {
+const tipEl = document.getElementById("preprintLoadingTipText");
+if (!tipEl || LOADING_TIP_KEYS.length === 0) return;
+let idx = Math.floor(Math.random() * LOADING_TIP_KEYS.length);
+if (LOADING_TIP_KEYS.length > 1 && idx === _lastLoadingTipIdx) {
+idx = (idx + 1 + Math.floor(Math.random() * (LOADING_TIP_KEYS.length - 1))) % LOADING_TIP_KEYS.length;
+}
+_lastLoadingTipIdx = idx;
+tipEl.textContent = t(LOADING_TIP_KEYS[idx]);
+}
+
 function setModalProgress(percent, text, subText) {
 const wrap = document.getElementById("modalProgressWrap");
 const lbl = document.getElementById("modalProgressLabel");
@@ -18050,19 +18313,27 @@ fill.classList.toggle("is-active", p > 0 && p < 100);
 }
 const ov = document.getElementById("preprintLoadingOverlay");
 if (ov) {
+const wasVisible = ov.classList.contains("visible");
 ov.classList.add("visible");
 const ovTitle = document.getElementById("preprintLoadingTitle");
 const ovSub = document.getElementById("preprintLoadingSub");
 const ovFill = document.getElementById("preprintLoadingFill");
 const ovPct = document.getElementById("preprintLoadingPct");
+const isInterceptFlow = (typeof isStandaloneModal !== "undefined" && isStandaloneModal)
+|| (typeof document !== "undefined" && document.body && document.body.classList && document.body.classList.contains("standalone-modal"));
+const defaultSub = isInterceptFlow ? t("ui.progress.send_sub_intercept") : t("ui.progress.send_sub");
 if (ovTitle) ovTitle.textContent = String(text || t("ui.progress.calc_title"));
-if (ovSub) ovSub.textContent = String(subText !== undefined ? subText : t("ui.progress.send_sub"));
+if (ovSub) ovSub.textContent = String(subText !== undefined ? subText : defaultSub);
 if (ovFill) {
 const visPct = p > 0 ? Math.max(18, p) : 18;
 ovFill.style.width = visPct + "%";
 ovFill.classList.toggle("is-active", p < 100);
 }
 if (ovPct) ovPct.textContent = p > 0 ? (p + "%") : "";
+const tipTextEl = document.getElementById("preprintLoadingTipText");
+if (!wasVisible || !(tipTextEl && tipTextEl.textContent.trim())) {
+pickRandomLoadingTip();
+}
 }
 ["btnModalUpload", "btnModalUploadPrint", "btnModalExport", "btnModalPatch"].forEach(id => {
 const b = document.getElementById(id);
@@ -18585,7 +18856,13 @@ const headerPrintBadge = document.getElementById("headerPrintBadge");
 const modalPrinterBadge = document.getElementById("modalPrinterBadge");
 if (headerPrintBadge) {
 if (cState === "connected_standby" || cState === "connected_active") {
+const pStateLow = String(st.print_state || "standby").toLowerCase();
+const remSec = st.print_remaining_sec;
+if (pStateLow === "printing" && remSec !== null && remSec !== undefined && Number.isFinite(Number(remSec))) {
+headerPrintBadge.textContent = t("ui.printer.printing_remaining", { remaining: formatRemainingDuration(Number(remSec)) });
+} else {
 headerPrintBadge.textContent = t("ui.printer.state", { state: st.print_state || "standby" });
+}
 headerPrintBadge.className = "badge " + (isPrinting ? "warn" : "ready");
 } else {
 headerPrintBadge.textContent = t("ui.printer.standby");
@@ -18596,6 +18873,7 @@ modalPrinterBadge.textContent = headerPrintBadge.textContent;
 modalPrinterBadge.className = headerPrintBadge.className;
 }
 }
+scheduleRenderFilamentPath();
 const extManual = !klipperOff && !!currentState.external_spool_mode;
 const modalAceBadge = document.getElementById("modalAceModeBadge");
 if (modalAceBadge) {
@@ -20014,6 +20292,7 @@ const assistBtnTitle = isFeedAssist
 
 const card = document.createElement("div");
 card.className = `slot-card ${cardClass}`.trim();
+card.setAttribute("data-tool", String(slotNum));
 let activeBackupHtml = "";
 let backupTargetBadgeHtml = "";
 const stEsMain = (currentState && currentState.ace_status) ? currentState.ace_status : null;
@@ -20071,6 +20350,209 @@ ${spoolDropdownHtml}
 `;
 container.appendChild(card);
 });
+scheduleRenderFilamentPath();
+}
+
+let _pendingFilamentOp = null;
+let _fpFastPollTimer = null;
+let _fpRafPending = false;
+let _fpResizeBound = false;
+
+function formatRemainingDuration(sec) {
+const s = Math.max(0, Math.round(Number(sec) || 0));
+if (s < 60) return "<1m";
+const totalMin = Math.floor(s / 60);
+const h = Math.floor(totalMin / 60);
+const m = totalMin % 60;
+return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function stopFpFastPoll() {
+if (_fpFastPollTimer !== null) {
+clearInterval(_fpFastPollTimer);
+_fpFastPollTimer = null;
+}
+}
+
+function startFpFastPoll() {
+stopFpFastPoll();
+const startMs = Date.now();
+_fpFastPollTimer = setInterval(() => {
+if (!_pendingFilamentOp || (Date.now() - startMs) > 45000) {
+_pendingFilamentOp = null;
+stopFpFastPoll();
+renderFilamentPath();
+return;
+}
+requestStatus();
+}, 1300);
+}
+
+function scheduleRenderFilamentPath() {
+if (!_fpResizeBound && typeof window !== "undefined" && typeof window.addEventListener === "function") {
+_fpResizeBound = true;
+window.addEventListener("resize", () => scheduleRenderFilamentPath());
+}
+if (typeof requestAnimationFrame === "function") {
+if (_fpRafPending) return;
+_fpRafPending = true;
+requestAnimationFrame(() => {
+_fpRafPending = false;
+renderFilamentPath();
+});
+} else {
+renderFilamentPath();
+}
+}
+
+function renderFilamentPath() {
+const st = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const fp = (st && st.filament_path && typeof st.filament_path === "object") ? st.filament_path : {};
+const ext = (st && st.extruder && typeof st.extruder === "object") ? st.extruder : {};
+const slots = Array.isArray(currentState.ace_slots) ? currentState.ace_slots : [];
+const isOnline = isMoonrakerOnline();
+
+const hubNode = document.getElementById("fpHubNode");
+const hubDot = document.getElementById("fpHubDot");
+const extNode = document.getElementById("fpExtruderNode");
+const extDot = document.getElementById("fpExtruderDot");
+const extTempEl = document.getElementById("fpExtruderTemp");
+const opBadge = document.getElementById("fpOpBadge");
+const linkSvg = document.getElementById("fpHubExtruderLink");
+const busSvg = document.getElementById("filamentPathSvg");
+const wrap = document.getElementById("slotsBayWrap");
+
+const hubActive = isOnline && !!fp.hub_active;
+const extActive = isOnline && !!fp.extruder_active;
+const pending = _pendingFilamentOp;
+const isLoading = !!(pending && pending.action === "load");
+const isUnloading = !!(pending && (pending.action === "unload" || pending.action === "full_unload" || pending.action === "unload_active"));
+const flowClass = isLoading ? "fp-flow-fwd" : (isUnloading ? "fp-flow-rev" : "");
+
+const activeTool = pending && Number.isFinite(Number(pending.tool)) && Number(pending.tool) >= 0
+? Number(pending.tool)
+: (Number.isFinite(Number(st.current_index)) && Number(st.current_index) >= 0 ? Number(st.current_index) : -1);
+const activeSlot = activeTool >= 0 ? (slots.find(s => Number(s.tool) === activeTool) || null) : null;
+const rawCol = activeSlot ? resolveSlotColorHex(activeSlot, "#009688") : "#009688";
+const activeColor = safeHexColor(rawCol, "#009688");
+const lum = computeColorLuminance(activeColor);
+const isLightTheme = document.documentElement && document.documentElement.getAttribute("data-resolved") === "light";
+const haloColor = (!isLightTheme && lum < 52) ? "rgba(226, 232, 240, 0.72)" : ((isLightTheme && lum > 205) ? "rgba(30, 41, 59, 0.65)" : "rgba(0, 0, 0, 0.25)");
+
+if (hubDot) hubDot.classList.toggle("is-on", hubActive);
+if (hubNode) {
+hubNode.classList.toggle("is-active", hubActive || isLoading || isUnloading);
+const hStateTxt = hubActive ? t("ui.fp.state_detected") : t("ui.fp.state_clear");
+hubNode.title = fp.rdm_present ? t("ui.fp.hub_tip_sensor", { state: hStateTxt }) : t("ui.fp.hub_tip_fallback", { state: hStateTxt });
+}
+if (extDot) extDot.classList.toggle("is-on", extActive);
+if (extNode) {
+extNode.classList.toggle("is-active", extActive);
+const eStateTxt = extActive ? t("ui.fp.state_detected") : t("ui.fp.state_clear");
+extNode.title = t("ui.fp.extruder_tip", { state: eStateTxt });
+}
+if (extTempEl) {
+if (isOnline && ext.temp !== null && ext.temp !== undefined && Number.isFinite(Number(ext.temp))) {
+const tNow = Math.round(Number(ext.temp));
+const tTgt = (ext.target !== null && ext.target !== undefined && Number.isFinite(Number(ext.target))) ? Math.round(Number(ext.target)) : 0;
+extTempEl.textContent = tTgt > 0 ? `${tNow}°/${tTgt}°C` : `${tNow}°C`;
+extTempEl.classList.toggle("is-hot", tTgt > 0 || tNow >= 45);
+} else {
+extTempEl.textContent = "—";
+extTempEl.classList.remove("is-hot");
+}
+}
+if (opBadge) {
+if (pending && activeTool >= 0) {
+const opKey = pending.action === "load" ? "ui.fp.op_loading" : (pending.action === "full_unload" ? "ui.fp.op_full_unloading" : "ui.fp.op_unloading");
+opBadge.textContent = t(opKey, { tool: activeTool });
+opBadge.style.display = "inline-flex";
+} else {
+opBadge.style.display = "none";
+}
+}
+
+const showToHub = (hubActive || extActive || isLoading || isUnloading) && activeTool >= 0;
+const showToExtruder = (extActive || isLoading || isUnloading) && activeTool >= 0;
+
+if (linkSvg) {
+let linkHtml = `<line x1="0" y1="7" x2="52" y2="7" stroke="var(--border)" stroke-width="2" stroke-linecap="round"/>`;
+if (showToExtruder) {
+linkHtml += `<line x1="0" y1="7" x2="52" y2="7" stroke="${escapeHtml(haloColor)}" stroke-width="5" stroke-linecap="round"/>`;
+linkHtml += `<line x1="0" y1="7" x2="52" y2="7" stroke="${escapeHtml(activeColor)}" stroke-width="2.6" stroke-linecap="round"/>`;
+if (flowClass) {
+linkHtml += `<line x1="0" y1="7" x2="52" y2="7" stroke="#ffffff" stroke-opacity="0.88" stroke-width="1.6" stroke-dasharray="5 5" class="${flowClass}"/>`;
+}
+}
+linkSvg.innerHTML = linkHtml;
+}
+
+if (!busSvg || !wrap || typeof wrap.getBoundingClientRect !== "function") return;
+const cards = Array.from(wrap.querySelectorAll("#slotsContainer .slot-card[data-tool]"));
+if (cards.length === 0) {
+busSvg.innerHTML = "";
+return;
+}
+const wrapRect = wrap.getBoundingClientRect();
+if (wrapRect.width <= 0 || wrapRect.height <= 0) return;
+busSvg.setAttribute("viewBox", `0 0 ${Math.round(wrapRect.width)} ${Math.round(wrapRect.height)}`);
+
+const hubRect = hubNode && typeof hubNode.getBoundingClientRect === "function" ? hubNode.getBoundingClientRect() : null;
+const hubX = hubRect && hubRect.width > 0 ? (hubRect.left + hubRect.width / 2 - wrapRect.left) : (wrapRect.width / 2);
+const hubY = hubRect && hubRect.height > 0 ? (hubRect.bottom - wrapRect.top) : -6;
+const trunkX = Math.round(wrapRect.width / 2);
+
+const rowMap = new Map();
+cards.forEach(card => {
+const r = card.getBoundingClientRect();
+const rowKey = Math.round((r.top - wrapRect.top) / 24);
+if (!rowMap.has(rowKey)) rowMap.set(rowKey, []);
+rowMap.get(rowKey).push({
+tool: Number(card.getAttribute("data-tool")),
+cx: Math.round(r.left + r.width / 2 - wrapRect.left),
+top: Math.round(r.top - wrapRect.top)
+});
+});
+const rows = Array.from(rowMap.entries()).sort((a, b) => a[0] - b[0]).map(e => e[1]);
+const basePaths = [];
+let activeRowBusY = null;
+let activeCard = null;
+const busYs = [];
+
+rows.forEach(items => {
+items.sort((a, b) => a.cx - b.cx);
+const minX = Math.min(trunkX, items[0].cx);
+const maxX = Math.max(trunkX, items[items.length - 1].cx);
+const topMin = Math.min(...items.map(it => it.top));
+const busY = Math.round(topMin - 8);
+busYs.push(busY);
+basePaths.push(`M ${minX} ${busY} L ${maxX} ${busY}`);
+items.forEach(it => {
+basePaths.push(`M ${it.cx} ${it.top} L ${it.cx} ${busY}`);
+if (it.tool === activeTool) {
+activeCard = it;
+activeRowBusY = busY;
+}
+});
+});
+if (busYs.length > 0) {
+const lowestBusY = Math.max(...busYs);
+const topBusY = busYs[0];
+basePaths.push(`M ${trunkX} ${lowestBusY} L ${trunkX} ${topBusY}`);
+basePaths.push(`M ${trunkX} ${topBusY} L ${hubX} ${topBusY} L ${hubX} ${hubY}`);
+}
+
+let svgHtml = basePaths.map(d => `<path d="${d}" fill="none" stroke="var(--border)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`).join("");
+if (showToHub && activeCard && activeRowBusY !== null && busYs.length > 0) {
+const topBusY = busYs[0];
+const activeD = `M ${activeCard.cx} ${activeCard.top} L ${activeCard.cx} ${activeRowBusY} L ${trunkX} ${activeRowBusY} L ${trunkX} ${topBusY} L ${hubX} ${topBusY} L ${hubX} ${hubY}`;
+svgHtml += `<path d="${activeD}" fill="none" stroke="${escapeHtml(haloColor)}" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+svgHtml += `<path d="${activeD}" fill="none" stroke="${escapeHtml(activeColor)}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+if (flowClass) {
+svgHtml += `<path d="${activeD}" fill="none" stroke="#ffffff" stroke-opacity="0.88" stroke-width="1.5" stroke-dasharray="5 5" stroke-linejoin="round" stroke-linecap="round" class="${flowClass}"/>`;
+}
+}
+busSvg.innerHTML = svgHtml;
 }
 
 function computeContrastTextColor(hexColor) {
@@ -21735,6 +22217,15 @@ slotAction("full_unload", tool);
 }
 
 function slotAction(action, tool) {
+if (["load", "unload", "full_unload", "unload_active"].includes(String(action || ""))) {
+const stNow = (currentState && currentState.ace_status) ? currentState.ace_status : {};
+const effTool = (action === "unload_active" || tool === null || tool === undefined)
+? (Number.isFinite(Number(stNow.current_index)) ? Number(stNow.current_index) : -1)
+: Number(tool);
+_pendingFilamentOp = { action: String(action), tool: effTool, startedAt: Date.now() };
+renderFilamentPath();
+startFpFastPoll();
+}
 sendToHost({
 type: "slot_action",
 action: action,
@@ -22244,6 +22735,11 @@ currentState.ace_slots = st.slots || currentState.ace_slots;
 if (st.spoolman_status) {
 currentState.spoolman_status = st.spoolman_status;
 }
+}
+if (msg.slot_action_done) {
+_pendingFilamentOp = null;
+stopFpFastPoll();
+scheduleRenderFilamentPath();
 }
 let prevGcodePath = String(currentState.last_gcode_path || "").trim();
 let prevGcodeSource = String(currentState.last_gcode_source || "").trim();
@@ -23474,6 +23970,7 @@ bindSafeBackdropClose("logModal", () => closeDrawer("logModal"));
 initTheme();
 ensureLogInitialized();
   applyTranslations();
+pickRandomLoadingTip();
 sendToHost({ type: "ready" });
 </script>
 </body>
@@ -25365,6 +25862,7 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
         acquired, log_text = self._run_with_hw_lock(_execute_slot)
         if acquired:
             self._send_state_and_live_status(client, str(log_text or ""))
+            self.post_message({"slot_action_done": True})
 
     def _msg_parse_gcode(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
         gcode_path = str(data.get("gcode_path") or GLOBAL_STATE.last_gcode_path).strip()

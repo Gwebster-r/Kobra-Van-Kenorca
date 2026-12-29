@@ -1275,8 +1275,8 @@ class TestKobraS1AcePlugin(unittest.TestCase):
         # Verify technical identifiers remain unchanged in both languages
         for lang in ("en", "de"):
             self.assertIn("Moonraker", plugin.t("ui.sec1.title", lang=lang))
-            self.assertIn("ACE Pro", plugin.t("ui.sec3.title", lang=lang))
-            self.assertIn("T0–T7", plugin.t("ui.sec3.title", lang=lang))
+            self.assertEqual(plugin.t("ui.sec3.title", lang=lang), "ACE SLOT BAY")
+            self.assertEqual(plugin.t("ui.sec3.title_dynamic", lang=lang), "ACE SLOT BAY")
             self.assertIn("Bed Leveling", plugin.t("ui.modal.opt.g31", lang=lang))
             self.assertIn("G31", plugin.t("ui.modal.opt.g31_tip", lang=lang))
             self.assertIn("PRINT_END CUT_TIP=1", plugin.t("ui.modal.opt.cut_post_tip", lang=lang))
@@ -7473,20 +7473,20 @@ print(JSON.stringify(out));
         res = json.loads(proc.stdout.strip().splitlines()[-1])
 
         self.assertEqual(res["ace1_units"], 1)
-        self.assertIn("T0–T3", res["ace1_bay_title"])
+        self.assertEqual(res["ace1_bay_title"], "ACE SLOT BAY")
         self.assertEqual(res["ace1_slot_cards"], 4)
         self.assertEqual(res["ace1_map_opts"], 4)
         self.assertEqual(res["ace1_dryer_opts"], ['data-value="0"'])
         self.assertEqual(res["ace1_dryer_selected"], "0")
 
         self.assertEqual(res["ace2_units"], 2)
-        self.assertIn("T0–T7", res["ace2_bay_title"])
+        self.assertEqual(res["ace2_bay_title"], "ACE SLOT BAY")
         self.assertEqual(res["ace2_slot_cards"], 8)
         self.assertEqual(res["ace2_map_opts"], 8)
         self.assertEqual(res["ace2_dryer_opts"], ['data-value="all"', 'data-value="0"', 'data-value="1"'])
 
         self.assertEqual(res["ace3_units"], 3)
-        self.assertIn("T0–T11", res["ace3_bay_title"])
+        self.assertEqual(res["ace3_bay_title"], "ACE SLOT BAY")
         self.assertEqual(res["ace3_slot_cards"], 12)
         self.assertEqual(res["ace3_map_opts"], 12)
         self.assertEqual(res["ace3_dryer_opts"], ['data-value="all"', 'data-value="0"', 'data-value="1"', 'data-value="2"'])
@@ -12660,6 +12660,113 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
         self.assertIn("--btn-sec-bg:", violet_match.group(0))
         self.assertIn("--btn-sec-border:", violet_match.group(0))
         self.assertIn("--ok: #a78bfa;", violet_match.group(0))
+
+    def test_filament_path_sensors_extruder_temp_and_remaining_time(self) -> None:
+        """Verify filament path sensors (with Kobra 3 fallback), extruder temp, remaining time, and compact header UI."""
+        client = plugin.MoonrakerClient("http://192.0.2.55:7125", enable_port80_fallback=False)
+        captured_paths = []
+
+        def _fake_get(method, path, *args, **kwargs):
+            captured_paths.append(path)
+            if path.startswith("/server/files/metadata"):
+                return {"result": {"estimated_time": 3600.0}}
+            return {
+                "result": {
+                    "status": {
+                        "ace_state": {"current_index": 2, "target_index": -1},
+                        "ace_instance_0": {
+                            "connection_state": "connected",
+                            "slots": [
+                                {"index": 0, "status": "ready", "material": "PLA", "color": [255, 0, 0]},
+                                {"index": 2, "status": "ready", "material": "PLA", "color": [255, 122, 0]},
+                            ],
+                        },
+                        "extruder": {"temperature": 210.4, "target": 210.0},
+                        "print_stats": {"state": "printing", "filename": "rocket.gcode", "print_duration": 600.0},
+                        "display_status": {"progress": 0.25},
+                        "filament_switch_sensor filament_runout_rdm": {"filament_detected": True},
+                        "filament_switch_sensor filament_runout_nozzle": {"filament_detected": True},
+                    }
+                }
+            }
+
+        with mock.patch.object(client, "_request_json", side_effect=_fake_get):
+            norm = client.query_ace_status()
+
+        query_path = captured_paths[0]
+        for token in (
+            "extruder",
+            "display_status",
+            "virtual_sdcard",
+            "filament_runout_rdm",
+            "filament_runout_nozzle",
+        ):
+            self.assertIn(token, query_path)
+        self.assertEqual(norm["extruder"], {"temp": 210.4, "target": 210.0})
+        self.assertTrue(norm["filament_path"]["rdm_present"])
+        self.assertTrue(norm["filament_path"]["hub_active"])
+        self.assertTrue(norm["filament_path"]["extruder_active"])
+        # 600s elapsed at 25% -> 1800s remaining
+        self.assertEqual(norm["print_remaining_sec"], 1800)
+
+        # Fallback when filament_runout_rdm is absent (Kobra 3) uses ace_filament_pos + nozzle sensor
+        k3_norm = plugin.MoonrakerClient.normalize_ace_status(
+            {
+                "ace_state": {"current_index": 0},
+                "save_variables": {"variables": {"ace_filament_pos": "splitter"}},
+                "print_stats": {"state": "printing", "print_duration": 10.0},
+                "display_status": {"progress": 0.005},
+                "filament_switch_sensor filament_runout_nozzle": {"filament_detected": False},
+            },
+            estimated_print_time=300.0,
+        )
+        self.assertFalse(k3_norm["filament_path"]["rdm_present"])
+        self.assertTrue(k3_norm["filament_path"]["hub_active"])
+        self.assertFalse(k3_norm["filament_path"]["extruder_active"])
+        self.assertEqual(k3_norm["print_remaining_sec"], 290)
+
+        # Compact HUB -- EXTRUDER header and tight SVG bus hooks present in HTML
+        html = plugin.ACE_PLUGIN_HTML_UI
+        for needle in (
+            'id="fpHubNode"',
+            'id="fpExtruderNode"',
+            'id="fpExtruderTemp"',
+            'id="filamentPathSvg"',
+            'id="slotsBayWrap"',
+            "function renderFilamentPath()",
+            "function formatRemainingDuration(sec)",
+            "ACE SLOT BAY",
+            "slot_action_done",
+        ):
+            self.assertIn(needle, html)
+
+    def test_loading_tips_and_intercept_upload_notice(self) -> None:
+        """Loading screen shows rotating EN/DE 'Did you know?' tips (incl. KOBRANEST) and clear OrcaSlicer handoff copy."""
+        for lang in ("en", "de"):
+            self.assertTrue(plugin.t("ui.progress.send_sub_intercept", lang=lang).strip())
+            self.assertIn("OrcaSlicer", plugin.t("ui.progress.send_sub_intercept", lang=lang))
+            self.assertIn("OrcaSlicer", plugin.t("ui.progress.handoff", lang=lang))
+            self.assertTrue(plugin.t("ui.tip.heading", lang=lang).strip())
+            for i in range(1, 22):
+                key = f"ui.tip.{i:02d}"
+                self.assertIn(key, plugin.TRANSLATIONS[lang])
+                self.assertTrue(plugin.t(key, lang=lang).strip(), f"{lang}.{key} empty")
+            self.assertIn("KOBRANEST", plugin.t("ui.tip.02", lang=lang))
+
+        html = plugin.ACE_PLUGIN_HTML_UI
+        for needle in (
+            'id="preprintLoadingTip"',
+            'id="preprintLoadingTipText"',
+            "LOADING_TIP_KEYS",
+            "function pickRandomLoadingTip()",
+            "ui.progress.send_sub_intercept",
+            'id="settingsTabBtn_tips"',
+            'id="settingsPanel_tips"',
+            'id="settingsTipText"',
+            'id="btnNextSettingsTip"',
+            "function nextSettingsTip()",
+        ):
+            self.assertIn(needle, html)
 
 
 if __name__ == "__main__":
