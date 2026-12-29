@@ -16563,7 +16563,6 @@ html body .slot-edit-chip.is-active { border-color: var(--accent); background: c
 <button type="button" role="tab" id="settingsTabBtn_connection" class="settings-tab-btn active" onclick="switchSettingsTab('connection')" data-i18n="ui.settings.tab_connection">Connection</button>
 <button type="button" role="tab" id="settingsTabBtn_purge" class="settings-tab-btn" onclick="switchSettingsTab('purge')" data-i18n="ui.settings.tab_purge">Behavior</button>
 <button type="button" role="tab" id="settingsTabBtn_appearance" class="settings-tab-btn" onclick="switchSettingsTab('appearance')" data-i18n="ui.settings.tab_appearance">Appearance</button>
-<button type="button" role="tab" id="settingsTabBtn_language" class="settings-tab-btn" onclick="switchSettingsTab('language')" data-i18n="ui.settings.tab_language">Language</button>
 <button type="button" role="tab" id="settingsTabBtn_paths" class="settings-tab-btn" onclick="switchSettingsTab('paths')" data-i18n="ui.settings.tab_paths">Paths</button>
 <button type="button" role="tab" id="settingsTabBtn_diagnostics" class="settings-tab-btn" onclick="switchSettingsTab('diagnostics')" data-i18n="ui.settings.tab_diagnostics">Diagnostics</button>
 <button type="button" role="tab" id="settingsTabBtn_guide" class="settings-tab-btn" onclick="switchSettingsTab('guide')" data-i18n="ui.settings.tab_guide">Guide</button>
@@ -16709,8 +16708,6 @@ gcode:
 </div>
 <div style="font-size:11px;color:var(--muted);" data-i18n="ui.settings.appearance.note">Accent colors adapt buttons, highlights, and status controls across Light, Dark, Auto, and KobraOrca without altering ACE filament colors.</div>
 </div>
-</div>
-<div id="settingsPanel_language" class="settings-panel" role="tabpanel">
 <div class="settings-section-card">
 <div class="row" style="justify-content:space-between;">
 <span class="settings-section-title" data-i18n="ui.settings.language.label">Interface Language</span>
@@ -17552,8 +17549,9 @@ return !!(el && el.classList.contains("open"));
 }
 
 function switchSettingsTab(tabName) {
-const valid = ["connection", "purge", "appearance", "language", "paths", "diagnostics", "guide", "tips"];
-const target = valid.includes(String(tabName || "")) ? String(tabName) : "connection";
+const valid = ["connection", "purge", "appearance", "paths", "diagnostics", "guide", "tips"];
+const raw = String(tabName || "") === "language" ? "appearance" : String(tabName || "");
+const target = valid.includes(raw) ? raw : "connection";
 activeSettingsTab = target;
 valid.forEach(name => {
 const btn = document.getElementById("settingsTabBtn_" + name);
