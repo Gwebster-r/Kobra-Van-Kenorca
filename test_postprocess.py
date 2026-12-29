@@ -12747,7 +12747,7 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
             self.assertIn("OrcaSlicer", plugin.t("ui.progress.send_sub_intercept", lang=lang))
             self.assertIn("OrcaSlicer", plugin.t("ui.progress.handoff", lang=lang))
             self.assertTrue(plugin.t("ui.tip.heading", lang=lang).strip())
-            for i in range(1, 22):
+            for i in range(1, 27):
                 key = f"ui.tip.{i:02d}"
                 self.assertIn(key, plugin.TRANSLATIONS[lang])
                 self.assertTrue(plugin.t(key, lang=lang).strip(), f"{lang}.{key} empty")

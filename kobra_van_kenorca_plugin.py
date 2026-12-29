@@ -952,6 +952,11 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.tip.19": "If the data on screen looks outdated, click 'Refresh' in the top right corner to pull fresh live status from Moonraker.",
         "ui.tip.20": "Have questions, bug reports, or feature ideas? Reach out anytime on GitHub or the Rinkhals Discord!",
         "ui.tip.21": "Check OrcaSlicer's Plugins menu anytime to see if a new version of Kobra-Van-Kenorca is available.",
+        "ui.tip.22": "You can now use colors as a criterion in Preset Rules — pick a hex color with the color picker or enter a color name like Black/Schwarz.",
+        "ui.tip.23": "You can save and switch between multiple printers under Settings → Connection and directly from the printer dropdown in the top bar.",
+        "ui.tip.24": "With the SKU Manager, you can easily link any third-party filament manufacturer's RFID SKU to a Spoolman ID.",
+        "ui.tip.25": "Kobra-Van-Kenorca also provides a convenient GUI for spoolman_logic.cfg — manage active spools, SKU mappings, manual slot locks, and setup health in one place.",
+        "ui.tip.26": "Sync → Orca does not transfer filament colors yet — click OrcaSlicer's built-in filament sync first, then click Sync → Orca to apply your preset rules.",
         "ui.header.endless_mode_off": "Off",
         "ui.header.endless_mode_exact": "Exact",
         "ui.header.endless_mode_material": "Material",
@@ -1667,6 +1672,11 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.tip.19": "Wenn die Daten auf dem Bildschirm nicht aktuell wirken, klicke oben rechts auf ‚Aktualisieren‘, um den Live-Status neu von Moonraker zu laden.",
         "ui.tip.20": "Fragen, Fehler oder Vorschläge? Melde dich jederzeit auf GitHub oder im Rinkhals-Discord!",
         "ui.tip.21": "Im Plugins-Menü von OrcaSlicer kannst du jederzeit prüfen, ob eine neue Version von Kobra-Van-Kenorca verfügbar ist.",
+        "ui.tip.22": "Du kannst jetzt auch Farben als Kriterium in den Preset-Regeln setzen — per Colorpicker (Hex) oder Farbname wie Schwarz/Black.",
+        "ui.tip.23": "Du kannst mehrere Drucker unter Einstellungen → Verbindung hinterlegen und oben rechts über das Dropdown blitzschnell umschalten.",
+        "ui.tip.24": "Mit dem SKU-Manager kannst du bequem die RFID-SKU jedes beliebigen Herstellers einer Spoolman-ID zuweisen.",
+        "ui.tip.25": "Kobra-Van-Kenorca liefert auch eine bequeme GUI für spoolman_logic.cfg — aktive Spule, SKU-Translator, Manual Slot Lock und Setup-Health-Check an einem Ort.",
+        "ui.tip.26": "Sync → Orca überträgt noch keine Farben — klicke am besten zuerst auf das Orca-eigene Sync-Tool und danach auf Sync → Orca, um deine Preset-Regeln anzuwenden.",
         "ui.header.endless_mode_off": "Aus",
         "ui.header.endless_mode_exact": "Exakt",
         "ui.header.endless_mode_material": "Material",
@@ -16130,6 +16140,7 @@ html body .slot-edit-chip { padding: 3px 8px; font-size: 11px; min-height: 24px;
 html body .slot-edit-chip.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--accent); font-weight: 700; }
 .slot-edit-rfid-warn { display: none; padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); font-size: 11.5px; color: var(--fg); margin-bottom: 10px; }
 .slot-edit-rfid-warn.visible { display: block; }
+.custom-select.header-es-dropdown { min-width: 0; width: auto; }
 .header-es-dropdown { position: relative; display: inline-flex; align-items: center; }
 .header-es-trigger { cursor: pointer; gap: 4px; padding-right: 7px; border-width: 1px; font-weight: 700; transition: border-color 0.14s ease, filter 0.14s ease; }
 .header-es-trigger:hover:not(:disabled) { filter: brightness(1.06); border-color: var(--accent); }
@@ -16201,7 +16212,7 @@ html body .slot-edit-chip.is-active { border-color: var(--accent); background: c
 <div id="headerLiveFlushMenu" class="custom-select-menu header-es-menu" role="listbox" style="min-width:172px;"></div>
 </div>
 <div id="headerNozzleDropdown" class="custom-select header-es-dropdown" data-value="0.4" style="display:none;">
-<button type="button" id="headerNozzleBadge" class="badge empty header-es-trigger" onclick="toggleHeaderNozzleDropdown(event)" aria-haspopup="listbox" aria-expanded="false" title="Click to change nozzle_diameter in printer.cfg (triggers FIRMWARE_RESTART)" data-i18n-title="ui.header.nozzle_tip">Nozzle: 0.4 mm ▾</button>
+<button type="button" id="headerNozzleBadge" class="badge ready header-es-trigger" onclick="toggleHeaderNozzleDropdown(event)" aria-haspopup="listbox" aria-expanded="false" title="Click to change nozzle_diameter in printer.cfg (triggers FIRMWARE_RESTART)" data-i18n-title="ui.header.nozzle_tip">Nozzle: 0.4 mm ▾</button>
 <div id="headerNozzleMenu" class="custom-select-menu header-es-menu" role="listbox" style="min-width:196px;"></div>
 </div>
 <span class="exec-value" id="execConnVal" data-i18n="ui.exec.conn.unconfigured">Setup required</span>
@@ -16797,7 +16808,7 @@ gcode:
 <div class="settings-section-card" style="display:flex;flex-direction:column;gap:12px;">
 <div class="row" style="justify-content:space-between;align-items:center;margin:0;">
 <span class="settings-section-title" style="margin:0;color:var(--accent);" data-i18n="ui.tip.heading">Did you know?</span>
-<span id="settingsTipCounter" class="badge info">Tip 1 / 21</span>
+<span id="settingsTipCounter" class="badge info">Tip 1 / 26</span>
 </div>
 <div id="settingsTipText" style="font-size:13.5px;line-height:1.55;color:var(--fg);padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-sub);min-height:68px;"></div>
 <div class="row" style="justify-content:flex-end;margin:0;">
@@ -17915,7 +17926,7 @@ const showNoz = isMoonrakerOnline() && Number.isFinite(nozVal) && nozVal > 0;
 if (showNoz) {
 const nozStr = String(Math.round(nozVal * 1000) / 1000);
 headerNozBadge.textContent = t("ui.header.nozzle_badge", { val: nozStr }) + " ▾";
-headerNozBadge.className = "badge empty header-es-trigger";
+headerNozBadge.className = "badge ready header-es-trigger";
 headerNozBadge.disabled = isPrinting && !hardwareUnlocked;
 headerNozBadge.style.display = "inline-flex";
 if (headerNozDropdown) headerNozDropdown.style.display = "inline-flex";
@@ -18261,7 +18272,8 @@ const LOADING_TIP_KEYS = [
 "ui.tip.01", "ui.tip.02", "ui.tip.03", "ui.tip.04", "ui.tip.05",
 "ui.tip.06", "ui.tip.07", "ui.tip.08", "ui.tip.09", "ui.tip.10",
 "ui.tip.11", "ui.tip.12", "ui.tip.13", "ui.tip.14", "ui.tip.15", "ui.tip.16",
-"ui.tip.17", "ui.tip.18", "ui.tip.19", "ui.tip.20", "ui.tip.21"
+"ui.tip.17", "ui.tip.18", "ui.tip.19", "ui.tip.20", "ui.tip.21",
+"ui.tip.22", "ui.tip.23", "ui.tip.24", "ui.tip.25", "ui.tip.26"
 ];
 let _lastLoadingTipIdx = -1;
 let _settingsTipIdx = -1;
@@ -18945,7 +18957,7 @@ const showNoz = isMoonrakerOnline() && Number.isFinite(nozVal) && nozVal > 0;
 if (showNoz) {
 const nozStr = String(Math.round(nozVal * 1000) / 1000);
 headerNozBadge.textContent = t("ui.header.nozzle_badge", { val: nozStr }) + " ▾";
-headerNozBadge.className = "badge empty header-es-trigger";
+headerNozBadge.className = "badge ready header-es-trigger";
 headerNozBadge.disabled = isPrinting && !hardwareUnlocked;
 headerNozBadge.style.display = "inline-flex";
 if (headerNozDropdown) headerNozDropdown.style.display = "inline-flex";
