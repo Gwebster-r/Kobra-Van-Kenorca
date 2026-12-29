@@ -54,10 +54,16 @@ class TestKobraS1AcePlugin(unittest.TestCase):
         isolated_cfg = os.path.join(self._isolated_cfg_tmpdir.name, "Kobra-Van-Kenorca", "state.json")
         self._fallback_cfg_patcher = mock.patch.object(plugin.PluginState, "FALLBACK_CONFIG_PATH", isolated_cfg)
         self._legacy_cfg_patcher = mock.patch.object(plugin, "_legacy_fallback_config_paths", return_value=())
+        self._legacy_primary_cfg_patcher = mock.patch.object(plugin.PluginState, "LEGACY_FALLBACK_CONFIG_PATH", "")
+        self._legacy_paths_cfg_patcher = mock.patch.object(plugin.PluginState, "LEGACY_FALLBACK_CONFIG_PATHS", ())
         self._fallback_cfg_patcher.start()
         self._legacy_cfg_patcher.start()
+        self._legacy_primary_cfg_patcher.start()
+        self._legacy_paths_cfg_patcher.start()
         self.addCleanup(self._fallback_cfg_patcher.stop)
         self.addCleanup(self._legacy_cfg_patcher.stop)
+        self.addCleanup(self._legacy_primary_cfg_patcher.stop)
+        self.addCleanup(self._legacy_paths_cfg_patcher.stop)
 
         self._urlopen_patcher = mock.patch("urllib.request.urlopen", side_effect=_forbid_network)
         self._socket_patcher = mock.patch("socket.create_connection", side_effect=_forbid_network)
@@ -12767,6 +12773,33 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
             "function nextSettingsTip()",
         ):
             self.assertIn(needle, html)
+
+    def test_audit_bugfixes_modal_buttons_slot_action_done_and_unload_path(self) -> None:
+        """Regression tests for setModalProgress button IDs, always-emitted slot_action_done, and unload path logic."""
+        html = plugin.ACE_PLUGIN_HTML_UI
+        self.assertIn(
+            '["btnModalUploadOnly", "btnModalSendPrint", "btnModalExportGcode", "btnModalApplyLocal"].forEach(',
+            html,
+        )
+        self.assertIn("const showToExtruder = (extActive || isLoading) && activeTool >= 0;", html)
+        self.assertNotIn("border-radius:8px;background:var(--danger-bg);", html)
+        self.assertNotIn("settingsTabBtn_language", html)
+        self.assertNotIn("ui.settings.tab_language", plugin.TRANSLATIONS["en"])
+
+        # _msg_slot_action emits slot_action_done even when hardware lock is busy or raises
+        page = plugin.KobraS1AcePageCapability()
+        posted = []
+        page.post_message = posted.append
+        fake_client = mock.MagicMock()
+        with mock.patch.object(page, "_run_with_hw_lock", return_value=(False, "")):
+            page._msg_slot_action(fake_client, {"action": "load", "tool": 0})
+        self.assertIn({"slot_action_done": True}, posted)
+
+        posted.clear()
+        with mock.patch.object(page, "_run_with_hw_lock", side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                page._msg_slot_action(fake_client, {"action": "unload", "tool": 0})
+        self.assertIn({"slot_action_done": True}, posted)
 
 
 if __name__ == "__main__":

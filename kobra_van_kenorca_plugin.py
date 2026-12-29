@@ -377,7 +377,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "sec1.title": "Moonraker Connection",
         "sec1.url.placeholder": "http://192.0.2.10:7125 or http://printer.local:7125",
 
-        "slot.no_filament": "No filament detected",
         "slot.sku": "SKU: {sku}",
 
         "sec3.title": "Color Mapping Workbench",
@@ -387,9 +386,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "sec6.title": "6. Flush Volume Monitoring & Post-Processing Audit",
         "flush.matrix.corner": "From \\ To",
 
-        "log.title": "System & Activity Log",
-        "log.clear": "Clear Log",
-        "log.cleared": "[Ready] Log cleared.",
         "log.no_host": "[Simulation / Preview] OrcaSlicer host bridge not active — sent message: {msg}",
 
         "val.num.invalid": "Invalid numeric value '{token}' in {field}; replaced with {default}.",
@@ -423,9 +419,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "host.reset_done": "Color mapping reset to 1:1 default.",
         "host.slot_loaded": "Slot T{slot} loaded ({cmd})",
         "host.slot_unloaded": "Slot T{slot} unloaded ({cmd})",
-        "host.dryer_started": "Dryer started: {temp}°C for {duration} min",
         "host.dryer_started_unit": "Dryer started ({unit}): {temp}°C for {duration} min ({cmd})",
-        "host.dryer_stopped": "Dryer stopped",
         "host.dryer_stopped_unit": "Dryer stopped ({unit}): {cmd}",
         "host.no_gcode_loaded": "No G-code file loaded. Slice a plate in OrcaSlicer or click 'Browse .gcode' first.",
         "host.pp_modal_ok": "Post-processed '{file}' ({tc} toolchanges, {len} mm purge) — saved locally.",
@@ -643,7 +637,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.tab_connection": "Connection",
         "ui.settings.tab_purge": "Behavior",
         "ui.settings.tab_appearance": "Appearance",
-        "ui.settings.tab_language": "Language",
         "ui.settings.tab_paths": "Paths",
         "ui.settings.tab_diagnostics": "Diagnostics",
         "ui.settings.conn.save_only": "Save Settings",
@@ -770,7 +763,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.thumb.zoom_close": "Close (Esc)",
         "ui.modal.thumb.zoom_dismiss_hint": "Click preview image, backdrop, or press Esc to return to Pre-Print dialog.",
         "ui.modal.mismatch_gate.title": "Material Mismatch",
-        "ui.modal.mismatch_gate.desc": "One or more mapped ACE Pro slots contain a different material than configured in OrcaSlicer. Please reassign the slot or explicitly confirm below to proceed.",
         "ui.modal.mismatch_gate.checkbox": "I accept the risk",
         "ui.modal.opt.g31": "Bed Leveling",
         "ui.modal.opt.g31_tip": "G31 — Auto Bed Leveling before print",
@@ -858,9 +850,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "host.slot_edited": "Slot T{slot} updated ({material}, {color}, {temp}°C) via ACE_SET_SLOT.",
         "host.slot_marked_empty": "Slot T{slot} marked empty via ACE_SET_SLOT EMPTY=1.",
         "ui.modal.nozzle_gate.title": "Nozzle Size Mismatch",
-        "ui.modal.nozzle_gate.desc": "The sliced G-code nozzle diameter does not match the nozzle configured in Klipper (printer.cfg). Verify your installed nozzle or confirm below to proceed.",
         "ui.modal.nozzle_gate.detail": "{slicer} mm ≠ {printer} mm (printer)",
-        "ui.modal.nozzle_gate.checkbox": "I accept the risk",
         "ui.modal.lock.nozzle_mismatch": "Nozzle size mismatch detected — confirm the nozzle check above to unlock printing.",
         "ui.modal.job.nozzle": "Nozzle: {size} mm",
         "ui.settings.purge.auto_match_label": "Run Auto-Match automatically when loading G-code",
@@ -902,12 +892,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.preset_rules.sku_ph": "SKU (optional)",
         "ui.preset_rules.nozzle_ph": "Nozzle (e.g. 0.4)",
         "ui.preset_rules.color_ph": "Color (opt., e.g. Black, #000000)",
-        "ui.preset_rules.preset_ph": "Search or select OrcaSlicer preset…",
         "ui.preset_rules.btn_add": "Add Rule",
         "ui.preset_rules.empty": "No custom preset rules yet. Smart Auto-Match and Spoolman 'orca_preset' already work automatically.",
         "ui.preset_rules.chk_unknown_generic": "Add Generic default rules for common materials (PLA, PETG, ABS, TPU, ASA, PA, PA-CF, PC, PLA-CF, PVA)",
-        "ui.preset_rules.col_match": "Match Criteria",
-        "ui.preset_rules.col_preset": "OrcaSlicer Preset",
         "host.sync_orca_done": "Synced {count} ACE slot(s) to OrcaSlicer: {summary}",
         "host.sync_orca_none": "No non-empty ACE slots found to sync to OrcaSlicer.",
         "host.sync_orca_err": "Sync to OrcaSlicer completed with errors: {errors}",
@@ -920,7 +907,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.progress.sending": "Sending to printer ({mb} MB)…",
         "ui.progress.processing_moonraker": "Moonraker processing {mb} MB…",
         "ui.progress.starting": "Starting print on printer…",
-        "ui.progress.exporting": "Preparing patched G-code export…",
         "ui.progress.done": "Done!",
         "ui.progress.calc_title": "Map · Check · Send — Calculating…",
         "ui.progress.calc_sub": "No print has been sent yet — reading G-code & calculating purge volumes…",
@@ -1004,7 +990,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sm_mgr.clear_slot_opt": "0 — Clear manual lock",
         "ui.sm_mgr.btn_set_manual": "Set Manual Slot",
         "ui.sm_mgr.manual_active": "Active manual slot locks:",
-        "ui.sm_mgr.setup_title": "Setup Guide: Installing spoolman_logic.cfg (not included in Vanilla Klipper by default)",
         "ui.sm_mgr.setup_short_title": "Setup Guide (spoolman_logic.cfg)",
         "ui.sm_mgr.setup_badge_ok": "✓ All Setup",
         "ui.sm_mgr.setup_badge_warn": "⚠ Not Setup",
@@ -1025,7 +1010,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.card.backup_tip_driver": "Driver-confirmed backup ({mode}): {slots} ({mat}{rem}) reported by ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Likely backup ({mode}): {slots} ({mat}{rem}) — still {still_short} g short to finish the print",
         "ui.modal.card.backup_none_tip": "Endless Spool ({mode}): No matching ready backup spool found",
-        "ui.modal.pred.backup_ok": "Short by {deficit} g — likely backup {slots} ({avail} g left) is enough to finish the print.",
         "ui.modal.pred.short_prefix": "Short by {deficit} g",
         "ui.modal.pred.backup_ok_tail": "— likely backup {slots} ({avail} g left) is enough to finish the print.",
         "ui.map.sum_short_mismatch": "Material mismatch",
@@ -1097,7 +1081,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "sec1.title": "Moonraker-Verbindung",
         "sec1.url.placeholder": "http://192.0.2.10:7125 oder http://printer.local:7125",
 
-        "slot.no_filament": "Kein Filament erkannt",
         "slot.sku": "SKU: {sku}",
 
         "sec3.title": "Color Mapping Workbench",
@@ -1107,9 +1090,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "sec6.title": "6. Flush Volume Monitoring & Post-Processing Audit",
         "flush.matrix.corner": "Von \\ Nach",
 
-        "log.title": "System- & Aktivitätsprotokoll",
-        "log.clear": "Protokoll leeren",
-        "log.cleared": "[Bereit] Protokoll geleert.",
         "log.no_host": "[Simulation / Vorschau] OrcaSlicer Host-Bridge nicht aktiv — gesendete Nachricht: {msg}",
 
         "val.num.invalid": "Ungültiger Zahlenwert '{token}' in {field}; ersetzt durch {default}.",
@@ -1143,9 +1123,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "host.reset_done": "Color Mapping auf 1:1 Standard zurückgesetzt.",
         "host.slot_loaded": "Slot T{slot} geladen ({cmd})",
         "host.slot_unloaded": "Slot T{slot} entladen ({cmd})",
-        "host.dryer_started": "Dryer gestartet: {temp}°C für {duration} min",
         "host.dryer_started_unit": "Dryer gestartet ({unit}): {temp}°C für {duration} min ({cmd})",
-        "host.dryer_stopped": "Dryer gestoppt",
         "host.dryer_stopped_unit": "Dryer gestoppt ({unit}): {cmd}",
         "host.no_gcode_loaded": "Keine G-Code-Datei geladen. Bitte zuerst in OrcaSlicer slicen oder '.gcode wählen' nutzen.",
         "host.pp_modal_ok": "Post-Processing für '{file}' abgeschlossen ({tc} Toolchanges, {len} mm Purge) — lokal gespeichert.",
@@ -1363,7 +1341,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.settings.tab_connection": "Verbindung",
         "ui.settings.tab_purge": "Verhalten",
         "ui.settings.tab_appearance": "Darstellung",
-        "ui.settings.tab_language": "Sprache",
         "ui.settings.tab_paths": "Pfade",
         "ui.settings.tab_diagnostics": "Diagnose",
         "ui.settings.conn.save_only": "Einstellungen speichern",
@@ -1490,7 +1467,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.thumb.zoom_close": "Schließen (Esc)",
         "ui.modal.thumb.zoom_dismiss_hint": "Auf Vorschaubild, Hintergrund oder Esc drücken, um zum Pre-Print-Dialog zurückzukehren.",
         "ui.modal.mismatch_gate.title": "Material weicht ab",
-        "ui.modal.mismatch_gate.desc": "Ein oder mehrere zugeordnete ACE Pro Slots enthalten ein anderes Material als in OrcaSlicer konfiguriert. Bitte Slot ändern oder unten explizit bestätigen.",
         "ui.modal.mismatch_gate.checkbox": "Risiko akzeptieren",
         "ui.modal.opt.g31": "Bed Leveling",
         "ui.modal.opt.g31_tip": "G31 — Auto Bed Leveling vor dem Druck",
@@ -1578,9 +1554,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "host.slot_edited": "Slot T{slot} aktualisiert ({material}, {color}, {temp}°C) via ACE_SET_SLOT.",
         "host.slot_marked_empty": "Slot T{slot} als leer markiert via ACE_SET_SLOT EMPTY=1.",
         "ui.modal.nozzle_gate.title": "Düsengröße weicht ab",
-        "ui.modal.nozzle_gate.desc": "Die im G-Code geslicte Düsengröße stimmt nicht mit der in Klipper (printer.cfg) konfigurierten Düse überein. Prüfe die verbaute Düse oder bestätige unten zum Fortfahren.",
         "ui.modal.nozzle_gate.detail": "{slicer} mm ≠ {printer} mm (Drucker)",
-        "ui.modal.nozzle_gate.checkbox": "Risiko akzeptieren",
         "ui.modal.lock.nozzle_mismatch": "Düsengröße weicht ab — bitte den Düsen-Check oben bestätigen, um den Druck freizugeben.",
         "ui.modal.job.nozzle": "Düse: {size} mm",
         "ui.settings.purge.auto_match_label": "Auto-Match beim Laden von G-Code automatisch ausführen",
@@ -1622,12 +1596,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.preset_rules.sku_ph": "SKU (optional)",
         "ui.preset_rules.nozzle_ph": "Düse (z. B. 0.4)",
         "ui.preset_rules.color_ph": "Farbe (opt., z. B. Schwarz, #000000)",
-        "ui.preset_rules.preset_ph": "OrcaSlicer-Preset suchen oder wählen…",
         "ui.preset_rules.btn_add": "Regel hinzufügen",
         "ui.preset_rules.empty": "Noch keine eigenen Preset-Regeln. Smart Auto-Match und Spoolman ‚orca_preset‘ funktionieren bereits automatisch.",
         "ui.preset_rules.chk_unknown_generic": "Generic-Standardregeln für übliche Materialien anlegen (PLA, PETG, ABS, TPU, ASA, PA, PA-CF, PC, PLA-CF, PVA)",
-        "ui.preset_rules.col_match": "Kriterium",
-        "ui.preset_rules.col_preset": "OrcaSlicer-Preset",
         "host.sync_orca_done": "{count} ACE-Slot(s) nach OrcaSlicer synchronisiert: {summary}",
         "host.sync_orca_none": "Keine belegten ACE-Slots zum Synchronisieren nach OrcaSlicer gefunden.",
         "host.sync_orca_err": "Sync nach OrcaSlicer mit Fehlern abgeschlossen: {errors}",
@@ -1640,7 +1611,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.progress.sending": "Sende an Drucker ({mb} MB)…",
         "ui.progress.processing_moonraker": "Moonraker verarbeitet {mb} MB…",
         "ui.progress.starting": "Starte Druck am Drucker…",
-        "ui.progress.exporting": "Bereite gepatchten G-Code-Export vor…",
         "ui.progress.done": "Fertig!",
         "ui.progress.calc_title": "Map · Check · Send — G-Code wird berechnet…",
         "ui.progress.calc_sub": "Noch kein Druck gestartet — G-Code & Purge-Volumen werden berechnet…",
@@ -1724,7 +1694,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sm_mgr.clear_slot_opt": "0 — Manuelle Sperre aufheben",
         "ui.sm_mgr.btn_set_manual": "Slot zuweisen",
         "ui.sm_mgr.manual_active": "Aktive manuelle Slot-Sperren:",
-        "ui.sm_mgr.setup_title": "Anleitung: spoolman_logic.cfg einrichten (wird bei Vanilla Klipper nicht automatisch installiert)",
         "ui.sm_mgr.setup_short_title": "Setup-Anleitung (spoolman_logic.cfg)",
         "ui.sm_mgr.setup_badge_ok": "✓ Alles eingerichtet",
         "ui.sm_mgr.setup_badge_warn": "⚠ Nicht eingerichtet",
@@ -1745,7 +1714,6 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.modal.card.backup_tip_driver": "Vom Treiber bestätigtes Backup ({mode}): {slots} ({mat}{rem}) laut ACEPRO ace_state.endless_spool_next_tool",
         "ui.modal.card.backup_short_tip": "Voraussichtliches Backup ({mode}): {slots} ({mat}{rem}) — es fehlen trotzdem noch {still_short} g für den Druck",
         "ui.modal.card.backup_none_tip": "Endless Spool ({mode}): Keine passende bereite Backup-Spule gefunden",
-        "ui.modal.pred.backup_ok": "Es fehlen {deficit} g — voraussichtliches Backup {slots} ({avail} g übrig) reicht für den Druck.",
         "ui.modal.pred.short_prefix": "Es fehlen {deficit} g",
         "ui.modal.pred.backup_ok_tail": "— voraussichtliches Backup {slots} ({avail} g übrig) reicht für den Druck.",
         "ui.map.sum_short_mismatch": "Materialabweichung",
@@ -16537,7 +16505,7 @@ html body .slot-edit-chip.is-active { border-color: var(--accent); background: c
 <button type="button" onclick="closeFullUnloadModal()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span data-i18n="ui.modal.close">Close</span></button>
 </div>
 <div class="modal-body" style="padding:14px 16px;">
-<div style="padding:10px 12px;border-radius:8px;background:var(--danger-bg);border:1px solid var(--danger);color:var(--text);font-size:12.5px;line-height:1.45;" id="fullUnloadModalBody"></div>
+<div style="padding:10px 12px;border-radius:var(--radius-sm);background:var(--danger-bg);border:1px solid var(--danger);color:var(--text);font-size:12.5px;line-height:1.45;" id="fullUnloadModalBody"></div>
 </div>
 <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;">
 <button type="button" onclick="closeFullUnloadModal()" data-i18n="ui.modal.btn.cancel">Cancel</button>
@@ -17228,16 +17196,19 @@ renderSpoolmanLogicBar();
 const smOpenForI18n = document.getElementById("spoolmanSkuModal");
 if (smOpenForI18n && smOpenForI18n.classList && smOpenForI18n.classList.contains("open") && typeof renderSpoolmanSkuModal === "function") {
 renderSpoolmanSkuModal();
-if (typeof renderPresetRulesModal === "function") {
-const prModEl = document.getElementById("presetMappingModal");
-if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
-renderPresetRulesModal();
-}
-}
 }
 const prOpenForI18n = document.getElementById("presetMappingModal");
 if (prOpenForI18n && prOpenForI18n.classList && prOpenForI18n.classList.contains("open") && typeof renderPresetRulesModal === "function") {
 renderPresetRulesModal();
+}
+if (typeof _settingsTipIdx !== "undefined" && _settingsTipIdx >= 0 && typeof renderSettingsTip === "function") {
+renderSettingsTip(_settingsTipIdx);
+}
+if (typeof _lastLoadingTipIdx !== "undefined" && _lastLoadingTipIdx >= 0 && typeof LOADING_TIP_KEYS !== "undefined") {
+const tipTextForI18n = document.getElementById("preprintLoadingTipText");
+if (tipTextForI18n && LOADING_TIP_KEYS[_lastLoadingTipIdx]) {
+tipTextForI18n.textContent = t(LOADING_TIP_KEYS[_lastLoadingTipIdx]);
+}
 }
 renderSlots();
 renderMappingTable();
@@ -18345,7 +18316,7 @@ if (!wasVisible || !(tipTextEl && tipTextEl.textContent.trim())) {
 pickRandomLoadingTip();
 }
 }
-["btnModalUpload", "btnModalUploadPrint", "btnModalExport", "btnModalPatch"].forEach(id => {
+["btnModalUploadOnly", "btnModalSendPrint", "btnModalExportGcode", "btnModalApplyLocal"].forEach(id => {
 const b = document.getElementById(id);
 if (b) b.disabled = true;
 });
@@ -18991,12 +18962,10 @@ renderSpoolmanLogicBar();
 const smModalOpen = document.getElementById("spoolmanSkuModal");
 if (smModalOpen && smModalOpen.classList && smModalOpen.classList.contains("open")) {
 renderSpoolmanSkuModal();
-if (typeof renderPresetRulesModal === "function") {
+}
 const prModEl = document.getElementById("presetMappingModal");
-if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+if (prModEl && prModEl.classList && prModEl.classList.contains("open") && typeof renderPresetRulesModal === "function") {
 renderPresetRulesModal();
-}
-}
 }
 
 const banner = document.getElementById("printSafetyBanner");
@@ -20483,7 +20452,7 @@ opBadge.style.display = "none";
 }
 
 const showToHub = (hubActive || extActive || isLoading || isUnloading) && activeTool >= 0;
-const showToExtruder = (extActive || isLoading || isUnloading) && activeTool >= 0;
+const showToExtruder = (extActive || isLoading) && activeTool >= 0;
 
 if (linkSvg) {
 let linkHtml = `<line x1="0" y1="7" x2="52" y2="7" stroke="var(--border)" stroke-width="2" stroke-linecap="round"/>`;
@@ -22793,12 +22762,10 @@ renderSpoolmanLogicBar();
 const smModalOpen = document.getElementById("spoolmanSkuModal");
 if (smModalOpen && smModalOpen.classList && smModalOpen.classList.contains("open")) {
 renderSpoolmanSkuModal();
-if (typeof renderPresetRulesModal === "function") {
+}
 const prModEl = document.getElementById("presetMappingModal");
-if (prModEl && prModEl.classList && prModEl.classList.contains("open")) {
+if (prModEl && prModEl.classList && prModEl.classList.contains("open") && typeof renderPresetRulesModal === "function") {
 renderPresetRulesModal();
-}
-}
 }
 const unitEl = document.getElementById("dryerUnit");
 if (unitEl && !unitEl.classList.contains("open") && msg.state.dryer_unit !== undefined && unitEl.dataset) {
@@ -23302,11 +23269,7 @@ const st = (currentState && currentState.ace_status) ? currentState.ace_status :
 const actId = (st.active_spool_id !== undefined && st.active_spool_id !== null) ? Number(st.active_spool_id) : 0;
 const choices = Array.isArray(currentState && currentState.spoolman_spools) ? currentState.spoolman_spools : [];
 const q = String((document.getElementById("smActiveSearchInput") || {}).value || "").trim().toLowerCase();
-const filtered = choices.filter(c => {
-if (!q) return true;
-const hay = `#${c.spool_id} ${c.display_name || ""} ${c.vendor || ""} ${c.material || ""} ${c.sku || ""} ${c.location || ""}`.toLowerCase();
-return hay.includes(q);
-});
+const filtered = filterSpoolmanChoices(choices, q);
 if (filtered.length === 0) {
 listEl.innerHTML = `<div style="font-size:11.5px;color:var(--muted);padding:4px 2px;">—</div>`;
 return;
@@ -25869,9 +25832,11 @@ class KobraS1AcePageCapability(orca.pages.PagesPluginCapabilityBase):
                 return t("host.bed_mesh_done", lang=cur_lang)
             return t("host.slot_unknown_action", lang=cur_lang, action=action)
 
-        acquired, log_text = self._run_with_hw_lock(_execute_slot)
-        if acquired:
-            self._send_state_and_live_status(client, str(log_text or ""))
+        try:
+            acquired, log_text = self._run_with_hw_lock(_execute_slot)
+            if acquired:
+                self._send_state_and_live_status(client, str(log_text or ""))
+        finally:
             self.post_message({"slot_action_done": True})
 
     def _msg_parse_gcode(self, client: MoonrakerClient, data: Dict[str, Any]) -> None:
