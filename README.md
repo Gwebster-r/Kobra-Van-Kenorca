@@ -52,30 +52,29 @@ Kobra-Van-Kenorca (OrcaSlicer tab: **`⚕ Kobra`**) integrates supported Anycubi
 - **Optional:** Spoolman server (`/api/v1/spool` v1 REST API) + [`spoolman_logic.cfg`](https://github.com/Kobra-S1/ACEPRO/tree/dev/config) included in `printer.cfg` (`[include spoolman_logic.cfg]`) and `[spoolman]` configured in `moonraker.conf` (see [USER_GUIDE.md](USER_GUIDE.md#3-spoolman-setup--slot--sku-mapping-spoolman_logiccfg) for `MAP_SKU` & mapping instructions).
 
 ---
-
 ## Installation
 
-Copy `kobra_van_kenorca_plugin.py` into your OrcaSlicer plugins directory, then restart OrcaSlicer:
+1. Open **OrcaSlicer**.
+2. Click the **Hamburger Menu** (top left).
+3. Click the **dropdown arrow** next to **Install plugin** and switch it to **Install local plugin**.
+4. Click it, select `kobra_van_kenorca_plugin.py`, and load it.
+5. Check the **Activate** checkbox — done!
 
-- **Linux (Flatpak):**
-  `~/.var/app/io.github.softfever3d.OrcaSlicer/config/OrcaSlicer/orca_plugins/`
-- **Linux (AppImage & Native):**
-  `~/.config/OrcaSlicer/orca_plugins/`
-  *(Supports custom `TMPDIR`, `TMP`, and `TEMP` paths for AppImage preview G-code capture and uses `orca.host.plugin.storage()` without hardcoded Flatpak assumptions.)*
-- **Windows:**
-  `%APPDATA%\OrcaSlicer\orca_plugins\`
-- **macOS:**
-  `~/Library/Application Support/OrcaSlicer/orca_plugins/`
+![OrcaSlicer Local Plugin Installation](https://github.com/Gwebster-r/Kobra-Van-Kenorca/blob/dev/assets/screenshots/12_Orca_install_Plugin_instructuion.png?raw=true)
 
-*(Upgrading from `KobraOrca`, `vKobraACE`, or `kobra_s1_ace_plugin`? Remove the old `.py` file if present; your saved settings, printer profiles, and slicing pipeline entry migrate automatically into `Kobra-Van-Kenorca`.)*
+> **Upgrading:**  
+> Simply replace the existing `.py` file with the new version, then right-click the plugin in the OrcaSlicer Plugin menu and click **Reload**.  
+> *(Migrating from `KobraOrca`, `vKobraACE`, or `kobra_s1_ace_plugin`? Remove the old `.py` file if present — your saved settings, printer profiles, and slicing pipeline entry migrate automatically into `Kobra-Van-Kenorca`.)*
 
 ### Uninstallation
 
-Remove `kobra_van_kenorca_plugin.py` (and optionally its plugin storage folder inside OrcaSlicer's `orca_plugins` data directory) and restart OrcaSlicer.
+* **Via UI:** In the OrcaSlicer Plugin menu, right-click the plugin and select **Delete**.
+* **Manually:** Remove `kobra_van_kenorca_plugin.py` (and optionally its plugin storage folder inside OrcaSlicer's `orca_plugins` data directory), then restart OrcaSlicer.
 
 ---
 
 ## Permissions & Privacy
+
 
 On startup (and when configuring URLs in **Settings → Connection**), OrcaSlicer prompts for:
 
