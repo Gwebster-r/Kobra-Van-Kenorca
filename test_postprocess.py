@@ -12801,6 +12801,24 @@ print(JSON.stringify({ blockedBefore, gateVisBefore, nozRowVisBefore, detailTxt,
                 page._msg_slot_action(fake_client, {"action": "unload", "tool": 0})
         self.assertIn({"slot_action_done": True}, posted)
 
+    def test_dryer_error_and_status_badge(self) -> None:
+        """Dryer ERROR/other statuses from ACEPRO are preserved by normalize_ace_status and rendered as danger/warn badges."""
+        norm = plugin.MoonrakerClient.normalize_ace_status(
+            {
+                "ace_instance_0": {"connection_state": "connected", "dryer": {"status": "stop"}},
+                "ace_instance_1": {"connection_state": "connected", "dryer": {"status": "error"}},
+            }
+        )
+        self.assertEqual(norm["dryer"]["instances"][0]["status"], "stop")
+        self.assertEqual(norm["dryer"]["instances"][1]["status"], "error")
+        self.assertIn("ui.sec2.dryer_error_badge", plugin.TRANSLATIONS["en"])
+        self.assertIn("ui.sec2.dryer_error_badge", plugin.TRANSLATIONS["de"])
+        self.assertIn("ui.sec2.dryer_unit_error_item", plugin.TRANSLATIONS["en"])
+        self.assertIn("ui.sec2.dryer_status_badge", plugin.TRANSLATIONS["en"])
+        html = plugin.ACE_PLUGIN_HTML_UI
+        self.assertIn("function formatAceDryerBadge(st)", html)
+        self.assertIn('className: "badge danger"', html)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

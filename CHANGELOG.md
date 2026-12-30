@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.4.0 — Dryer Error & Status Badge, Appearance Consolidation & Audit Fixes
+
+### Added
+- **Live Dryer Error & Status Badge (matching `ace.html`):** `#dryerBadge` now renders ACEPRO's live `dryer.status` instead of collapsing non-`drying` states into `Dryer: Stop` — showing a red **`Dryer: ERROR`** / **`Dryer: FEHLER`** badge on `error`/`fault` (with per-unit labels like `ACE 2 ERROR` in multi-ACE setups) and a warning **`Dryer: <STATUS>`** badge for intermediate states (e.g. `heating`, `cooling`).
+- **Consolidated Appearance Settings & Header Pill Polish:** Moved the **English / Deutsch** language selector into **Settings → Appearance**, styled **`Nozzle: 0.4 mm ▾`** as a matching rounded green pill with even spacing (removed `min-width: 148px` gap on header dropdowns), and expanded **"Did you know?"** tips to **26** bilingual entries.
+- **Updated Screenshots:** Refreshed screenshots and added `11_mainpage_lightmode.png`.
+
+### Fixed
+- **Upload Modal Button Locking & `slot_action_done` Cleanup:** `setModalProgress()` now disables the real modal action button IDs (`btnModalUploadOnly`, `btnModalSendPrint`, `btnModalExportGcode`, `btnModalApplyLocal`), and `_msg_slot_action()` always emits `slot_action_done: True` in `finally:` so Load/Unload animations never hang on errors or busy locks.
+- **Unload Filament Path & Tips Language Refresh:** Unloading when the extruder is empty no longer illuminates the `HUB → EXTRUDER` link, and switching `EN ↔ DE` immediately refreshes the currently displayed tip.
+- **Cleanup & Test Isolation:** Removed duplicate `renderPresetRulesModal()` blocks and 16 unused i18n keys, reused `filterSpoolmanChoices()`, replaced inline `border-radius:8px` with `var(--radius-sm)`, and patched legacy config paths in `test_postprocess.py` (`177 / 177` tests passing).
+
 ## v1.3.8 — Compact Filament Path Bus, Extruder Temp, Remaining Print Time & "Did you know?" Tips
 
 ### Added

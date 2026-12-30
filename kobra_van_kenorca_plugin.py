@@ -516,6 +516,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sec1.meta_live": "ACE Status: {status} | Active Tool: {tool} | Temp: {temp}°C | Fan: {fan} RPM{print_label}",
         "ui.sec1.meta_print": " | Print: {state}",
         "ui.sec2.dryer_stop_badge": "Dryer: Stop",
+        "ui.sec2.dryer_error_badge": "Dryer: ERROR",
+        "ui.sec2.dryer_unit_error_item": "ACE {unit} ERROR",
+        "ui.sec2.dryer_status_badge": "Dryer: {status}",
         "ui.sec2.dryer_active_badge": "Dryer: {temp}°C ({mins} min left)",
         "ui.sec2.dryer_multi_badge": "Dryer: {units}",
         "ui.sec2.dryer_unit_item": "ACE {unit} {temp}°C ({mins} min)",
@@ -1220,6 +1223,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ui.sec1.meta_live": "ACE Status: {status} | Aktives Tool: {tool} | Temp: {temp}°C | Lüfter: {fan} RPM{print_label}",
         "ui.sec1.meta_print": " | Druck: {state}",
         "ui.sec2.dryer_stop_badge": "Dryer: Stop",
+        "ui.sec2.dryer_error_badge": "Dryer: FEHLER",
+        "ui.sec2.dryer_unit_error_item": "ACE {unit} FEHLER",
+        "ui.sec2.dryer_status_badge": "Dryer: {status}",
         "ui.sec2.dryer_active_badge": "Dryer: {temp}°C ({mins} min übrig)",
         "ui.sec2.dryer_multi_badge": "Dryer: {units}",
         "ui.sec2.dryer_unit_item": "ACE {unit} {temp}°C ({mins} min)",
@@ -18783,6 +18789,40 @@ const minsVal = singleEntry && singleEntry.data.remain_time_min !== undefined ? 
 return unitPrefix + t("ui.sec2.dryer_active_badge", { temp: tempVal, mins: minsVal });
 }
 
+function formatAceDryerBadge(st) {
+const d = (st && st.dryer && typeof st.dryer === "object") ? st.dryer : {};
+const instMap = (d.instances && typeof d.instances === "object") ? d.instances : {};
+const entries = Object.keys(instMap)
+.sort((a, b) => Number(a) - Number(b))
+.map(k => ({ unit: Number(k) + 1, status: String((instMap[k] && instMap[k].status) || "stop").trim().toLowerCase(), data: instMap[k] || {} }));
+const isErr = s => s === "error" || s === "fault" || s.includes("err");
+const errEntries = entries.filter(e => isErr(e.status));
+if (errEntries.length > 0) {
+const totalUnits = Math.max(entries.length, getEffectiveAceUnitCount());
+const activeDisplay = formatAceDryerDisplay(st);
+if (totalUnits > 1) {
+const errParts = errEntries.map(e => t("ui.sec2.dryer_unit_error_item", { unit: e.unit }));
+const text = activeDisplay ? `${errParts.join(" · ")} · ${activeDisplay}` : t("ui.sec2.dryer_multi_badge", { units: errParts.join(" · ") });
+return { text: text, className: "badge danger", title: errParts.join(" · ") };
+}
+return { text: t("ui.sec2.dryer_error_badge"), className: "badge danger", title: "error" };
+}
+const rootStat = String(d.status || "stop").trim().toLowerCase();
+if (isErr(rootStat)) {
+return { text: t("ui.sec2.dryer_error_badge"), className: "badge danger", title: rootStat };
+}
+const dryerDisplay = formatAceDryerDisplay(st);
+if (dryerDisplay) {
+return { text: dryerDisplay, className: "badge drying", title: "drying" };
+}
+const nonStop = entries.find(e => e.status && !["stop", "stopped", "idle", "off"].includes(e.status));
+const otherStat = nonStop ? nonStop.status : ((!["", "stop", "stopped", "idle", "off"].includes(rootStat)) ? rootStat : "");
+if (otherStat) {
+return { text: t("ui.sec2.dryer_status_badge", { status: otherStat.toUpperCase() }), className: "badge warn", title: otherStat };
+}
+return { text: t("ui.sec2.dryer_stop_badge"), className: "badge empty", title: "stop" };
+}
+
 let hardwareUnlocked = false;
 
 function toggleHardwareLock() {
@@ -19016,14 +19056,10 @@ metaEl.textContent = metaStr;
 
 const dryerBadge = document.getElementById("dryerBadge");
 if (dryerBadge) {
-const dryerDisplay = formatAceDryerDisplay(st);
-if (dryerDisplay) {
-dryerBadge.textContent = dryerDisplay;
-dryerBadge.className = "badge drying";
-} else {
-dryerBadge.textContent = t("ui.sec2.dryer_stop_badge");
-dryerBadge.className = "badge empty";
-}
+const dInfo = formatAceDryerBadge(st);
+dryerBadge.textContent = dInfo.text;
+dryerBadge.className = dInfo.className;
+dryerBadge.title = dInfo.title || "";
 }
 
 const dryerTempBadge = document.getElementById("dryerTempBadge");
