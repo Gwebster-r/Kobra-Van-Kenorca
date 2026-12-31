@@ -5,7 +5,7 @@
 # name = "Kobra-Van-Kenorca"
 # description = "Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer"
 # author = "Kobra-Van-Kenorca Contributors"
-# version = "1.3.6"
+# version = "1.4.1"
 # ///
 """
 Kobra-Van-Kenorca — Vanilla Klipper & ACE Pro Bridge for OrcaSlicer (Anycubic Kobra S1).

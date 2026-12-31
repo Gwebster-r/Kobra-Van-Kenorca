@@ -34,5 +34,10 @@ jobs:
               tag_ver = os.environ.get("GITHUB_REF_NAME", "").lstrip("v")
               assert ver == tag_ver, f"Header version {ver!r} does not match git tag {tag_ver!r}"
           print("Plugin version OK:", ver)
+          cl = open("CHANGELOG.md", encoding="utf-8").read(2000)
+          cm = re.search(r"^##\s+v?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\b", cl, re.M)
+          assert cm, "Missing top ## vX.Y.Z heading in CHANGELOG.md"
+          assert ver == cm.group(1), f"Plugin header version {ver!r} does not match CHANGELOG.md top version {cm.group(1)!r}"
+          print("CHANGELOG version match OK:", cm.group(1))
           '
           python3 -c 'import kobra_van_kenorca_plugin as p; assert set(p.TRANSLATIONS["en"]) == set(p.TRANSLATIONS["de"]); print("i18n keys OK:", len(p.TRANSLATIONS["en"]))'

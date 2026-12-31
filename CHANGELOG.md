@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.4.0 — Dryer Error & Status Badge, Appearance Consolidation & Audit Fixes
+## v1.4.1 — Dryer Error & Status Badge, Appearance Consolidation & Audit Fixes
 
 ### Added
 - **Live Dryer Error & Status Badge (matching `ace.html`):** `#dryerBadge` now renders ACEPRO's live `dryer.status` instead of collapsing non-`drying` states into `Dryer: Stop` — showing a red **`Dryer: ERROR`** / **`Dryer: FEHLER`** badge on `error`/`fault` (with per-unit labels like `ACE 2 ERROR` in multi-ACE setups) and a warning **`Dryer: <STATUS>`** badge for intermediate states (e.g. `heating`, `cooling`).
